@@ -95,3 +95,12 @@ String? versionLabel(String? v) {
 }
 
 String fmtDuration(int min) => min >= 60 ? '${min ~/ 60} h ${_two(min % 60)} min' : '$min min';
+
+/// «hoy 18:16», «ayer 09:05», «15 nov 12:00» (para la cabecera).
+String fmtUpdatedShort(DateTime at, DateTime now) {
+  final diff = daysBetween(at, now);
+  final t = fmtTime(at);
+  if (diff == 0) return 'hoy $t';
+  if (diff == 1) return 'ayer $t';
+  return '${at.day} ${_monthsShort[at.month - 1]} $t';
+}

@@ -1,0 +1,245 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/material.dart';
+
+import '../app_model.dart';
+import '../filters/filter_state.dart';
+import '../format.dart';
+import '../theme.dart';
+import '../widgets/glyphs.dart';
+import '../widgets/status_strip.dart';
+import 'film_cell.dart';
+
+/// Abre la ficha de una película desde una tarjeta (con su cartel para el vuelo).
+typedef OpenFilmFrom = void Function(Film film, {String? surface});
+
+/// Resumen en una línea de los filtros activos.
+String filtersSummary(AppModel model) {
+  final labels = [for (final a in model.active) a.label];
+  if (labels.isEmpty) {
+    return model.filters.showAcademics ? 'Todos los pases' : 'Todos los pases, todos los cines';
+  }
+  final text = [labels.first, for (final l in labels.skip(1)) _lowerFirst(l)].join(', ');
+  return capitalize(text);
+}
+
+String _lowerFirst(String s) {
+  if (s.isEmpty || s.startsWith('«')) return s;
+  // «VOSE», «V.O. castellano» y nombres de cine se quedan como están.
+  final second = s.length > 1 ? s[1] : '';
+  if (second.toUpperCase() == second && second.toLowerCase() != second) return s;
+  return s[0].toLowerCase() + s.substring(1);
+}
+
+/// La lista de Películas: estado de la lectura, fila de filtros, contador con el orden y
+/// la rejilla de dos columnas con filetes.
+class CatalogList extends StatelessWidget {
+  const CatalogList({
+    super.key,
+    required this.model,
+    required this.controller,
+    required this.onOpenFilm,
+    required this.onLongPress,
+    required this.onOpenFilters,
+    required this.onOpenSort,
+    required this.onOpenSources,
+    required this.onRefresh,
+    required this.hidden,
+    required this.posterKey,
+    required this.bottomPadding,
+  });
+
+  final AppModel model;
+  final ScrollController controller;
+  final OpenFilmFrom onOpenFilm;
+  final void Function(Film film) onLongPress;
+  final VoidCallback onOpenFilters;
+  final VoidCallback onOpenSort;
+  final VoidCallback onOpenSources;
+  final Future<void> Function() onRefresh;
+  final ValueListenable<String?> hidden;
+  final GlobalKey Function(String surface, String filmKey) posterKey;
+  final double bottomPadding;
+
+  @override
+  Widget build(BuildContext context) {
+    final films = model.films;
+    final now = model.now;
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      color: AppColors.amber,
+      backgroundColor: AppColors.surfaceHigh,
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final cols = (c.maxWidth / 195).floor().clamp(2, 6);
+          final rows = (films.length / cols).ceil();
+          return CustomScrollView(
+            key: const PageStorageKey('catalog'),
+            controller: controller,
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(child: StatusStrip(model: model, onOpenSources: onOpenSources)),
+              SliverToBoxAdapter(child: FiltersRow(model: model, onTap: onOpenFilters)),
+              SliverToBoxAdapter(
+                child: Container(
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: const BoxDecoration(border: Border(bottom: hairline)),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: MonoText(
+                          '${plural(films.length, 'película', 'películas')} · '
+                          '${plural(model.visible.length, 'pase', 'pases')}',
+                        ),
+                      ),
+                      Semantics(
+                        button: true,
+                        label: 'Orden: ${sortLabel(model.filters.sort)}',
+                        excludeSemantics: true,
+                        child: InkWell(
+                          onTap: onOpenSort,
+                          child: SizedBox(
+                            height: 44,
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.only(left: 12),
+                                child: MonoText(sortLabel(model.filters.sort)),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (films.isEmpty)
+                SliverToBoxAdapter(child: EmptyResults(model: model))
+              else
+                SliverList.builder(
+                  itemCount: rows,
+                  itemBuilder: (context, r) => IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < cols; i++)
+                          Expanded(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                border: Border(
+                                  bottom: r * cols + i < films.length ? hairline : BorderSide.none,
+                                  right: i < cols - 1 ? hairline : BorderSide.none,
+                                ),
+                              ),
+                              child: r * cols + i < films.length
+                                  ? _cell(films[r * cols + i], now)
+                                  : const SizedBox.shrink(),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              SliverToBoxAdapter(child: SizedBox(height: bottomPadding)),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _cell(Film f, DateTime now) => FilmCell(
+        key: ValueKey(f.key),
+        film: f,
+        now: now,
+        favorite: model.isFavorite(f.key),
+        hidden: hidden,
+        posterKey: posterKey('list', f.key),
+        onTap: () => onOpenFilm(f, surface: 'list'),
+        onLongPress: () => onLongPress(f),
+      );
+}
+
+/// «FILTROS · resumen · ↑»: abre la hoja de filtros entera.
+class FiltersRow extends StatelessWidget {
+  const FiltersRow({super.key, required this.model, required this.onTap});
+  final AppModel model;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = model.active.length;
+    return Semantics(
+      button: true,
+      label: n == 0 ? 'Filtros' : 'Filtros, $n activos',
+      hint: filtersSummary(model),
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          height: 50,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: const BoxDecoration(border: Border(bottom: hairline)),
+          child: Row(
+            children: [
+              MonoText(n == 0 ? 'Filtros' : 'Filtros · $n', color: n == 0 ? AppColors.cream : AppColors.amber),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  filtersSummary(model),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+                  style: AppType.tight(15, weight: 500, tracking: -0.005, color: AppColors.muted, height: 1.2),
+                ),
+              ),
+              const SizedBox(width: 12),
+              const MonoText('↑', color: AppColors.cream),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Lista vacía: con filtros, el botón para quitarlos.
+class EmptyResults extends StatelessWidget {
+  const EmptyResults({super.key, required this.model});
+  final AppModel model;
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = model.active.isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 60, 16, 60),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            (filtered ? 'Nada con estos filtros' : 'No quedan pases por delante').toUpperCase(),
+            style: AppType.tight(28, weight: 600, tracking: -0.03, height: 0.95),
+          ),
+          const SizedBox(height: 14),
+          MonoText(
+            filtered ? 'Ningún pase cumple todo a la vez.' : 'Tira hacia abajo para actualizar la cartelera.',
+            maxLines: 3,
+          ),
+          if (filtered) ...[
+            const SizedBox(height: 14),
+            InkWell(
+              onTap: () => model.setFilters(model.filters.cleared()),
+              child: const SizedBox(
+                height: 44,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: MonoText('Quitar los filtros', color: AppColors.amber),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
