@@ -1,24 +1,77 @@
-import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
+import 'package:flutter/services.dart';
 
-import '../adaptive.dart';
 import '../app_model.dart';
-import '../filters/filter_state.dart';
-import '../filters/filters_screen.dart';
+import '../flight.dart';
 import '../format.dart';
-import '../motion.dart';
+import '../home/bottom_bar.dart';
+import '../home/catalog_list.dart';
+import '../home/filter_sheet.dart';
+import '../home/reel.dart';
 import '../theme.dart';
 import '../update_prompt.dart';
-import '../widgets/status_strip.dart';
+import '../widgets/glyphs.dart';
 import 'agenda_view.dart';
 import 'alerts_screen.dart';
 import 'catalog_view.dart';
 import 'film_screen.dart';
 import 'sources_screen.dart';
 
-/// Pantalla principal: Películas (catálogo) y Agenda (por día), con la barra
-/// de filtros común encima.
+export '../home/catalog_list.dart' show EmptyResults;
+
+/// Dónde está el asa: en reposo, con la hoja de filtros abierta o con el carrete.
+enum StageMode { rest, up, down }
+
+class _Stop {
+  const _Stop(this.v, this.level);
+  final double v;
+
+  /// Nivel de la hoja de filtros (0 = cerrada, 5 = entera).
+  final int level;
+}
+
+/// Geometría de la pantalla de Películas. Todo se cuelga de un único valor: la posición del
+/// borde inferior de la lista (la parte de abajo del asa).
+class _Geo {
+  _Geo(this.size, this.pad);
+
+  final Size size;
+  final EdgeInsets pad;
+
+  static const headerH = 58.0;
+  static const handleH = 44.0;
+
+  double get height => size.height;
+  double get headerBottom => pad.top + headerH;
+  double get navH => 72 + pad.bottom;
+  double get rest => height - navH;
+  double get top => pad.top + 60;
+
+  late final List<_Stop> stops = () {
+    var cum = 0.0;
+    final ups = <_Stop>[];
+    for (var i = 0; i < kSheetSections.length; i++) {
+      cum += kSheetSections[i];
+      ups.add(_Stop(rest - cum - kSheetPeek, i + 1));
+    }
+    return [_Stop(top, 5), ...ups.reversed.where((s) => s.v > top + 40), _Stop(rest, 0), _Stop(height, 0)];
+  }();
+
+  int levelAt(double v) {
+    var best = stops.first;
+    for (final s in stops) {
+      if ((s.v - v).abs() < (best.v - v).abs()) best = s;
+    }
+    return best.level;
+  }
+
+  double stopFor(int level) => stops.firstWhere((s) => s.level == level, orElse: () => stops.first).v;
+
+  bool same(_Geo o) => o.size == size && o.pad == pad;
+}
+
+/// Pantalla principal: Películas (rejilla, filtros por el asa y carrete), Agenda y Favoritas.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.model});
   final AppModel model;
@@ -27,16 +80,48 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
+  AppModel get model => widget.model;
+
+  // Búsqueda.
   bool _searching = false;
-  late final _search = TextEditingController(text: widget.model.filters.query);
+  late final _search = TextEditingController(text: model.filters.query);
   final _searchFocus = FocusNode();
 
-  AppModel get model => widget.model;
+  // El asa: un solo valor (borde inferior de la lista) que mueve todo lo demás.
+  late final _vb = AnimationController.unbounded(vsync: this);
+  _Geo? _geo;
+  StageMode _mode = StageMode.rest;
+  int _level = 0;
+  double _dragFrom = 0;
+  bool _dragging = false;
+  static const _spring = SpringDescription(mass: 1, stiffness: 250, damping: 27);
+
+  // Barra que se esconde al bajar (0 = visible, 1 = escondida).
+  late final _nav = AnimationController(vsync: this, duration: const Duration(milliseconds: 340));
+  late final _navT = CurvedAnimation(parent: _nav, curve: Curves2.glide, reverseCurve: Curves2.glide.flipped);
+  double _lastY = 0;
+
+  // Entrada de Agenda y Favoritas.
+  late final _tabIn = AnimationController(vsync: this, duration: const Duration(milliseconds: 360), value: 1);
+
+  final _listScroll = ScrollController();
+  final _reelScroll = ScrollController();
+  final _sheetScroll = ScrollController();
+
+  /// Cartel que está volando a la ficha (se apaga en la lista mientras tanto).
+  final _flying = ValueNotifier<String?>(null);
+  final _posterKeys = <String, GlobalKey>{};
+
+  /// Lo que se ha destapado de la hoja (para su vista previa por escalones) y el avance
+  /// hacia el carrete (0–1).
+  final _revealed = ValueNotifier<double>(0);
+  final _reelProgress = ValueNotifier<double>(0);
 
   @override
   void initState() {
     super.initState();
+    _vb.addListener(_onStage);
     // Versión nueva en GitHub (Android): se mira con calma, cuando ya se ve la app.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Future<void>.delayed(const Duration(seconds: 2), () {
@@ -47,9 +132,161 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _vb.dispose();
+    _navT.dispose();
+    _nav.dispose();
+    _tabIn.dispose();
     _search.dispose();
     _searchFocus.dispose();
+    _listScroll.dispose();
+    _reelScroll.dispose();
+    _sheetScroll.dispose();
+    _flying.dispose();
+    _revealed.dispose();
+    _reelProgress.dispose();
     super.dispose();
+  }
+
+  bool get _reduce => MediaQuery.disableAnimationsOf(context);
+
+  void _onStage() {
+    final g = _geo;
+    if (g == null) return;
+    final v = _vb.value;
+    _revealed.value = g.rest - v;
+    _reelProgress.value = ((v - g.rest) / g.navH).clamp(0.0, 1.0);
+    final level = g.levelAt(v);
+    if (level != _level && mounted) setState(() => _level = level);
+  }
+
+  GlobalKey _posterKey(String surface, String filmKey) => _posterKeys.putIfAbsent('$surface/$filmKey', GlobalKey.new);
+
+  // ── Asa ──────────────────────────────────────────────────────────────────────────
+
+  void _showNav() {
+    if (_nav.value > 0 && _nav.status != AnimationStatus.reverse) _nav.reverse();
+  }
+
+  void _hideNav() {
+    if (_nav.value < 1 && _nav.status != AnimationStatus.forward) _nav.forward();
+  }
+
+  void _springTo(double target, [double velocity = 0]) {
+    if (_geo == null) return;
+    if (_reduce) {
+      _vb.value = target;
+      _settle(target);
+      return;
+    }
+    final sim = SpringSimulation(
+      _spring,
+      _vb.value,
+      target,
+      velocity.clamp(-3200.0, 3200.0),
+      tolerance: const Tolerance(distance: 0.5, velocity: 10),
+    );
+    _vb.animateWith(sim).then((_) => _settle(target));
+  }
+
+  void _settle(double target) {
+    final g = _geo;
+    if (g == null || !mounted) return;
+    _vb.value = target;
+    final mode = target < g.rest - 1
+        ? StageMode.up
+        : target > g.rest + 1
+        ? StageMode.down
+        : StageMode.rest;
+    if (mode == StageMode.down && _mode != StageMode.down && _reelScroll.hasClients) _reelScroll.jumpTo(0);
+    if (g.levelAt(target) < 5 && _sheetScroll.hasClients) _sheetScroll.jumpTo(0);
+    if (mode != _mode) setState(() => _mode = mode);
+  }
+
+  void _go(double v) {
+    _showNav();
+    _springTo(v);
+  }
+
+  void _goRest() {
+    final g = _geo;
+    if (g != null) _go(g.rest);
+  }
+
+  void _dragStart(DragStartDetails d) {
+    _vb.stop();
+    _showNav();
+    _dragging = true;
+    _dragFrom = _vb.value;
+  }
+
+  void _dragUpdate(DragUpdateDetails d) {
+    final g = _geo!;
+    final cur = _vb.value;
+    var dy = d.delta.dy;
+    // Fuera de las paradas extremas, resistencia: el exceso cuenta un cuarto.
+    if ((cur < g.top && dy < 0) || (cur > g.height && dy > 0)) dy *= 0.25;
+    _vb.value = cur + dy;
+  }
+
+  void _dragEnd(DragEndDetails d) {
+    _dragging = false;
+    final g = _geo!;
+    final vel = d.velocity.pixelsPerSecond.dy;
+    final cur = _vb.value;
+    final stops = [for (final s in g.stops) s.v];
+    double target;
+    if (vel < -450) {
+      target = stops.lastWhere((q) => q < cur - 4, orElse: () => stops.first);
+    } else if (vel > 450) {
+      target = stops.firstWhere((q) => q > cur + 4, orElse: () => stops.last);
+    } else {
+      target = stops.reduce((a, b) => (a - cur).abs() <= (b - cur).abs() ? a : b);
+      // Si vuelve a donde empezó pero el dedo se movió algo, avanza una parada.
+      if ((target - _dragFrom).abs() < 1 && (cur - _dragFrom).abs() > 26) {
+        final i = stops.indexOf(target) + (cur < _dragFrom ? -1 : 1);
+        if (i >= 0 && i < stops.length) target = stops[i];
+      }
+    }
+    if ((target - _dragFrom).abs() > 1) HapticFeedback.selectionClick();
+    _springTo(target, vel);
+  }
+
+  void _handleTap() {
+    final g = _geo!;
+    if (_mode != StageMode.rest) return _go(g.rest);
+    // En reposo, un toque hace rebotar el asa: así se descubre que se arrastra.
+    _showNav();
+    _springTo(g.rest, -900);
+  }
+
+  // ── Scroll: la barra se esconde al bajar ───────────────────────────────────────────
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth != 0 || n is! ScrollUpdateNotification || n.metrics.axis != Axis.vertical) return false;
+    if (_mode != StageMode.rest || _dragging) return false;
+    final y = n.metrics.pixels;
+    if (y < 30) {
+      _showNav();
+      _lastY = y;
+    } else if (y - _lastY > 6) {
+      _hideNav();
+      _lastY = y;
+    } else if (_lastY - y > 6) {
+      _showNav();
+      _lastY = y;
+    }
+    return false;
+  }
+
+  // ── Navegación ───────────────────────────────────────────────────────────────────
+
+  void _setTab(int t) {
+    _showNav();
+    if (_mode != StageMode.rest) _goRest();
+    if (t == model.tab) return;
+    _lastY = 0;
+    model.setTab(t);
+    if (t != 0 && !_reduce) _tabIn.forward(from: 0);
   }
 
   void _openSearch() {
@@ -67,367 +304,594 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _searching = false);
   }
 
-  void _openFilm(String filmKey, {String? heroTag}) => Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => FilmScreen(model: model, filmKey: filmKey, heroTag: heroTag),
-    ),
-  );
+  /// Dónde está ahora el cartel de una película en la lista (o el carrete) y cuánto lo
+  /// tapan la cabecera y la barra.
+  FlightInfo? _locate(String surface, String filmKey) {
+    final g = _geo;
+    if (g == null || model.tab != 0 || !mounted) return null;
+    final box = _posterKeys['$surface/$filmKey']?.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    final r = box.localToGlobal(Offset.zero) & box.size;
+    final down = _mode == StageMode.down;
+    final top = down ? 0.0 : g.headerBottom;
+    final bottom = down || _nav.value > 0.5 ? g.height : g.rest;
+    return clipAgainst(r, top, bottom);
+  }
+
+  Future<void> _openFilm(Film film, {String? surface}) async {
+    final s = surface ?? (_mode == StageMode.down ? 'reel' : 'list');
+    final from = _locate(s, film.key);
+    if (from != null) _flying.value = film.key;
+    await Navigator.of(context).push(
+      FilmScreen.route(
+        model: model,
+        filmKey: film.key,
+        from: from,
+        locate: () => _locate(s, film.key),
+        hidden: _flying,
+      ),
+    );
+    _backFromFilm();
+  }
+
+  Future<void> _openFilmKey(String filmKey) async {
+    await Navigator.of(context).push(FilmScreen.route(model: model, filmKey: filmKey));
+    _backFromFilm();
+  }
+
+  /// Al volver de la ficha la barra reaparece (aunque se escondiera con el scroll) y el aviso
+  /// que dejó la ficha («Guardada», «Te avisaremos») se retira para no taparla.
+  void _backFromFilm() {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
+    _showNav();
+  }
 
   void _openSources() =>
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SourcesScreen(model: model)));
 
   void _openAlerts() => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => AlertsScreen(model: model, onOpenFilm: (k) => _openFilm(k)),
+      builder: (_) => AlertsScreen(model: model, onOpenFilm: _openFilmKey),
     ),
   );
 
   Future<void> _refresh() => model.refresh();
 
+  // ── Pintado ──────────────────────────────────────────────────────────────────────
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: model,
-      builder: (context, _) {
-        final repo = model.repo;
-        final snap = repo.snapshot;
-        return PopScope(
-          canPop: !_searching,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop && _searching) _closeSearch();
-          },
-          child: Scaffold(
-            extendBody: useNativeIos,
-            appBar: _bar(),
-            body: Column(
-              children: [
-                StatusStrip(model: model, onOpenSources: _openSources),
-                // En Favoritas no se aplican filtros: se ven todas las guardadas.
-                if (model.tab != 2) _FilterBar(model: model, onOpenFilters: () => FiltersScreen.open(context, model)),
-                Expanded(
-                  child: !model.ready
-                      ? const Center(child: CircularProgressIndicator.adaptive())
-                      : snap == null
-                      ? _NoData(error: repo.lastError, refreshing: repo.refreshing, onRefresh: _refresh)
-                      : FadeThroughIndexedStack(
-                          index: model.tab,
-                          children: [
-                            CatalogView(model: model, onOpenFilm: _openFilm, onRefresh: _refresh),
-                            AgendaView(model: model, onOpenFilm: _openFilm, onRefresh: _refresh),
-                            FavoritesView(model: model, onOpenFilm: _openFilm, onRefresh: _refresh),
-                          ],
-                        ),
-                ),
-              ],
-            ),
-            bottomNavigationBar: adaptiveTabBar(
-              context,
-              index: model.tab,
-              onTap: model.setTab,
-              items: [
-                const TabItem(
-                  label: 'Películas',
-                  icon: Icons.grid_view_outlined,
-                  selectedIcon: Icons.grid_view_rounded,
-                  cupertinoIcon: CupertinoIcons.film,
-                  cupertinoSelectedIcon: CupertinoIcons.film_fill,
-                  sfSymbol: 'film',
-                  sfSymbolSelected: 'film.fill',
-                ),
-                const TabItem(
-                  label: 'Agenda',
-                  icon: Icons.calendar_today_outlined,
-                  selectedIcon: Icons.calendar_today,
-                  cupertinoIcon: CupertinoIcons.calendar,
-                  cupertinoSelectedIcon: CupertinoIcons.calendar_today,
-                  sfSymbol: 'calendar',
-                  sfSymbolSelected: 'calendar',
-                ),
-                TabItem(
-                  label: 'Favoritas',
-                  icon: Icons.favorite_border,
-                  selectedIcon: Icons.favorite,
-                  cupertinoIcon: CupertinoIcons.heart,
-                  cupertinoSelectedIcon: CupertinoIcons.heart_fill,
-                  sfSymbol: 'heart',
-                  sfSymbolSelected: 'heart.fill',
-                  badge: model.favoriteFilms.isEmpty ? null : '${model.favoriteFilms.length}',
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  /// En Android, la barra de búsqueda entra con un fundido y un leve desplazamiento.
-  PreferredSizeWidget _bar() {
-    final bar = _searching ? _searchBar() : _mainBar();
-    if (!useMaterialMotion(context)) return bar;
-    return PreferredSize(
-      preferredSize: bar.preferredSize,
-      child: AnimatedSwitcher(
-        duration: Motion.medium,
-        switchInCurve: Motion.enter,
-        switchOutCurve: Motion.exit,
-        transitionBuilder: (c, a) => FadeTransition(
-          opacity: a,
-          child: SlideTransition(
-            position: Tween(begin: const Offset(0.04, 0), end: Offset.zero).animate(a),
-            child: c,
-          ),
+      builder: (context, _) => PopScope(
+        canPop: !_searching && _mode == StageMode.rest,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          if (_searching) {
+            _closeSearch();
+          } else if (_mode != StageMode.rest) {
+            _goRest();
+          }
+        },
+        child: Scaffold(
+          backgroundColor: AppColors.bg,
+          resizeToAvoidBottomInset: false,
+          body: LayoutBuilder(builder: _stage),
         ),
-        child: KeyedSubtree(key: ValueKey(_searching), child: bar),
       ),
     );
   }
 
-  PreferredSizeWidget _mainBar() {
-    final repo = model.repo;
-    final snap = repo.snapshot;
-    return adaptiveBar(
-      context,
-      title: 'Cartelera',
-      subtitle: repo.refreshing
-          ? 'Actualizando…'
-          : snap == null
-          ? 'Madrid'
-          : 'Madrid · actualizada ${fmtUpdated(snap.generatedAt, model.now)}',
-      // En iOS la barra centra el título: las acciones van a la derecha y una a la izquierda.
-      leading: isCupertino(context)
-          ? CupertinoButton(
-              padding: EdgeInsets.zero,
-              minimumSize: const Size(44, 44),
-              onPressed: _openSources,
-              child: const Icon(CupertinoIcons.antenna_radiowaves_left_right, size: 22),
-            )
-          : null,
-      actions: [
-        BarAction(
-          icon: Icons.search,
-          cupertinoIcon: CupertinoIcons.search,
-          sfSymbol: 'magnifyingglass',
-          tooltip: 'Buscar',
-          onPressed: _openSearch,
-        ),
-        BarAction(
-          icon: Icons.refresh,
-          cupertinoIcon: CupertinoIcons.arrow_clockwise,
-          sfSymbol: 'arrow.clockwise',
-          tooltip: 'Actualizar la cartelera',
-          busy: repo.refreshing,
-          onPressed: repo.refreshing ? null : _refresh,
-        ),
-        if (AppModel.alertsSupported && !isCupertino(context))
-          BarAction(
-            icon: model.alerts.isEmpty ? Icons.notifications_none : Icons.notifications_active,
-            cupertinoIcon: CupertinoIcons.bell,
-            color: model.alerts.isEmpty ? null : AppColors.amber,
-            tooltip: 'Avisos',
-            onPressed: _openAlerts,
-          ),
-        if (!isCupertino(context))
-          BarAction(
-            icon: Icons.dns_outlined,
-            cupertinoIcon: CupertinoIcons.antenna_radiowaves_left_right,
-            tooltip: 'Fuentes',
-            onPressed: _openSources,
-          ),
-      ],
-    );
-  }
-
-  PreferredSizeWidget _searchBar() {
-    if (isCupertino(context)) {
-      return CupertinoNavigationBar(
-        automaticallyImplyLeading: false,
-        middle: CupertinoSearchTextField(
-          controller: _search,
-          focusNode: _searchFocus,
-          placeholder: 'Título, director, ciclo o cine',
-          style: const TextStyle(color: AppColors.cream),
-          onChanged: (v) => model.setFilters(model.filters.copyWith(query: v)),
-          onSubmitted: (_) => _closeSearch(),
-        ),
-        trailing: CupertinoButton(
-          padding: const EdgeInsets.only(left: 8),
-          minimumSize: const Size(44, 44),
-          onPressed: () => _closeSearch(clear: true),
-          child: const Text('Cancelar'),
-        ),
-      );
+  Widget _stage(BuildContext context, BoxConstraints c) {
+    final g = _Geo(c.biggest, MediaQuery.paddingOf(context));
+    final old = _geo;
+    if (old == null || !old.same(g)) {
+      _geo = g;
+      if (!_vb.isAnimating && !_dragging) {
+        _vb.value = switch (_mode) {
+          StageMode.rest => g.rest,
+          StageMode.down => g.height,
+          StageMode.up => g.stopFor(_level),
+        };
+      }
+      _revealed.value = g.rest - _vb.value;
+      _reelProgress.value = ((_vb.value - g.rest) / g.navH).clamp(0.0, 1.0);
     }
-    return AppBar(
-      titleSpacing: 0,
-      leading: IconButton(icon: const Icon(Icons.arrow_back), tooltip: 'Cerrar la búsqueda', onPressed: _closeSearch),
-      title: TextField(
-        controller: _search,
-        focusNode: _searchFocus,
-        textInputAction: TextInputAction.search,
-        textCapitalization: TextCapitalization.none,
-        style: const TextStyle(fontSize: 17),
-        decoration: const InputDecoration(hintText: 'Título, director, ciclo o cine', border: InputBorder.none),
-        onChanged: (v) => model.setFilters(model.filters.copyWith(query: v)),
-        onSubmitted: (_) => _closeSearch(),
-      ),
-      actions: [
-        IconButton(
-          icon: const Icon(Icons.close),
-          tooltip: 'Borrar la búsqueda',
-          onPressed: () => _search.text.isEmpty ? _closeSearch() : _closeSearch(clear: true),
-        ),
-        const SizedBox(width: 4),
-      ],
-    );
-  }
-}
+    final tab = model.tab;
+    final snap = model.repo.snapshot;
+    final hasData = model.ready && snap != null;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
 
-/// Un único punto de entrada a los filtros + resumen quitable de los activos.
-class _FilterBar extends StatelessWidget {
-  const _FilterBar({required this.model, required this.onOpenFilters});
-  final AppModel model;
-  final VoidCallback onOpenFilters;
-
-  @override
-  Widget build(BuildContext context) {
-    final active = model.active;
-    final f = model.filters;
-    return SizedBox(
-      height: 56,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+    return NotificationListener<ScrollNotification>(
+      onNotification: _onScroll,
+      child: Stack(
         children: [
-          Center(
-            child: !isCupertino(context)
-                ? _FiltersPill(count: active.length, onTap: onOpenFilters)
-                : FilledButton.tonalIcon(
-                    onPressed: onOpenFilters,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      backgroundColor: active.isEmpty ? AppColors.surfaceHigh : AppColors.amber,
-                      foregroundColor: active.isEmpty ? AppColors.cream : AppColors.onAmber,
-                      textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          // ── Películas: lista y carrete, recortados por el borde de la hoja ──
+          if (hasData)
+            Positioned.fill(
+              child: Offstage(
+                offstage: tab != 0,
+                child: TickerMode(
+                  enabled: tab == 0,
+                  child: ClipRect(
+                    clipper: _VisorClipper(_vb, g),
+                    child: Stack(
+                      children: [
+                        Positioned(
+                          top: g.headerBottom,
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: AnimatedBuilder(
+                            animation: _vb,
+                            builder: (context, child) {
+                              final hf = ((_vb.value - g.top - 10) / 60).clamp(0.0, 1.0);
+                              return Opacity(
+                                opacity: (hf - _reelProgress.value * 1.6).clamp(0.0, 1.0),
+                                child: IgnorePointer(ignoring: _mode != StageMode.rest, child: child),
+                              );
+                            },
+                            child: CatalogList(
+                              model: model,
+                              controller: _listScroll,
+                              onOpenFilm: _openFilm,
+                              onLongPress: (f) => toggleFavoriteWithFeedback(context, model, f.key, f.title),
+                              onOpenFilters: () => _go(g.top),
+                              onOpenSort: () => _go(g.stopFor(1)),
+                              onOpenSources: _openSources,
+                              onRefresh: _refresh,
+                              hidden: _flying,
+                              posterKey: _posterKey,
+                              bottomPadding: 150 + g.pad.bottom + keyboard,
+                            ),
+                          ),
+                        ),
+                        Positioned.fill(
+                          child: ValueListenableBuilder<double>(
+                            valueListenable: _reelProgress,
+                            builder: (context, p, child) {
+                              final o = (1.7 * p - 0.7).clamp(0.0, 1.0);
+                              return Visibility(
+                                visible: o > 0,
+                                maintainState: true,
+                                child: Opacity(
+                                  opacity: o,
+                                  child: IgnorePointer(ignoring: _mode != StageMode.down, child: child),
+                                ),
+                              );
+                            },
+                            child: Reel(
+                              model: model,
+                              controller: _reelScroll,
+                              progress: _reelProgress,
+                              onOpenFilm: _openFilm,
+                              onBack: _goRest,
+                              hidden: _flying,
+                              posterKey: _posterKey,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    icon: const Icon(Icons.tune, size: 20),
-                    label: Text(active.isEmpty ? 'Filtros' : 'Filtros · ${active.length}'),
                   ),
+                ),
+              ),
+            ),
+
+          // ── Agenda y Favoritas ──
+          if (hasData) ...[
+            _tabView(
+              g,
+              1,
+              AgendaView(
+                model: model,
+                onOpenFilm: _openFilmKey,
+                onRefresh: _refresh,
+                bottomPadding: g.navH + 24,
+                onOpenFilters: () {
+                  _setTab(0);
+                  WidgetsBinding.instance.addPostFrameCallback((_) => _go(g.top));
+                },
+              ),
+            ),
+            _tabView(
+              g,
+              2,
+              FavoritesView(model: model, onOpenFilm: _openFilmKey, onRefresh: _refresh, bottomPadding: g.navH + 24),
+            ),
+          ] else
+            Positioned(
+              top: g.headerBottom,
+              left: 0,
+              right: 0,
+              bottom: g.navH,
+              child: !model.ready
+                  ? const Center(child: SizedBox(width: 120, child: LinearProgressIndicator(minHeight: 2)))
+                  : _NoData(error: model.repo.lastError, refreshing: model.repo.refreshing, onRefresh: _refresh),
+            ),
+
+          // ── Cabecera ──
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: g.headerBottom,
+            child: AnimatedBuilder(
+              animation: _vb,
+              builder: (context, child) {
+                final hf = tab != 0 ? 1.0 : ((_vb.value - g.top - 10) / 60).clamp(0.0, 1.0);
+                final o = (hf - (tab == 0 ? _reelProgress.value * 2.4 : 0)).clamp(0.0, 1.0);
+                return Opacity(
+                  opacity: o,
+                  child: IgnorePointer(ignoring: o < 0.5, child: child),
+                );
+              },
+              child: _header(g),
+            ),
           ),
-          if (active.isEmpty)
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.only(left: 12),
-                child: Text(
-                  f.showAcademics ? 'Todos los pases' : 'Todos los pases, todos los cines',
-                  style: const TextStyle(fontSize: 13, color: AppColors.muted),
-                ),
+
+          // ── Hoja de filtros ──
+          if (hasData && tab == 0)
+            AnimatedBuilder(
+              animation: _vb,
+              builder: (context, child) {
+                final v = _vb.value;
+                return Positioned(
+                  top: v,
+                  left: 0,
+                  right: 0,
+                  height: (g.rest - v).clamp(0.0, g.height),
+                  child: IgnorePointer(
+                    ignoring: _mode != StageMode.up,
+                    child: ClipRect(child: child),
+                  ),
+                );
+              },
+              child: FilterSheet(
+                model: model,
+                revealed: _revealed,
+                controller: _sheetScroll,
+                full: _level == 5 && _mode == StageMode.up,
               ),
             ),
-          for (final a in active)
-            Padding(
-              padding: const EdgeInsets.only(left: 8),
-              child: Center(
-                child: InputChip(
-                  label: Text(a.label),
-                  onPressed: onOpenFilters,
-                  onDeleted: () => model.setFilters(a.without),
-                  deleteButtonTooltipMessage: 'Quitar',
-                  materialTapTargetSize: MaterialTapTargetSize.padded,
-                ),
+
+          // Con la hoja abierta, tocar la lista la cierra.
+          if (hasData && tab == 0 && _mode == StageMode.up)
+            AnimatedBuilder(
+              animation: _vb,
+              builder: (context, child) => Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: (_vb.value - _Geo.handleH).clamp(0.0, g.height),
+                child: child!,
+              ),
+              child: Semantics(
+                button: true,
+                label: 'Volver a la lista',
+                child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _goRest),
               ),
             ),
-          if (active.length > 1)
-            Center(
-              child: TextButton(onPressed: () => model.setFilters(f.cleared()), child: const Text('Quitar todos')),
+
+          // ── Barra inferior ──
+          AnimatedBuilder(
+            animation: Listenable.merge([_vb, _navT]),
+            builder: (context, child) {
+              final hide = (tab == 0 ? _reelProgress.value : 0) + _navT.value;
+              return Positioned(
+                top: g.rest,
+                left: 0,
+                right: 0,
+                height: g.navH,
+                child: Transform.translate(offset: Offset(0, hide.clamp(0.0, 1.0) * (g.navH + 2)), child: child),
+              );
+            },
+            child: BottomBar(
+              index: tab,
+              onTap: _setTab,
+              bottomInset: g.pad.bottom,
+              tabs: [
+                BarTab('Películas', '${model.films.length} en cartel'),
+                BarTab('Agenda', plural(model.visible.length, 'pase', 'pases')),
+                BarTab('Favoritas', plural(model.favoriteFilms.length, 'guardada', 'guardadas')),
+              ],
+            ),
+          ),
+
+          // ── Asa ──
+          if (hasData && tab == 0)
+            AnimatedBuilder(
+              animation: Listenable.merge([_vb, _navT]),
+              builder: (context, child) => Positioned(
+                top: _vb.value - _Geo.handleH + _navT.value * g.navH,
+                left: 0,
+                right: 0,
+                height: _Geo.handleH,
+                child: child!,
+              ),
+              child: _handle(),
             ),
         ],
       ),
     );
   }
-}
 
-/// Botón de filtros de Android: una píldora discreta con borde fino. Con filtros
-/// activos, el icono y el borde toman el ámbar y aparece el número en una pastilla,
-/// sin pintar el botón entero.
-class _FiltersPill extends StatelessWidget {
-  const _FiltersPill({required this.count, required this.onTap});
-  final int count;
-  final VoidCallback onTap;
+  Widget _tabView(_Geo g, int index, Widget child) {
+    final on = model.tab == index;
+    return Positioned(
+      top: g.headerBottom,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      child: Offstage(
+        offstage: !on,
+        child: TickerMode(
+          enabled: on,
+          child: AnimatedBuilder(
+            animation: _tabIn,
+            builder: (context, child) {
+              final t = Curves2.glide.transform(_tabIn.value);
+              return Opacity(
+                opacity: t,
+                child: Transform.translate(offset: Offset(0, 16 * (1 - t)), child: child),
+              );
+            },
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
 
-  @override
-  Widget build(BuildContext context) {
-    final on = count > 0;
+  Widget _handle() {
     return Semantics(
       button: true,
-      label: on ? 'Filtros, $count activos' : 'Filtros',
+      label: 'Asa. Arrastra hacia arriba para los filtros o hacia abajo para el carrete de pósters',
       excludeSemantics: true,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
-        child: Center(
-          child: AnimatedContainer(
-            duration: Motion.medium,
-            curve: Motion.standard,
-            height: 38,
-            decoration: ShapeDecoration(
-              color: on ? AppColors.amber.withValues(alpha: 0.10) : AppColors.surface,
-              shape: StadiumBorder(
-                side: BorderSide(color: on ? AppColors.amber.withValues(alpha: 0.55) : AppColors.outline, width: 1),
-              ),
+      onTap: () => _mode == StageMode.rest ? _go(_geo!.stopFor(1)) : _goRest(),
+      child: GestureDetector(
+        key: const ValueKey('stage-handle'),
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragStart: _dragStart,
+        onVerticalDragUpdate: _dragUpdate,
+        onVerticalDragEnd: _dragEnd,
+        onTap: _handleTap,
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0x00000000), Color(0xE6000000)],
             ),
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                customBorder: const StadiumBorder(),
-                onTap: onTap,
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 12, right: 14),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+          ),
+          child: Stack(
+            children: [
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 9,
+                child: Center(
+                  child: Container(
+                    width: 80,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(2),
+                      boxShadow: const [BoxShadow(color: Color(0x40000000), spreadRadius: 1)],
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 16,
+                bottom: 6,
+                child: ValueListenableBuilder<double>(
+                  valueListenable: _revealed,
+                  builder: (context, rev, _) => Opacity(
+                    opacity: (rev / 190 * 4).clamp(0.0, 1.0),
+                    child: const MonoText('Filtros', color: Colors.white),
+                  ),
+                ),
+              ),
+              Positioned(
+                right: 16,
+                bottom: 6,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 160),
+                  child: MonoText(kSheetLevels[_level], key: ValueKey(_level), color: Colors.white),
+                ),
+              ),
+              Positioned(
+                right: 16,
+                bottom: 6,
+                child: ValueListenableBuilder<double>(
+                  valueListenable: _reelProgress,
+                  builder: (context, p, _) => Opacity(
+                    opacity: (p * 4).clamp(0.0, 1.0),
+                    child: const MonoText('Carrete', color: Colors.white),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _header(_Geo g) {
+    final repo = model.repo;
+    final snap = repo.snapshot;
+    return Container(
+      padding: EdgeInsets.only(top: g.pad.top, left: 16, right: 4),
+      decoration: const BoxDecoration(
+        color: AppColors.bg,
+        border: Border(bottom: hairline),
+      ),
+      child: _searching
+          ? Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _search,
+                    focusNode: _searchFocus,
+                    textInputAction: TextInputAction.search,
+                    cursorColor: AppColors.amber,
+                    style: AppType.tight(17, weight: 600, tracking: -0.01, height: 1.2),
+                    decoration: InputDecoration(
+                      hintText: 'Título, director, ciclo o cine',
+                      hintStyle: AppType.tight(17, weight: 500, tracking: -0.01, color: AppColors.dim, height: 1.2),
+                      border: InputBorder.none,
+                      isDense: true,
+                    ),
+                    onChanged: (v) => model.setFilters(model.filters.copyWith(query: v)),
+                    onSubmitted: (_) => _closeSearch(),
+                  ),
+                ),
+                _IconButton(
+                  glyph: Glyph.close,
+                  label: 'Cerrar la búsqueda',
+                  onTap: () => _search.text.isEmpty ? _closeSearch() : _closeSearch(clear: true),
+                ),
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      AnimatedRotation(
-                        turns: on ? 0.5 : 0,
-                        duration: Motion.long,
-                        curve: Motion.standard,
-                        child: Icon(Icons.tune_rounded, size: 18, color: on ? AppColors.amber : AppColors.cream),
+                      Semantics(
+                        header: true,
+                        label: 'Cartelera',
+                        excludeSemantics: true,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'CARTELERA',
+                                textScaler: TextScaler.noScaling,
+                                style: AppType.tight(23, weight: 700, tracking: -0.045),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                'MAD',
+                                textScaler: TextScaler.noScaling,
+                                style: AppType.label(10, color: AppColors.amber),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                      const SizedBox(width: 8),
-                      const Text(
-                        'Filtros',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.cream),
-                      ),
-                      AnimatedSize(
-                        duration: Motion.medium,
-                        curve: Motion.enter,
-                        child: on
-                            ? Padding(
-                                padding: const EdgeInsets.only(left: 8),
-                                child: SwapIcon(
-                                  child: Container(
-                                    key: ValueKey(count),
-                                    constraints: const BoxConstraints(minWidth: 20),
-                                    height: 20,
-                                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                                    alignment: Alignment.center,
-                                    decoration: const ShapeDecoration(color: AppColors.amber, shape: StadiumBorder()),
-                                    child: Text(
-                                      '$count',
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w800,
-                                        color: AppColors.onAmber,
-                                        height: 1,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              )
-                            : const SizedBox.shrink(),
+                      const SizedBox(height: 5),
+                      MonoText(
+                        repo.refreshing
+                            ? 'Madrid · actualizando…'
+                            : snap == null
+                            ? 'Madrid'
+                            : 'Madrid · act. ${fmtUpdatedShort(snap.generatedAt, model.now)}',
                       ),
                     ],
                   ),
                 ),
+                _IconButton(glyph: Glyph.search, label: 'Buscar', onTap: _openSearch),
+                _IconButton(
+                  glyph: Glyph.refresh,
+                  label: 'Actualizar la cartelera',
+                  spinning: repo.refreshing,
+                  onTap: repo.refreshing ? null : _refresh,
+                ),
+                if (AppModel.alertsSupported) _IconButton(glyph: Glyph.bell, label: 'Avisos', onTap: _openAlerts),
+                _IconButton(glyph: Glyph.sources, label: 'Fuentes', onTap: _openSources),
+              ],
+            ),
+    );
+  }
+}
+
+/// Recorta la lista y el carrete por el borde de la hoja (más la barra, en reposo).
+class _VisorClipper extends CustomClipper<Rect> {
+  _VisorClipper(this.vb, this.g) : super(reclip: vb);
+  final Animation<double> vb;
+  final _Geo g;
+
+  @override
+  Rect getClip(Size size) {
+    final v = vb.value;
+    final atRest = (v - g.rest).abs() < 0.01;
+    return Rect.fromLTWH(0, 0, size.width, (v + (atRest ? g.navH : 0)).clamp(0.0, size.height));
+  }
+
+  @override
+  bool shouldReclip(_VisorClipper old) => old.vb != vb || !old.g.same(g);
+}
+
+/// Botón de icono de la cabecera (42 × 44).
+class _IconButton extends StatefulWidget {
+  const _IconButton({required this.glyph, required this.label, required this.onTap, this.spinning = false});
+  final Glyph glyph;
+  final String label;
+  final VoidCallback? onTap;
+  final bool spinning;
+
+  @override
+  State<_IconButton> createState() => _IconButtonState();
+}
+
+class _IconButtonState extends State<_IconButton> with SingleTickerProviderStateMixin {
+  late final _spin = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+  bool _down = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.spinning) _spin.repeat();
+  }
+
+  @override
+  void didUpdateWidget(_IconButton old) {
+    super.didUpdateWidget(old);
+    if (widget.spinning && !_spin.isAnimating) {
+      _spin.repeat();
+    } else if (!widget.spinning && old.spinning) {
+      // Termina la vuelta en curso en lugar de pararse a medias.
+      _spin.animateTo(1).then((_) => _spin.value = 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _spin.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: widget.label,
+      child: Semantics(
+        button: true,
+        enabled: widget.onTap != null,
+        label: widget.label,
+        excludeSemantics: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          onTapDown: (_) => setState(() => _down = true),
+          onTapUp: (_) => setState(() => _down = false),
+          onTapCancel: () => setState(() => _down = false),
+          child: SizedBox(
+            width: 42,
+            height: 44,
+            child: Center(
+              child: RotationTransition(
+                turns: _spin,
+                child: GlyphIcon(widget.glyph, color: _down ? AppColors.amber : AppColors.cream),
               ),
             ),
           ),
@@ -445,178 +909,31 @@ class _NoData extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.local_movies_outlined, size: 48, color: AppColors.muted),
-            const SizedBox(height: 16),
-            Text(
-              refreshing ? 'Leyendo la cartelera por primera vez…' : 'Todavía no hay cartelera',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-            if (error != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                error!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.muted),
-              ),
-            ],
-            const SizedBox(height: 20),
-            if (!refreshing)
-              FilledButton.icon(
-                onPressed: onRefresh,
-                icon: const Icon(Icons.refresh),
-                label: const Text('Actualizar'),
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Estado vacío compartido por catálogo y agenda (desplazable, para poder
-/// tirar hacia abajo y actualizar).
-class EmptyResults extends StatelessWidget {
-  const EmptyResults({super.key, required this.model});
-  final AppModel model;
-
-  @override
-  Widget build(BuildContext context) {
-    final filtered = model.active.isNotEmpty;
-    return LayoutBuilder(
-      builder: (context, c) => SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: c.maxHeight),
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(32),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.search_off, size: 44, color: AppColors.muted),
-                  const SizedBox(height: 16),
-                  Text(
-                    filtered ? 'Ningún pase con estos filtros' : 'No quedan pases por delante',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    filtered
-                        ? 'Prueba a quitar alguno o a ampliar las fechas.'
-                        : 'Tira hacia abajo para actualizar la cartelera.',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: AppColors.muted),
-                  ),
-                  if (filtered) ...[
-                    const SizedBox(height: 20),
-                    FilledButton.tonal(
-                      onPressed: () => model.setFilters(model.filters.cleared()),
-                      style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-                      child: const Text('Quitar los filtros'),
-                    ),
-                  ],
-                ],
-              ),
-            ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 60, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            (refreshing ? 'Leyendo la cartelera por primera vez' : 'Todavía no hay cartelera').toUpperCase(),
+            style: AppType.tight(28, weight: 600, tracking: -0.03, height: 0.95),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Menú de ordenación del catálogo (también está en la pantalla de filtros).
-class SortButton extends StatelessWidget {
-  const SortButton({super.key, required this.model});
-  final AppModel model;
-
-  @override
-  Widget build(BuildContext context) {
-    final f = model.filters;
-    if (useNativeIos) {
-      // iPhone: menú nativo de UIKit con la opción actual marcada.
-      return Padding(
-        padding: const EdgeInsets.only(left: 12),
-        child: CNPopupMenuButton(
-          buttonLabel: sortLabel(f.sort),
-          buttonIcon: const CNSymbol('arrow.up.arrow.down', size: 13),
-          buttonStyle: CNButtonStyle.glass,
-          shrinkWrap: true,
-          labelFontSize: 13,
-          semanticLabel: 'Ordenar',
-          items: [for (final s in CatalogSort.values) CNPopupMenuItem(label: sortLabel(s), checked: s == f.sort)],
-          onSelected: (i) => model.setFilters(f.copyWith(sort: CatalogSort.values[i])),
-        ),
-      );
-    }
-    if (isCupertino(context)) {
-      // Aspecto iOS dibujado por Flutter: hoja de acción.
-      return CupertinoButton(
-        padding: const EdgeInsets.only(left: 12),
-        minimumSize: const Size(44, 44),
-        onPressed: () async {
-          final s = await showAdaptiveChoice<CatalogSort>(
-            context,
-            title: 'Ordenar las películas',
-            values: CatalogSort.values,
-            label: sortLabel,
-            selected: f.sort,
-          );
-          if (s != null) model.setFilters(f.copyWith(sort: s));
-        },
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(CupertinoIcons.arrow_up_arrow_down, size: 15, color: AppColors.cream),
-            const SizedBox(width: 5),
-            Flexible(
-              child: Text(
-                sortLabel(f.sort),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.cream),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-    return PopupMenuButton<CatalogSort>(
-      tooltip: 'Ordenar',
-      initialValue: f.sort,
-      onSelected: (s) => model.setFilters(f.copyWith(sort: s)),
-      itemBuilder: (_) => [
-        for (final s in CatalogSort.values) PopupMenuItem(value: s, height: 48, child: Text(sortLabel(s))),
-      ],
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
-        child: Padding(
-          padding: const EdgeInsets.only(left: 12),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.swap_vert, size: 18, color: AppColors.cream),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  sortLabel(f.sort),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          if (error != null) ...[const SizedBox(height: 14), MonoText(error!, maxLines: 4)],
+          const SizedBox(height: 14),
+          if (refreshing)
+            const SizedBox(width: 120, child: LinearProgressIndicator(minHeight: 2))
+          else
+            InkWell(
+              onTap: onRefresh,
+              child: const SizedBox(
+                height: 44,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: MonoText('Actualizar', color: AppColors.amber),
                 ),
               ),
-            ],
-          ),
-        ),
+            ),
+        ],
       ),
     );
   }

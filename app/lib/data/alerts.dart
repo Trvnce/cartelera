@@ -33,7 +33,10 @@ class AlertPrefs {
   final Duration interval;
 
   static const defaultInterval = Duration(hours: 1);
-  static const intervals = [Duration(minutes: 15), Duration(minutes: 30), Duration(hours: 1), Duration(hours: 3), Duration(hours: 6)];
+  /// Mínimo de 30 min: cada comprobación relee enteras las webs vigiladas (~12 MB y
+  /// ~40 s despierto, medido en el móvil) y a 15 min eran ~480 MB al día.
+  static const minInterval = Duration(minutes: 30);
+  static const intervals = [Duration(minutes: 30), Duration(hours: 1), Duration(hours: 3), Duration(hours: 6)];
 
   bool get isEmpty => films.isEmpty && sources.isEmpty;
 
@@ -53,7 +56,8 @@ class AlertPrefs {
     return AlertPrefs(
       films: films,
       sources: {...?p.getStringList(_kSources)},
-      interval: min == null ? defaultInterval : Duration(minutes: min),
+      // Un valor guardado por debajo del mínimo (los 15 min de versiones anteriores) sube a él.
+      interval: min == null ? defaultInterval : Duration(minutes: min < minInterval.inMinutes ? minInterval.inMinutes : min),
     );
   }
 
@@ -194,7 +198,8 @@ abstract final class AlertScheduler {
       _task,
       frequency: prefs.interval,
       initialDelay: const Duration(minutes: 2),
-      constraints: Constraints(networkType: NetworkType.connected),
+      // Con la batería baja se espera: un pase nuevo puede aguardar a la siguiente carga.
+      constraints: Constraints(networkType: NetworkType.connected, requiresBatteryNotLow: true),
       existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
     );
   }

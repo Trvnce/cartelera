@@ -9,13 +9,11 @@ import 'ui/app_model.dart';
 import 'ui/screens/film_screen.dart';
 import 'ui/screens/home_screen.dart';
 import 'ui/theme.dart';
-import 'ui/widgets/poster_backdrop.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   // De borde a borde: la app pinta bajo las barras del sistema.
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  warmUpGrain(); // textura de grano del fondo de las fichas
   final model = AppModel(CarteleraRepository());
   model.init(); // carga lo guardado y, si está viejo, actualiza sola
   runApp(CarteleraApp(model: model));
@@ -41,7 +39,7 @@ void _openFilm(AppModel model, String filmKey) {
     model.addListener(wait);
     return;
   }
-  _navigator.currentState?.push(MaterialPageRoute<void>(builder: (_) => FilmScreen(model: model, filmKey: filmKey)));
+  _navigator.currentState?.push(FilmScreen.route(model: model, filmKey: filmKey));
 }
 
 /// Vista previa del diseño de iPhone en un Android:

@@ -11,8 +11,10 @@ import 'package:cartelera/ui/app_model.dart';
 import 'package:cartelera/ui/screens/alerts_screen.dart';
 import 'package:cartelera/ui/screens/home_screen.dart';
 import 'package:cartelera/ui/theme.dart';
-import 'package:cartelera/ui/widgets/film_card.dart';
-import 'package:cartelera/ui/widgets/session_tile.dart';
+import 'package:cartelera/ui/home/catalog_list.dart' show FiltersRow;
+import 'package:cartelera/ui/home/film_cell.dart';
+import 'package:cartelera/ui/home/filter_sheet.dart';
+import 'package:cartelera/ui/screens/agenda_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -126,61 +128,81 @@ void main() {
         home: HomeScreen(model: model),
       ));
       await tester.pumpAndSettle();
-      expect(find.text('Cartelera'), findsOneWidget);
-      expect(find.byType(FilmCard), findsWidgets);
-      expect(find.textContaining('lectura anterior'), findsOneWidget); // aviso de pases sin confirmar
+      expect(find.text('CARTELERA'), findsOneWidget);
+      expect(find.byType(FilmCell), findsWidgets);
+      expect(find.textContaining('LECTURA ANTERIOR'), findsOneWidget); // aviso de pases sin confirmar
 
-      // Catálogo: bajar un buen trecho.
-      await tester.drag(find.byType(FilmCard).first, const Offset(0, -3000));
+      // Películas: bajar un buen trecho (la barra se esconde) y volver a subir.
+      await tester.drag(find.byType(FilmCell).hitTestable().first, const Offset(0, -3000));
       await tester.pumpAndSettle();
+      await tester.drag(find.byType(FilmCell).hitTestable().first, const Offset(0, 4000));
+      await tester.pumpAndSettle();
+
+      // Ficha desde una tarjeta (vuelo del cartel) y vuelta.
+      await tester.tap(find.byType(FilmCell).hitTestable().first);
+      await tester.pumpAndSettle();
+      expect(find.text('SESIONES'), findsOneWidget);
+      await tester.drag(find.byType(SingleChildScrollView).last, const Offset(0, -1500));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Atrás'));
+      await tester.pumpAndSettle();
+      expect(find.text('SESIONES'), findsNothing);
 
       // Agenda.
-      await tester.tap(find.text('Agenda'));
+      await tester.tap(find.text('AGENDA'));
       await tester.pumpAndSettle();
-      expect(find.byType(SessionTile), findsWidgets);
-      await tester.drag(find.byType(SessionTile).first, const Offset(0, -4000));
+      expect(find.byType(AgendaRow), findsWidgets);
+      await tester.drag(find.byType(AgendaRow).first, const Offset(0, -4000));
       await tester.pumpAndSettle();
 
-      // Ficha de película desde la agenda.
-      await tester.tap(find.byType(SessionTile).at(2));
+      // Ficha de película desde la agenda: elegir un pase y volver.
+      await tester.tap(find.byType(AgendaRow).at(2));
       await tester.pumpAndSettle();
-      expect(find.textContaining('pase'), findsWidgets);
-      await tester.drag(find.byType(CustomScrollView).last, const Offset(0, -1500));
+      expect(find.text('SESIONES'), findsOneWidget);
+      await tester.tap(find.text('ENTRADAS →'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Atrás'));
       await tester.pumpAndSettle();
 
-      // Filtros: abrir, tocar varios y volver.
-      await tester.tap(find.text('Filtros'));
+      // Filtros: la fila «Filtros» abre la hoja entera.
+      await tester.tap(find.text('PELÍCULAS'));
       await tester.pumpAndSettle();
-      expect(find.text('Cuándo'), findsOneWidget);
-      await tester.tap(find.text('Hoy'));
+      await tester.tap(find.byType(FiltersRow));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('Solo pases especiales'), 200, scrollable: find.byType(Scrollable).first);
-      await tester.ensureVisible(find.text('Solo pases especiales'));
+      final sheet = find.byType(FilterSheet);
+      await tester.tap(find.descendant(of: sheet, matching: find.text('HOY')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Solo pases especiales'));
+      await tester.tap(find.descendant(of: sheet, matching: find.text('SOLO PASES ESPECIALES')));
       await tester.pumpAndSettle();
       expect(model.filters.onlySpecial, isTrue);
-      await tester.scrollUntilVisible(find.text('Cines'), 300, scrollable: find.byType(Scrollable).first);
-      await tester.ensureVisible(find.text('Filmotecas y salas de autor'));
+      final cinemas = find.descendant(of: sheet, matching: find.text('FILMOTECAS Y SALAS DE AUTOR'));
+      await tester.scrollUntilVisible(cinemas, 200, scrollable: find.descendant(of: sheet, matching: find.byType(Scrollable)).first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Filmotecas y salas de autor'));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('Ordenar el catálogo'), 300, scrollable: find.byType(Scrollable).first);
-      await tester.pumpAndSettle();
-      expect(find.text('Filtros · 2'), findsOneWidget); // título de la hoja de filtros
-      await tester.tap(find.byTooltip('Cerrar'));
+      // Tocar el asa cierra la hoja.
+      await tester.tap(find.byKey(const ValueKey('stage-handle')));
       await tester.pumpAndSettle();
       await expectFilters2(tester);
       expect(model.active.map((a) => a.label), ['Hoy', 'Solo especiales']);
 
-      // Quitar un filtro desde su chip.
-      await tester.ensureVisible(find.byTooltip('Quitar').first);
+      // Arrastrar el asa un poco hacia arriba: primera parada (orden y versión).
+      await tester.drag(find.byKey(const ValueKey('stage-handle')), const Offset(0, -260));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Quitar').first);
+      expect(find.text('ORDEN Y VERSIÓN'), findsOneWidget);
+      await tester.tap(find.descendant(of: find.byType(FilterSheet), matching: find.text('RESTABLECER')));
       await tester.pumpAndSettle();
-      expect(model.active.length, 1);
+      expect(model.active, isEmpty);
+      await tester.tap(find.byKey(const ValueKey('stage-handle')));
+      await tester.pumpAndSettle();
+
+      // Hacia abajo: el carrete; se abre una ficha desde él y se vuelve a la lista.
+      await tester.drag(find.byKey(const ValueKey('stage-handle')), const Offset(0, 120));
+      await tester.pumpAndSettle();
+      expect(find.text('INICIO DEL CARRETE'), findsOneWidget);
+      await tester.drag(find.text('INICIO DEL CARRETE'), const Offset(0, -2500));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byKey(const ValueKey('stage-handle')), const Offset(0, -120));
+      await tester.pumpAndSettle();
+      expect(find.byType(FilmCell).hitTestable(), findsWidgets);
 
       // Fuentes.
       await tester.tap(find.byTooltip('Fuentes'));

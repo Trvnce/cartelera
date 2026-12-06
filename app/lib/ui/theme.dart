@@ -2,20 +2,75 @@ import 'package:flutter/cupertino.dart' show CupertinoThemeData;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Paleta: sala a oscuras, texto crema y ámbar de proyector para lo especial.
+/// Paleta del rediseño «negro OLED»: negro puro, filetes finos, texto marfil y un único
+/// acento amarillo de marquesina para lo activo y lo especial. Los nombres antiguos
+/// (cream, amber…) se conservan para que las pantallas secundarias hereden el cambio.
 abstract final class AppColors {
-  static const bg = Color(0xFF0F0E0D);
-  static const surface = Color(0xFF191715);
-  static const surfaceHigh = Color(0xFF24211E);
-  static const surfaceHighest = Color(0xFF302C28);
-  static const outline = Color(0xFF3D3833);
-  static const cream = Color(0xFFF0E9DD);
-  static const muted = Color(0xFFA79F93);
-  static const amber = Color(0xFFF5B841);
-  static const onAmber = Color(0xFF261A00);
-  static const amberContainer = Color(0xFF4A3608);
+  static const bg = Color(0xFF000000);
+  static const surface = Color(0xFF0B0B0B);
+  static const surfaceHigh = Color(0xFF151515);
+  static const surfaceHighest = Color(0xFF1F1F1F);
+
+  /// Filete entre celdas.
+  static const outline = Color(0xFF272727);
+  static const cream = Color(0xFFF2F2EE);
+
+  /// Texto secundario (rótulos, metadatos).
+  static const muted = Color(0xFF93938E);
+
+  /// Lo inactivo: apagado, no oculto.
+  static const dim = Color(0xFF555552);
+
+  /// Opción de filtro sin elegir.
+  static const option = Color(0xFFD0D0CB);
+
+  /// Texto largo (sinopsis): un punto menos que el marfil.
+  static const prose = Color(0xFFEEEEEA);
+  static const amber = Color(0xFFFFE600);
+  static const onAmber = Color(0xFF000000);
+  static const amberContainer = Color(0xFF3A3500);
   static const ok = Color(0xFF7FC98A);
   static const error = Color(0xFFFF8A7A);
+}
+
+/// Tipografía del rediseño: Inter Tight apretada para títulos, horas y valores; Geist Mono
+/// pequeña en mayúsculas para rótulos y márgenes. Fuentes variables → peso por variación.
+abstract final class AppType {
+  static const display = 'InterTight';
+  static const mono = 'GeistMono';
+
+  static TextStyle tight(double size, {double weight = 700, Color color = AppColors.cream, double height = 1.0, double tracking = -0.02}) =>
+      TextStyle(
+        fontFamily: display,
+        fontSize: size,
+        height: height,
+        letterSpacing: size * tracking,
+        color: color,
+        fontWeight: _w(weight),
+        fontVariations: [FontVariation('wght', weight)],
+      );
+
+  static TextStyle label(double size, {double weight = 500, Color color = AppColors.muted, double tracking = 0.07, double height = 1.2}) =>
+      TextStyle(
+        fontFamily: mono,
+        fontSize: size,
+        height: height,
+        letterSpacing: size * tracking,
+        color: color,
+        fontWeight: _w(weight),
+        fontVariations: [FontVariation('wght', weight)],
+      );
+
+  static TextStyle body(double size, {double weight = 400, Color color = AppColors.cream, double height = 1.45}) => TextStyle(
+        fontFamily: display,
+        fontSize: size,
+        height: height,
+        color: color,
+        fontWeight: _w(weight),
+        fontVariations: [FontVariation('wght', weight)],
+      );
+
+  static FontWeight _w(double w) => FontWeight.values[((w / 100).round() - 1).clamp(0, 8)];
 }
 
 ThemeData buildTheme() {
@@ -23,7 +78,7 @@ ThemeData buildTheme() {
     primary: AppColors.amber,
     onPrimary: AppColors.onAmber,
     primaryContainer: AppColors.amberContainer,
-    onPrimaryContainer: const Color(0xFFFFE2A6),
+    onPrimaryContainer: const Color(0xFFFFF5A0),
     secondary: AppColors.amber,
     onSecondary: AppColors.onAmber,
     secondaryContainer: AppColors.surfaceHighest,
@@ -37,7 +92,7 @@ ThemeData buildTheme() {
     surfaceContainerHigh: AppColors.surfaceHigh,
     surfaceContainerHighest: AppColors.surfaceHighest,
     outline: AppColors.outline,
-    outlineVariant: const Color(0xFF2A2623),
+    outlineVariant: AppColors.outline,
     error: AppColors.error,
   );
   final base = ThemeData(useMaterial3: true, colorScheme: scheme, scaffoldBackgroundColor: AppColors.bg);
@@ -47,7 +102,7 @@ ThemeData buildTheme() {
     cupertinoOverrideTheme: const CupertinoThemeData(
       brightness: Brightness.dark,
       primaryColor: AppColors.amber,
-      barBackgroundColor: Color(0xE6191715),
+      barBackgroundColor: Color(0xE6000000),
       scaffoldBackgroundColor: AppColors.bg,
     ),
     textTheme: text.copyWith(
@@ -89,7 +144,7 @@ ThemeData buildTheme() {
       labelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
       secondaryLabelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.onAmber),
     ),
-    dividerTheme: const DividerThemeData(color: Color(0xFF2A2623), thickness: 1, space: 1),
+    dividerTheme: const DividerThemeData(color: AppColors.outline, thickness: 1, space: 1),
     cardTheme: const CardThemeData(
       color: AppColors.surface,
       surfaceTintColor: Colors.transparent,

@@ -1,56 +1,87 @@
 import 'package:flutter/material.dart';
 
+import '../../data/model.dart';
 import '../app_model.dart';
 import '../format.dart';
+import '../home/catalog_list.dart' show EmptyResults, filtersSummary;
 import '../theme.dart';
-import '../widgets/session_tile.dart';
-import 'catalog_view.dart' show OpenFilm;
-import 'home_screen.dart' show EmptyResults;
+import '../widgets/glyphs.dart';
 
-/// Agenda: todos los pases por orden de hora, con la cabecera del día fija
-/// arriba mientras se recorre ese día.
+/// Agenda: todos los pases por hora, con el día fijo arriba mientras se recorre.
 class AgendaView extends StatelessWidget {
-  const AgendaView({super.key, required this.model, required this.onOpenFilm, required this.onRefresh});
+  const AgendaView({
+    super.key,
+    required this.model,
+    required this.onOpenFilm,
+    required this.onRefresh,
+    required this.onOpenFilters,
+    required this.bottomPadding,
+  });
 
   final AppModel model;
-  final OpenFilm onOpenFilm;
+  final ValueChanged<String> onOpenFilm;
   final Future<void> Function() onRefresh;
+
+  /// Lleva a Películas con la hoja de filtros abierta.
+  final VoidCallback onOpenFilters;
+  final double bottomPadding;
 
   @override
   Widget build(BuildContext context) {
     final days = model.days;
     final now = model.now;
-    return RefreshIndicator.adaptive(
+    final active = model.active.length;
+    return RefreshIndicator(
       onRefresh: onRefresh,
-      child: days.isEmpty
-          ? EmptyResults(model: model)
-          : CustomScrollView(
-              key: const PageStorageKey('agenda'),
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [
-                for (final g in days)
-                  SliverMainAxisGroup(
-                    slivers: [
-                      PinnedHeaderSliver(child: DayHeader(day: g.day, now: now, count: g.sessions.length)),
-                      SliverList.separated(
-                        itemCount: g.sessions.length,
-                        separatorBuilder: (_, _) => const Divider(indent: 70),
-                        itemBuilder: (context, i) {
-                          final s = g.sessions[i];
-                          return SessionTile(session: s, heroTag: 'agenda/${s.key}', onTap: () => onOpenFilm(s.filmKey, heroTag: 'agenda/${s.key}'));
-                        },
-                      ),
+      color: AppColors.amber,
+      backgroundColor: AppColors.surfaceHigh,
+      child: CustomScrollView(
+        key: const PageStorageKey('agenda'),
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          // Los filtros también recortan la agenda: si hay alguno, se dice.
+          if (active > 0)
+            SliverToBoxAdapter(
+              child: InkWell(
+                onTap: onOpenFilters,
+                child: Container(
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: const BoxDecoration(border: Border(bottom: hairline)),
+                  child: Row(
+                    children: [
+                      MonoText('Filtros · $active', color: AppColors.amber),
+                      const SizedBox(width: 12),
+                      Expanded(child: MonoText(filtersSummary(model))),
+                      const SizedBox(width: 12),
+                      const MonoText('→', color: AppColors.cream),
                     ],
                   ),
-                // + lo que tape la barra de pestañas flotante (iOS nativo).
-                SliverToBoxAdapter(child: SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom)),
+                ),
+              ),
+            ),
+          if (days.isEmpty) SliverToBoxAdapter(child: EmptyResults(model: model)),
+          for (final g in days)
+            SliverMainAxisGroup(
+              slivers: [
+                PinnedHeaderSliver(child: DayHeader(day: g.day, now: now, count: g.sessions.length)),
+                SliverList.builder(
+                  itemCount: g.sessions.length,
+                  itemBuilder: (context, i) {
+                    final s = g.sessions[i];
+                    return AgendaRow(session: s, onTap: () => onOpenFilm(s.filmKey));
+                  },
+                ),
               ],
             ),
+          SliverToBoxAdapter(child: SizedBox(height: bottomPadding)),
+        ],
+      ),
     );
   }
 }
 
-/// Cabecera de día: «Hoy · martes 17 de noviembre», «Jueves 19 de noviembre».
+/// Cabecera de día de 40: «HOY · MIÉ 25» a la izquierda y el número de pases a la derecha.
 class DayHeader extends StatelessWidget {
   const DayHeader({super.key, required this.day, required this.now, this.count});
 
@@ -60,36 +91,94 @@ class DayHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final diff = daysBetween(now, day);
+    final rel = diff == 0
+        ? 'Hoy · '
+        : diff == 1
+            ? 'Mañana · '
+            : '';
+    final date = day.month == now.month ? '${weekdayShort(day)} ${day.day}' : fmtDate(day);
     return Container(
-      color: AppColors.bg,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: const BoxDecoration(color: AppColors.bg, border: Border(bottom: hairline)),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
         children: [
-          // Con letra grande en un móvil estrecho no cabe todo: el día se recorta antes que
-          // desbordar, y se queda con casi todo el sitio frente al subtítulo.
-          Flexible(
-            flex: 4,
-            child: Text(
-              fmtDayTitle(day, now),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, letterSpacing: -0.2),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              fmtDaySubtitle(day, now),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 14, color: AppColors.muted),
-            ),
-          ),
-          if (count != null)
-            Text(plural(count!, 'pase', 'pases'), style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+          if (rel.isNotEmpty) MonoText(rel, color: AppColors.amber),
+          Expanded(child: MonoText(date, color: AppColors.cream)),
+          if (count != null) MonoText(plural(count!, 'pase', 'pases')),
         ],
+      ),
+    );
+  }
+}
+
+/// Fila de la agenda: hora grande, título, cine · versión · sala y la etiqueta especial.
+class AgendaRow extends StatelessWidget {
+  const AgendaRow({super.key, required this.session, required this.onTap});
+  final Session session;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = session;
+    final sub = [
+      s.cinema,
+      ?versionLabel(s.version),
+      if (s.room != null && s.room!.trim().isNotEmpty) s.room!.trim(),
+      ?fmtPrice(s.priceEur),
+    ].join(' · ');
+    final tag = s.tags.where(Session.specialTags.contains).firstOrNull ?? '';
+    final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2);
+    return Semantics(
+      button: true,
+      label: '${fmtTime(s.start)}, ${s.title}. $sub${tag.isEmpty ? '' : '. $tag'}',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: const Color(0x14FFFFFF),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 60),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          decoration: const BoxDecoration(border: Border(bottom: hairline)),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 72,
+                child: Text(
+                  fmtTime(s.start),
+                  textScaler: scaler,
+                  style: AppType.tight(26, weight: 600, tracking: -0.035, color: s.isSpecial ? AppColors.amber : AppColors.cream),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      s.title.toUpperCase(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textScaler: scaler,
+                      style: AppType.tight(16, weight: 600, tracking: -0.015, height: 1.05),
+                    ),
+                    const SizedBox(height: 5),
+                    MonoText(sub, maxLines: 2),
+                  ],
+                ),
+              ),
+              if (tag.isNotEmpty) ...[
+                const SizedBox(width: 10),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 90),
+                  child: MonoText(tag, color: AppColors.amber, align: TextAlign.right),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -2,89 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../app_model.dart';
 import '../format.dart';
+import '../home/film_cell.dart';
 import '../theme.dart';
-import '../widgets/film_card.dart';
-import 'home_screen.dart' show EmptyResults, SortButton;
-
-/// Abre la ficha de una película; [heroTag] es el póster que vuela hasta ella.
-typedef OpenFilm = void Function(String filmKey, {String? heroTag});
-
-/// Cuadrícula de pósters compacta (3 columnas en móvil). La usan el catálogo
-/// (películas filtradas) y Favoritas.
-class FilmGrid extends StatelessWidget {
-  const FilmGrid({
-    super.key,
-    required this.model,
-    required this.films,
-    required this.onOpenFilm,
-    required this.onRefresh,
-    required this.storageKey,
-    this.header,
-    this.empty,
-  });
-
-  final AppModel model;
-  final List<Film> films;
-  final OpenFilm onOpenFilm;
-  final Future<void> Function() onRefresh;
-  final String storageKey;
-  final Widget Function(BoxConstraints c)? header;
-  final Widget? empty;
-
-  /// Ancho mínimo de una tarjeta: 3 columnas en un móvil normal, más en pantallas anchas.
-  static const minCardWidth = 108.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final now = model.now;
-    return RefreshIndicator.adaptive(
-      onRefresh: onRefresh,
-      child: films.isEmpty
-          ? (empty ?? EmptyResults(model: model))
-          : LayoutBuilder(
-              builder: (context, c) {
-                const pad = 12.0, gap = 10.0;
-                final cols = ((c.maxWidth - pad * 2 + gap) / (minCardWidth + gap)).floor().clamp(3, 8);
-                final cellW = (c.maxWidth - pad * 2 - gap * (cols - 1)) / cols;
-                final extent = cellW * 1.5 + FilmCard.textHeight(MediaQuery.textScalerOf(context)) + 2;
-                return CustomScrollView(
-                  key: PageStorageKey(storageKey),
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  slivers: [
-                    if (header != null) SliverToBoxAdapter(child: header!(c)),
-                    SliverPadding(
-                      // + lo que tape la barra de pestañas flotante (iOS nativo).
-                      padding: EdgeInsets.fromLTRB(pad, 4, pad, 24 + MediaQuery.paddingOf(context).bottom),
-                      sliver: SliverGrid.builder(
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: cols,
-                          crossAxisSpacing: gap,
-                          mainAxisSpacing: 14,
-                          mainAxisExtent: extent,
-                        ),
-                        itemCount: films.length,
-                        itemBuilder: (context, i) {
-                          final f = films[i];
-                          final tag = '$storageKey/${f.key}';
-                          return FilmCard(
-                            heroTag: tag,
-                            key: ValueKey(f.key),
-                            film: f,
-                            now: now,
-                            favorite: model.isFavorite(f.key),
-                            onTap: () => onOpenFilm(f.key, heroTag: tag),
-                            onLongPress: () => toggleFavoriteWithFeedback(context, model, f.key, f.title),
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-    );
-  }
-}
+import '../widgets/glyphs.dart';
+import '../widgets/poster.dart';
 
 /// Marca o desmarca una favorita y lo confirma con un aviso que permite deshacer.
 void toggleFavoriteWithFeedback(BuildContext context, AppModel model, String key, String title) {
@@ -107,103 +28,169 @@ void toggleFavoriteWithFeedback(BuildContext context, AppModel model, String key
   );
 }
 
-/// Catálogo por película (películas que cumplen los filtros).
-class CatalogView extends StatelessWidget {
-  const CatalogView({super.key, required this.model, required this.onOpenFilm, required this.onRefresh});
+/// Favoritas: las películas guardadas que siguen en cartel, por próximo pase, sin filtros.
+class FavoritesView extends StatelessWidget {
+  const FavoritesView({
+    super.key,
+    required this.model,
+    required this.onOpenFilm,
+    required this.onRefresh,
+    required this.bottomPadding,
+  });
 
   final AppModel model;
-  final OpenFilm onOpenFilm;
+  final ValueChanged<String> onOpenFilm;
   final Future<void> Function() onRefresh;
+  final double bottomPadding;
 
   @override
   Widget build(BuildContext context) {
-    final films = model.films;
-    final special = films.where((f) => f.hasSpecial).length;
-    return FilmGrid(
-      model: model,
-      films: films,
-      onOpenFilm: onOpenFilm,
+    final films = model.favoriteFilms;
+    final now = model.now;
+    return RefreshIndicator(
       onRefresh: onRefresh,
-      storageKey: 'catalog',
-      header: (c) => Padding(
-        padding: const EdgeInsets.only(left: 16, right: 12),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                '${plural(films.length, 'película', 'películas')} · '
-                '${plural(model.visible.length, 'pase', 'pases')}'
-                '${special > 0 ? ' · $special con especiales' : ''}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, color: AppColors.muted),
+      color: AppColors.amber,
+      backgroundColor: AppColors.surfaceHigh,
+      child: CustomScrollView(
+        key: const PageStorageKey('favorites'),
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverToBoxAdapter(
+            child: Container(
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: const BoxDecoration(border: Border(bottom: hairline)),
+              child: Row(
+                children: [
+                  const Expanded(child: MonoText('Favoritas · por próximo pase', color: AppColors.cream)),
+                  MonoText('${films.length}'),
+                ],
               ),
             ),
-            ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: c.maxWidth * 0.55),
-              child: SortButton(model: model),
+          ),
+          if (films.isEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 60, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'AÚN NO HAS GUARDADO NINGUNA',
+                      style: AppType.tight(28, weight: 600, tracking: -0.03, height: 0.95),
+                    ),
+                    const SizedBox(height: 14),
+                    const MonoText(
+                      'Guárdala desde su ficha o mantén pulsado su cartel en Películas. '
+                      'Cuando deja de estar en cartel, desaparece de aquí sola.',
+                      maxLines: 5,
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ],
-        ),
+          SliverList.builder(
+            itemCount: films.length,
+            itemBuilder: (context, i) => _FavoriteRow(
+              film: films[i],
+              now: now,
+              onTap: () => onOpenFilm(films[i].key),
+              onLongPress: () => toggleFavoriteWithFeedback(context, model, films[i].key, films[i].title),
+            ),
+          ),
+          SliverToBoxAdapter(child: SizedBox(height: bottomPadding)),
+        ],
       ),
     );
   }
 }
 
-/// Favoritas: las películas guardadas que siguen en cartel, por próximo pase, sin filtros.
-class FavoritesView extends StatelessWidget {
-  const FavoritesView({super.key, required this.model, required this.onOpenFilm, required this.onRefresh});
-
-  final AppModel model;
-  final OpenFilm onOpenFilm;
-  final Future<void> Function() onRefresh;
+class _FavoriteRow extends StatelessWidget {
+  const _FavoriteRow({required this.film, required this.now, required this.onTap, required this.onLongPress});
+  final Film film;
+  final DateTime now;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
 
   @override
   Widget build(BuildContext context) {
-    final films = model.favoriteFilms;
-    return FilmGrid(
-      model: model,
-      films: films,
-      onOpenFilm: onOpenFilm,
-      onRefresh: onRefresh,
-      storageKey: 'favorites',
-      header: (c) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-        child: Text(
-          '${plural(films.length, 'película guardada', 'películas guardadas')} · por próximo pase, sin filtros',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 13, color: AppColors.muted),
-        ),
-      ),
-      empty: LayoutBuilder(
-        builder: (context, c) => SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: c.maxHeight),
-            child: const Center(
-              child: Padding(
-                padding: EdgeInsets.all(32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.favorite_border, size: 44, color: AppColors.muted),
-                    SizedBox(height: 16),
-                    Text(
-                      'Aún no has guardado ninguna película',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+    final f = film;
+    final next = f.next;
+    final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15);
+    final dy = directorYear(f);
+    return Semantics(
+      button: true,
+      label: '${f.title}. ${fmtWhen(next.start, now)}. ${next.cinema}',
+      onLongPressHint: 'Quitar de favoritas',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: const Color(0x14FFFFFF),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: const BoxDecoration(border: Border(bottom: hairline)),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: 84,
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: AspectRatio(
+                      aspectRatio: 0.7,
+                      child: ColoredBox(
+                        color: AppColors.surfaceHigh,
+                        child: Poster(url: f.poster, title: f.title, cacheWidth: 260, compact: true),
+                      ),
                     ),
-                    SizedBox(height: 8),
-                    Text(
-                      'Toca el corazón en la ficha de una película, o mantén pulsado su póster en el catálogo. '
-                      'Cuando una película deja de estar en cartel, desaparece de aquí sola.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: AppColors.muted),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      MonoText(filmTag(f)),
+                      const SizedBox(height: 5),
+                      Text(
+                        f.title.toUpperCase(),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        textScaler: scaler,
+                        style: AppType.tight(21, weight: 600, tracking: -0.025, height: 0.95),
+                      ),
+                      if (dy.isNotEmpty) ...[const SizedBox(height: 5), MonoText(dy)],
+                      const Spacer(),
+                      const SizedBox(height: 10),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Flexible(child: MonoText(fmtDayShort(next.start, now), color: AppColors.amber)),
+                          const SizedBox(width: 7),
+                          Flexible(
+                            flex: 3,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.bottomLeft,
+                              child: Text(
+                                fmtTime(next.start),
+                                textScaler: scaler,
+                                style: AppType.tight(31, weight: 600, tracking: -0.035, height: 0.85),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      MonoText(next.cinema),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ),
