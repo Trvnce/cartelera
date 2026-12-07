@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Los iconos de notificación se piden por nombre desde Dart: que el recorte de recursos
+     del build de release no los quite. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_cartelera,@drawable/ic_stat_watchlist" />

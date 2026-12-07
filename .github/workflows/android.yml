@@ -9,6 +9,7 @@
 #   ANDROID_KEYSTORE_PASSWORD contraseña del almacén
 #   ANDROID_KEY_ALIAS         alias de la clave (cartelera)
 #   ANDROID_KEY_PASSWORD      contraseña de la clave
+#   TMDB_API_KEY              clave de la API de TMDB (opcional: fichas, pósters y tráileres)
 name: Android
 
 on:
@@ -77,8 +78,13 @@ jobs:
       - run: flutter test --exclude-tags live
 
       - name: Compilar
+        env:
+          # Fichas, pósters y tráileres de TMDB (lib/data/meta/tmdb.dart). Sin el secreto
+          # la app funciona igual, sin esos datos.
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
         run: |
           flutter build apk --release --target-platform android-arm64 \
+            --dart-define=TMDB_API_KEY="$TMDB_API_KEY" \
             --build-name=${{ steps.version.outputs.name }} \
             --build-number=${{ steps.version.outputs.code }}
           cp build/app/outputs/flutter-apk/app-release.apk "Cartelera-${{ steps.version.outputs.name }}.apk"

@@ -106,7 +106,10 @@ class FilterSheet extends StatelessWidget {
               revealed: revealed,
               bottom: 26,
               label: const MonoText('Más'),
-              trailing: const MonoText('Académicos · precio', color: AppColors.dim),
+              trailing: MonoText(
+                model.meta.letterboxd.connected ? 'Letterboxd · académicos · precio' : 'Académicos · precio',
+                color: AppColors.dim,
+              ),
               child: _More(model: model),
             ),
           ],
@@ -681,9 +684,24 @@ class _More extends StatelessWidget {
   Widget build(BuildContext context) {
     final f = model.filters;
     final academics = model.upcoming.where((s) => s.academicsOnly).length;
+    final lb = model.meta.letterboxd.connected;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (lb) ...[
+          _Li(
+            'Solo mi watchlist de Letterboxd',
+            on: f.onlyWatchlist,
+            count: '${model.watchlistFilmCount}',
+            onTap: () => model.setFilters(f.copyWith(onlyWatchlist: !f.onlyWatchlist)),
+          ),
+          _Li(
+            'Ocultar las que ya he visto',
+            on: f.hideWatched,
+            count: '${model.watchedFilmCount}',
+            onTap: () => model.setFilters(f.copyWith(hideWatched: !f.hideWatched)),
+          ),
+        ],
         _Li(
           'Pases solo para académicos',
           on: f.showAcademics,

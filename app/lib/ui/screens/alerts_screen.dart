@@ -7,6 +7,7 @@ import '../app_model.dart';
 import '../format.dart';
 import '../motion.dart';
 import '../theme.dart';
+import '../widgets/glyphs.dart' show LetterboxdMark;
 
 /// Avisos de pases nuevos (Android): qué películas y qué cines se vigilan, cada cuánto se
 /// mira y qué encontró la última comprobación.
@@ -31,6 +32,11 @@ class _AlertsScreenState extends State<AlertsScreen> {
   Future<void> _loadLast() async {
     final l = await widget.model.lastAlertRun();
     if (mounted) setState(() => _last = l);
+  }
+
+  Future<void> _toggleWatchlist(bool on) async {
+    final ok = await widget.model.setWatchlistAlert(on);
+    if (!ok && mounted) showPermissionDenied(context);
   }
 
   Future<void> _toggleSource(String id) async {
@@ -119,6 +125,20 @@ class _AlertsScreenState extends State<AlertsScreen> {
                   ),
                 ),
               ),
+              if (model.meta.letterboxd.connected || a.watchlist) ...[
+                const _Section('Letterboxd'),
+                AdaptiveSwitchTile(
+                  secondary: const SizedBox(width: 24, child: Center(child: LetterboxdMark(size: 9))),
+                  title: const Text('Películas de mi watchlist', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
+                  subtitle: const Text(
+                    'Te avisa cuando una película de tu watchlist llega a algún cine.',
+                    style: TextStyle(fontSize: 13, color: AppColors.muted),
+                  ),
+                  value: a.watchlist,
+                  onChanged: _toggleWatchlist,
+                ),
+                const SizedBox(height: 8),
+              ],
               const _Section('Películas'),
               if (films.isEmpty)
                 const Padding(
@@ -174,6 +194,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
     final parts = [
       if (a.films.isNotEmpty) plural(a.films.length, 'película', 'películas'),
       if (a.sources.isNotEmpty) plural(a.sources.length, 'cine', 'cines'),
+      if (a.watchlist) 'tu watchlist',
     ];
     return 'Vigilando ${parts.join(' y ')}';
   }

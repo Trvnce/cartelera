@@ -86,7 +86,7 @@ class FilmCell extends StatelessWidget {
     final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15);
     return Semantics(
       button: true,
-      label: '${f.title}${favorite ? ', favorita' : ''}. ${fmtWhen(next.start, now)}. ${next.cinema}',
+      label: '${f.title}${favorite ? ', favorita' : ''}${f.inWatchlist ? ', en tu watchlist' : ''}. ${fmtWhen(next.start, now)}. ${next.cinema}',
       onLongPressHint: favorite ? 'Quitar de favoritas' : 'Guardar en favoritas',
       excludeSemantics: true,
       child: InkWell(
@@ -104,6 +104,10 @@ class FilmCell extends StatelessWidget {
                 child: Row(
                   children: [
                     Expanded(child: MonoText(tag)),
+                    if (f.inWatchlist) ...[
+                      const LetterboxdMark(),
+                      if (favorite) const SizedBox(width: 6),
+                    ],
                     if (favorite)
                       Container(
                         width: 6,

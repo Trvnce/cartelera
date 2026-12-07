@@ -208,12 +208,12 @@ void main() {
       await tester.tap(find.byTooltip('Fuentes'));
       await tester.pumpAndSettle();
       // La lista sale de las fuentes reales; la que falló enseña su error.
-      await tester.scrollUntilVisible(find.text('Tiempo de espera agotado'), 300, scrollable: find.byType(Scrollable).last);
+      await tester.scrollUntilVisible(find.text('Tiempo de espera agotado'), 300, scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).last);
       expect(find.text('Tiempo de espera agotado'), findsOneWidget);
 
       // Desactivar una fuente la quita de la cartelera y se recuerda.
       final kinepolis = find.text('Kinépolis Ciudad de la Imagen (vía eCartelera)');
-      await tester.scrollUntilVisible(kinepolis, 300, scrollable: find.byType(Scrollable).last);
+      await tester.scrollUntilVisible(kinepolis, 300, scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).last);
       await tester.ensureVisible(kinepolis);
       await tester.pumpAndSettle();
       await tester.tap(kinepolis);

@@ -35,6 +35,9 @@ class CarteleraRepository extends ChangeNotifier {
   /// Qué se vigila para avisar de pases nuevos (lo fija [AppModel]).
   AlertPrefs alerts = AlertPrefs();
 
+  /// Si una película (por `filmKey`) está en la watchlist de Letterboxd (lo fija [AppModel]).
+  bool Function(String filmKey)? inWatchlist;
+
   /// Fecha de modificación del fichero cuando se leyó o escribió por última vez: si cambia,
   /// lo ha reescrito la comprobación de avisos en segundo plano.
   DateTime? _fileStamp;
@@ -102,7 +105,15 @@ class CarteleraRepository extends ChangeNotifier {
       });
       if (partial && prev != null && !_fromSample) s = mergePartialSnapshot(prev, s);
       // Avisos: lo mismo que la comprobación en segundo plano, ahora que ya se ha leído.
-      if (!_fromSample) unawaited(AlertNotifier.notify(newAlertMatches(prev, s, alerts)));
+      if (!_fromSample) {
+        final wl = inWatchlist;
+        final found = newAlertMatches(prev, s, alerts, inWatchlist: wl);
+        unawaited(AlertNotifier.notify(found, watchlist: {
+          if (alerts.watchlist && wl != null)
+            for (final x in found)
+              if (wl(x.filmKey)) x.filmKey,
+        }));
+      }
       snapshot = s;
       _fromSample = false;
       lastError = null;

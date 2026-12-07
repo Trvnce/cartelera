@@ -68,5 +68,7 @@
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="http"/>
         </intent>
+        <!-- Letterboxd parcheada con el puente: watchlist y vistas de la cuenta del móvil. -->
+        <provider android:authorities="app.bardo.letterboxd.bridge"/>
     </queries>
 </manifest>

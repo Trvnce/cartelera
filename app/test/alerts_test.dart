@@ -68,9 +68,24 @@ void main() {
     expect(mergePartialSnapshot(prev, all).generatedAt, fresh.generatedAt);
   });
 
+  test('watchlist: avisa de las películas suyas que llegan, sin vigilarlas una a una', () {
+    final prefs = AlertPrefs(watchlist: true);
+    expect(prefs.isEmpty, isFalse);
+    expect(prefs.sourcesToRead({}).map((s) => s.id), containsAll(['academia', 'renoir']));
+    final prev = _snap([]);
+    final fresh = _snap([_s('Fallen Angels'), _s('Otra')]);
+    final wl = {normTitle('Fallen Angels')};
+    expect(newAlertMatches(prev, fresh, prefs, now: _now, inWatchlist: wl.contains).map((s) => s.title), ['Fallen Angels']);
+    // Sin saber qué hay en la watchlist, o con el aviso apagado, nada.
+    expect(newAlertMatches(prev, fresh, prefs, now: _now), isEmpty);
+    expect(newAlertMatches(prev, fresh, AlertPrefs(sources: {'golem'}), now: _now, inWatchlist: wl.contains), isEmpty);
+  });
+
   test('las preferencias se guardan y se leen igual', () async {
     final a = AlertPrefs(films: {'x': 'X'}, sources: {'golem'}, interval: const Duration(minutes: 30));
     expect(a.isEmpty, isFalse);
     expect(a.copyWith(films: {}, sources: {}).isEmpty, isTrue);
+    expect(a.copyWith(films: {}, sources: {}, watchlist: true).isEmpty, isFalse);
+    expect(a.copyWith(watchlist: true).interval, const Duration(minutes: 30));
   });
 }

@@ -7,20 +7,22 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
+import '../ui/filters/catalog.dart' show metaRequests;
 import 'engine.dart';
+import 'meta/meta_store.dart';
 import 'model.dart';
 import 'sources/source.dart';
 
 /// Avisos de pases nuevos (solo Android).
 ///
-/// - Se vigilan **películas** (por `Session.filmKey`) y **fuentes** (cada web de un cine,
-///   por `Source.id`).
+/// - Se vigilan **películas** (por `Session.filmKey`), **fuentes** (cada web de un cine,
+///   por `Source.id`) y, con Letterboxd conectado, la **watchlist** entera.
 /// - Una tarea periódica de WorkManager relee las webs necesarias cada [AlertPrefs.interval]
 ///   (Android no deja bajar de 15 minutos y, con la batería, puede espaciarla más), compara
 ///   con la cartelera guardada y avisa de los pases que no estaban.
 /// - Lo mismo se comprueba tras cada actualización hecha a mano en la app.
 class AlertPrefs {
-  AlertPrefs({Map<String, String>? films, Set<String>? sources, this.interval = defaultInterval})
+  AlertPrefs({Map<String, String>? films, Set<String>? sources, this.interval = defaultInterval, this.watchlist = false})
       : films = films ?? {},
         sources = sources ?? {};
 
@@ -32,17 +34,21 @@ class AlertPrefs {
 
   final Duration interval;
 
+  /// Avisar cuando una película de la watchlist de Letterboxd tenga pases.
+  final bool watchlist;
+
   static const defaultInterval = Duration(hours: 1);
   /// Mínimo de 30 min: cada comprobación relee enteras las webs vigiladas (~12 MB y
   /// ~40 s despierto, medido en el móvil) y a 15 min eran ~480 MB al día.
   static const minInterval = Duration(minutes: 30);
   static const intervals = [Duration(minutes: 30), Duration(hours: 1), Duration(hours: 3), Duration(hours: 6)];
 
-  bool get isEmpty => films.isEmpty && sources.isEmpty;
+  bool get isEmpty => films.isEmpty && sources.isEmpty && !watchlist;
 
   static const _kFilms = 'alerts.films.v1';
   static const _kSources = 'alerts.sources.v1';
   static const _kInterval = 'alerts.interval.min.v1';
+  static const _kWatchlist = 'alerts.watchlist.v1';
   static const kLastRun = 'alerts.lastRun.v1';
   static const kLastResult = 'alerts.lastResult.v1';
 
@@ -58,6 +64,7 @@ class AlertPrefs {
       sources: {...?p.getStringList(_kSources)},
       // Un valor guardado por debajo del mínimo (los 15 min de versiones anteriores) sube a él.
       interval: min == null ? defaultInterval : Duration(minutes: min < minInterval.inMinutes ? minInterval.inMinutes : min),
+      watchlist: p.getBool(_kWatchlist) ?? false,
     );
   }
 
@@ -65,23 +72,36 @@ class AlertPrefs {
     await p.setString(_kFilms, jsonEncode(films));
     await p.setStringList(_kSources, sources.toList()..sort());
     await p.setInt(_kInterval, interval.inMinutes);
+    await p.setBool(_kWatchlist, watchlist);
   }
 
-  AlertPrefs copyWith({Map<String, String>? films, Set<String>? sources, Duration? interval}) =>
-      AlertPrefs(films: films ?? this.films, sources: sources ?? this.sources, interval: interval ?? this.interval);
+  AlertPrefs copyWith({Map<String, String>? films, Set<String>? sources, Duration? interval, bool? watchlist}) =>
+      AlertPrefs(
+        films: films ?? this.films,
+        sources: sources ?? this.sources,
+        interval: interval ?? this.interval,
+        watchlist: watchlist ?? this.watchlist,
+      );
 
   /// Fuentes que hay que leer para comprobar los avisos: las vigiladas y, si se vigila
-  /// alguna película, todas las activas (puede aparecer en cualquier cine).
+  /// alguna película (o la watchlist), todas las activas (puede aparecer en cualquier cine).
   List<Source> sourcesToRead(Set<String> disabled) => [
         for (final s in allSources)
-          if (!disabled.contains(s.id) && (films.isNotEmpty || sources.contains(s.id))) s,
+          if (!disabled.contains(s.id) && (films.isNotEmpty || watchlist || sources.contains(s.id))) s,
       ];
 }
 
 /// Pases de [fresh] que no estaban en [prev] y que interesan según [prefs]. Sin [prev]
 /// (primera lectura) no hay nada «nuevo». Se ignoran los que ya han empezado, los
-/// heredados de una lectura anterior y los «solo para académicos».
-List<Session> newAlertMatches(Snapshot? prev, Snapshot fresh, AlertPrefs prefs, {DateTime? now}) {
+/// heredados de una lectura anterior y los «solo para académicos». [inWatchlist] dice si
+/// una película (por `filmKey`) está en la watchlist de Letterboxd.
+List<Session> newAlertMatches(
+  Snapshot? prev,
+  Snapshot fresh,
+  AlertPrefs prefs, {
+  DateTime? now,
+  bool Function(String filmKey)? inWatchlist,
+}) {
   if (prev == null || prefs.isEmpty) return const [];
   final t = now ?? DateTime.now();
   // Una fuente que falló en la lectura anterior no tenía sus pases: no se avisa de todo
@@ -97,7 +117,9 @@ List<Session> newAlertMatches(Snapshot? prev, Snapshot fresh, AlertPrefs prefs, 
           readBefore.contains(s.source) &&
           !failedBefore.contains(s.source) &&
           !seen.contains(s.key) &&
-          (prefs.films.containsKey(s.filmKey) || prefs.sources.contains(s.source)))
+          (prefs.films.containsKey(s.filmKey) ||
+              prefs.sources.contains(s.source) ||
+              (prefs.watchlist && inWatchlist != null && inWatchlist(s.filmKey))))
         s,
   ];
 }
@@ -106,6 +128,18 @@ List<Session> newAlertMatches(Snapshot? prev, Snapshot fresh, AlertPrefs prefs, 
 abstract final class AlertNotifier {
   static final _plugin = FlutterLocalNotificationsPlugin();
   static bool _ready = false;
+
+  static const _watchlistChannel = AndroidNotificationDetails(
+    'watchlist_sessions',
+    'Tu watchlist',
+    channelDescription: 'Películas de tu watchlist de Letterboxd que ya tienen pases',
+    importance: Importance.high,
+    priority: Priority.high,
+    icon: 'ic_stat_watchlist',
+    color: Color(0xFF00E054),
+    subText: 'Watchlist · Letterboxd',
+    groupKey: 'watchlist_sessions',
+  );
 
   static const _channel = AndroidNotificationDetails(
     'new_sessions',
@@ -145,7 +179,9 @@ abstract final class AlertNotifier {
     return await android?.requestNotificationsPermission() ?? false;
   }
 
-  static Future<void> notify(List<Session> found) async {
+  /// Un aviso por película. Las de [watchlist] (por `filmKey`) van con el icono y el canal
+  /// de la watchlist de Letterboxd, para que se vea de dónde vienen sin abrirlas.
+  static Future<void> notify(List<Session> found, {Set<String> watchlist = const {}}) async {
     if (found.isEmpty || !Platform.isAndroid) return;
     if (!_ready) await init();
     final byFilm = <String, List<Session>>{};
@@ -157,6 +193,16 @@ abstract final class AlertNotifier {
       final first = list.first;
       final when = _fmt(first.start);
       final more = list.length > 1 ? ' (+${list.length - 1} más)' : '';
+      if (watchlist.contains(e.key)) {
+        await _plugin.show(
+          id: e.key.hashCode & 0x7fffffff,
+          title: first.title,
+          body: 'Ya hay sesión · ${first.cinema} · $when$more',
+          notificationDetails: const NotificationDetails(android: _watchlistChannel),
+          payload: e.key,
+        );
+        continue;
+      }
       await _plugin.show(
         id: e.key.hashCode & 0x7fffffff,
         title: list.length == 1 ? 'Pase nuevo: ${first.title}' : '${list.length} pases nuevos: ${first.title}',
@@ -249,12 +295,33 @@ Future<String> runAlertCheck() async {
       ? Snapshot.fromJson(jsonDecode(await f.readAsString()) as Map<String, dynamic>)
       : null;
   final fresh = await refreshAll(previous: prev, sources: list, onProgress: (_) {});
-  final found = newAlertMatches(prev, fresh, prefs);
+  final watchlist = prefs.watchlist ? await _watchlistOf(prev, fresh) : null;
+  final found = newAlertMatches(prev, fresh, prefs, inWatchlist: watchlist?.contains);
   final merged = prev == null ? fresh : mergePartialSnapshot(prev, fresh);
   await f.writeAsString(jsonEncode(merged.toJson()));
-  await AlertNotifier.notify(found);
+  await AlertNotifier.notify(found, watchlist: {...?watchlist});
   final ok = fresh.sources.where((s) => s.ok).length;
   return '${found.length} ${found.length == 1 ? 'pase nuevo' : 'pases nuevos'} · $ok de ${list.length} webs leídas';
+}
+
+/// Películas (por `filmKey`) de [fresh] que están en la watchlist de Letterboxd. Las que
+/// acaban de llegar a la cartelera aún no tienen ficha: se buscan ahora en TMDB (y su slug
+/// en Letterboxd) para poder cruzarlas, con un tope para no alargar la tarea.
+Future<Set<String>> _watchlistOf(Snapshot? prev, Snapshot fresh) async {
+  final meta = MetaStore();
+  await meta.load();
+  if (!meta.letterboxd.connected) return const {};
+  final known = {for (final s in prev?.sessions ?? const <Session>[]) s.filmKey};
+  final t = DateTime.now();
+  final arrived = [
+    for (final s in fresh.sessions)
+      if (!known.contains(s.filmKey) && s.start.isAfter(t) && meta.of(s.filmKey) == null) s,
+  ];
+  if (arrived.isNotEmpty) {
+    await meta.enrich(metaRequests(arrived).take(30).toList());
+    await meta.flush();
+  }
+  return {for (final s in fresh.sessions) if (meta.inWatchlist(s.filmKey)) s.filmKey};
 }
 
 /// Lectura parcial sobre la cartelera anterior: lo de las fuentes recién leídas sustituye

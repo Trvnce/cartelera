@@ -44,7 +44,9 @@ jobs:
       # firma desactivada en TODOS los objetivos (las dependencias Swift de los controles
       # nativos piden un equipo de desarrollo si no). SideStore la firma al instalarla.
       - name: Preparar el proyecto de Xcode
-        run: flutter build ios --release --no-codesign --config-only
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }} # opcional: fichas, pósters y tráileres
+        run: flutter build ios --release --no-codesign --config-only --dart-define=TMDB_API_KEY="$TMDB_API_KEY"
 
       - name: Compilar (sin firma)
         run: |

@@ -104,3 +104,6 @@ String fmtUpdatedShort(DateTime at, DateTime now) {
   if (diff == 1) return 'ayer $t';
   return '${at.day} ${_monthsShort[at.month - 1]} $t';
 }
+
+/// Nota con una cifra decimal y coma: 4.18 → «4,2».
+String fmtRating(double r) => r.toStringAsFixed(1).replaceAll('.', ',');

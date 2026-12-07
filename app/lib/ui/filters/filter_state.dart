@@ -8,7 +8,7 @@ enum TimeBand { morning, afternoon, night }
 
 enum VersionFilter { original, spanish, dubbed, unknown }
 
-enum CatalogSort { specialFirst, nextSession, alphabetical, mostSessions }
+enum CatalogSort { specialFirst, nextSession, rating, alphabetical, mostSessions }
 
 const _unset = Object();
 
@@ -25,6 +25,8 @@ class FilterState {
     this.tags = const {},
     this.maxPrice,
     this.showAcademics = false,
+    this.onlyWatchlist = false,
+    this.hideWatched = false,
     this.sort = CatalogSort.specialFirst,
   });
 
@@ -51,6 +53,10 @@ class FilterState {
   /// Precio máximo en euros; null = sin límite.
   final double? maxPrice;
   final bool showAcademics;
+
+  /// Letterboxd: solo las películas de tu watchlist / sin las que ya has visto.
+  final bool onlyWatchlist;
+  final bool hideWatched;
   final CatalogSort sort;
 
   FilterState copyWith({
@@ -64,6 +70,8 @@ class FilterState {
     Set<String>? tags,
     Object? maxPrice = _unset,
     bool? showAcademics,
+    bool? onlyWatchlist,
+    bool? hideWatched,
     CatalogSort? sort,
   }) =>
       FilterState(
@@ -77,6 +85,8 @@ class FilterState {
         tags: tags ?? this.tags,
         maxPrice: identical(maxPrice, _unset) ? this.maxPrice : maxPrice as double?,
         showAcademics: showAcademics ?? this.showAcademics,
+        onlyWatchlist: onlyWatchlist ?? this.onlyWatchlist,
+        hideWatched: hideWatched ?? this.hideWatched,
         sort: sort ?? this.sort,
       );
 
@@ -93,6 +103,8 @@ class FilterState {
         'tags': tags.toList(),
         'maxPrice': maxPrice,
         'showAcademics': showAcademics,
+        'onlyWatchlist': onlyWatchlist,
+        'hideWatched': hideWatched,
         'sort': sort.name,
       };
 
@@ -122,6 +134,8 @@ class FilterState {
       tags: {...(j['tags'] as List? ?? const []).whereType<String>()},
       maxPrice: (j['maxPrice'] as num?)?.toDouble(),
       showAcademics: j['showAcademics'] == true,
+      onlyWatchlist: j['onlyWatchlist'] == true,
+      hideWatched: j['hideWatched'] == true,
       sort: _byName(CatalogSort.values, j['sort']) ?? CatalogSort.specialFirst,
     );
   }
@@ -168,6 +182,7 @@ String versionFilterLabel(VersionFilter v) => switch (v) {
 String sortLabel(CatalogSort s) => switch (s) {
       CatalogSort.specialFirst => 'Especiales primero',
       CatalogSort.nextSession => 'Próximo pase',
+      CatalogSort.rating => 'Mejor nota',
       CatalogSort.alphabetical => 'A–Z',
       CatalogSort.mostSessions => 'Más pases',
     };

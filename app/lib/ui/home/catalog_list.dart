@@ -113,6 +113,18 @@ class CatalogList extends StatelessWidget {
                   ),
                 ),
               ),
+              if (model.watchlistNew.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: WatchlistBanner(
+                    films: model.watchlistNew,
+                    now: now,
+                    onOpen: (f) {
+                      model.markWatchlistSeen(f.key);
+                      onOpenFilm(f);
+                    },
+                    onDismiss: model.dismissWatchlistNew,
+                  ),
+                ),
               if (films.isEmpty)
                 SliverToBoxAdapter(child: EmptyResults(model: model))
               else
@@ -238,6 +250,93 @@ class EmptyResults extends StatelessWidget {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// «Watchlist · ya hay sesión»: la primera película de la watchlist de Letterboxd que ha
+/// llegado a la cartelera, con su próximo pase. Tocarla abre la ficha; ✕ las da por vistas.
+class WatchlistBanner extends StatelessWidget {
+  const WatchlistBanner({
+    super.key,
+    required this.films,
+    required this.now,
+    required this.onOpen,
+    required this.onDismiss,
+  });
+
+  final List<Film> films;
+  final DateTime now;
+  final ValueChanged<Film> onOpen;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = films.first;
+    final next = f.next;
+    final version = versionLabel(next.version);
+    final line = [
+      '${capitalize(fmtDayShort(next.start, now))} · ${fmtTime(next.start)}',
+      next.cinema,
+      ?version,
+    ].join(' · ');
+    final more = films.length > 1 ? ' · 1 de ${films.length}' : '';
+    return Container(
+      decoration: const BoxDecoration(border: Border(bottom: hairline)),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              button: true,
+              label: 'De tu watchlist de Letterboxd, ya hay sesión: ${f.title}. $line',
+              excludeSemantics: true,
+              child: InkWell(
+                onTap: () => onOpen(f),
+                splashFactory: NoSplash.splashFactory,
+                highlightColor: const Color(0x14FFFFFF),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 64),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 4, 10),
+                    child: Row(
+                      children: [
+                        const LetterboxdMark(size: 10),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              MonoText('Watchlist · ya hay sesión$more', color: AppColors.amber),
+                              const SizedBox(height: 4),
+                              Text(
+                                f.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+                                style: AppType.tight(15, weight: 600, tracking: -0.01, color: AppColors.cream, height: 1.2),
+                              ),
+                              const SizedBox(height: 4),
+                              MonoText(line),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const MonoText('→', color: AppColors.cream),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: films.length > 1 ? 'Descartar estos avisos' : 'Descartar el aviso',
+            icon: const Icon(Icons.close, size: 18, color: AppColors.muted),
+            onPressed: onDismiss,
+          ),
         ],
       ),
     );

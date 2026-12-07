@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/alerts.dart';
 import '../data/engine.dart' show allSources;
+import '../data/meta/meta_store.dart';
 import '../data/model.dart';
 import '../data/repository.dart';
 import '../data/sources/source.dart';
@@ -18,12 +19,16 @@ export 'filters/catalog.dart' show Film;
 /// Estado de la interfaz: une el repositorio con los filtros y guarda ya
 /// calculado lo que pintan las pantallas (pases visibles, películas, días).
 class AppModel extends ChangeNotifier {
-  AppModel(this.repo);
+  AppModel(this.repo, {MetaStore? meta}) : meta = meta ?? MetaStore();
+
+  /// Fichas de TMDB, notas y watchlist de Letterboxd (opcionales).
+  final MetaStore meta;
 
   static const _kFilters = 'ui.filters.v1';
   static const _kTab = 'ui.tab';
   static const _kFavorites = 'favorites.v1';
   static const _kDisabledSources = 'sources.disabled.v1';
+  static const _kWatchlistSeen = 'watchlist.seen.v1';
 
   /// Pestañas: 0 Películas · 1 Agenda · 2 Favoritas.
   static const tabCount = 3;
@@ -157,6 +162,42 @@ class AppModel extends ChangeNotifier {
 
   Future<void> setAlertInterval(Duration d) => _setAlerts(alerts.copyWith(interval: d));
 
+  /// Avisos de las películas de la watchlist de Letterboxd que lleguen a la cartelera.
+  Future<bool> setWatchlistAlert(bool on) => _setAlerts(alerts.copyWith(watchlist: on), asking: on);
+
+  // ── «Watchlist · ya hay sesión» ────────────────────────────────────────────────────
+
+  /// Películas de la watchlist ya vistas en el aviso de la cartelera (o descartadas). Una
+  /// clave se borra cuando la película deja de aparecer en una lectura nueva: si vuelve,
+  /// vuelve a avisar.
+  Set<String> watchlistSeen = {};
+
+  /// Películas de la watchlist con pases por delante que aún no se han enseñado en el aviso,
+  /// por próximo pase.
+  List<Film> watchlistNew = const [];
+
+  /// Abre una película desde el aviso: deja de salir en él.
+  void markWatchlistSeen(String filmKey) {
+    if (!watchlistSeen.add(filmKey)) return;
+    _saveWatchlistSeen();
+    _recompute();
+  }
+
+  /// «No ahora»: el aviso no vuelve hasta que llegue otra película de la watchlist.
+  void dismissWatchlistNew() {
+    watchlistSeen = {...watchlistSeen, for (final f in watchlistNew) f.key};
+    _saveWatchlistSeen();
+    _recompute();
+  }
+
+  void _saveWatchlistSeen() {
+    if (watchlistSeen.isEmpty) {
+      _prefs?.remove(_kWatchlistSeen);
+    } else {
+      _prefs?.setStringList(_kWatchlistSeen, watchlistSeen.toList()..sort());
+    }
+  }
+
   Future<bool> _setAlerts(AlertPrefs a, {bool asking = false}) async {
     alerts = a;
     repo.alerts = a;
@@ -193,6 +234,7 @@ class AppModel extends ChangeNotifier {
       _filters = FilterState.decode(_prefs!.getString(_kFilters));
       _tab = (_prefs!.getInt(_kTab) ?? 0).clamp(0, tabCount - 1);
       favorites = {...?_prefs!.getStringList(_kFavorites)};
+      watchlistSeen = {...?_prefs!.getStringList(_kWatchlistSeen)};
       final known = {for (final s in allSources) s.id};
       disabledSources = {...?_prefs!.getStringList(_kDisabledSources)}.intersection(known);
       alerts = AlertPrefs.read(_prefs!);
@@ -202,8 +244,13 @@ class AppModel extends ChangeNotifier {
     }
     repo.addListener(_onRepo);
     await repo.load();
+    await meta.load();
+    meta.addListener(_onMeta);
+    repo.inWatchlist = meta.inWatchlist;
     ready = true;
     _recompute();
+    _completeMeta();
+    unawaited(_syncLetterboxd());
     // Los pases que van empezando desaparecen solos.
     _minute = Timer.periodic(const Duration(minutes: 1), (_) => _recompute());
     if (repo.isStale) unawaited(refresh());
@@ -219,10 +266,16 @@ class AppModel extends ChangeNotifier {
     final snap = repo.snapshot;
     if (!identical(snap, _lastSnapshot)) {
       // Cartelera nueva salida de una actualización (no la cargada del disco al abrir).
-      if (_wasRefreshing && snap != null) _pruneFavoritesAfterRefresh(snap);
+      if (_wasRefreshing && snap != null) {
+        _pruneFavoritesAfterRefresh(snap);
+        _pruneWatchlistSeen(snap);
+      }
       _wasRefreshing = repo.refreshing;
       _recompute();
-      if (!repo.refreshing) _afterRefresh();
+      if (!repo.refreshing) {
+        _afterRefresh();
+        _completeMeta();
+      }
     } else {
       final finishedNow = _wasRefreshing && !repo.refreshing;
       _wasRefreshing = repo.refreshing;
@@ -240,6 +293,49 @@ class AppModel extends ChangeNotifier {
     };
     if (drop.isNotEmpty) unawaited(repo.dropSources(drop));
     _readPendingSources();
+  }
+
+  void _onMeta() {
+    if (ready) _recompute();
+  }
+
+  /// Busca en TMDB y Letterboxd lo que falte de las películas en cartelera.
+  void _completeMeta() {
+    final films = groupFilms(upcoming);
+    if (films.isEmpty) return;
+    meta.prune({for (final f in films) f.key});
+    unawaited(meta.enrich(metaRequests(upcoming)));
+  }
+
+  /// Watchlist y vistas de Letterboxd: la app parcheada si está; si no, el usuario público.
+  Future<void> _syncLetterboxd() async {
+    await meta.detectBridge();
+    final lb = meta.letterboxd;
+    if (meta.bridge && !lb.connected) {
+      // Con la app parcheada y sesión iniciada, se conecta sola: no hay nada que escribir.
+      await meta.connectApp();
+    } else {
+      await meta.syncLetterboxd();
+    }
+  }
+
+  /// Vuelve a leer la watchlist (desde la pantalla de Fuentes).
+  Future<String?> resyncLetterboxd() => meta.syncLetterboxd(force: true);
+
+  /// Pone a una película su ficha y si está en la watchlist o vista. El póster de TMDB
+  /// sustituye al del cine solo si el emparejamiento es seguro (o si el cine no da ninguno).
+  Film decorate(Film f) {
+    final m = meta.of(f.key);
+    f.meta = m;
+    f.inWatchlist = meta.inWatchlist(f.key);
+    f.watched = meta.watched(f.key);
+    if (m != null && m.found) {
+      if (m.posterUrl != null && (m.confident || f.poster == null)) f.poster = m.posterUrl;
+      f.year ??= m.year;
+      f.durationMin ??= m.runtime;
+      if (f.director == null && m.directors.isNotEmpty) f.director = m.directors.join(', ');
+    }
+    return f;
   }
 
   void setFilters(FilterState f) {
@@ -266,16 +362,31 @@ class AppModel extends ChangeNotifier {
       [for (final s in snap?.sessions ?? const <Session>[]) if (!disabledSources.contains(s.source)) s],
       n,
     );
-    visible = applyFilters(upcoming, _filters, n);
-    films = groupFilms(visible, _filters.sort);
+    visible = applyFilters(upcoming, _filters, n, inWatchlist: meta.inWatchlist, watched: meta.watched);
+    films = [for (final f in groupFilms(visible, _filters.sort, meta.ratingOf)) decorate(f)];
     days = groupByDay(visible);
     cinemas = {for (final s in upcoming) s.cinema}.toList();
     active = activeFilters(_filters, allCinemas: cinemas);
     staleCount = upcoming.where((s) => s.stale).length;
-    favoriteFilms = groupFilms(
-      upcoming.where((s) => favorites.contains(s.filmKey) && (_filters.showAcademics || !s.academicsOnly)),
-      CatalogSort.nextSession,
-    );
+    favoriteFilms = [
+      for (final f in groupFilms(
+        upcoming.where((s) => favorites.contains(s.filmKey) && (_filters.showAcademics || !s.academicsOnly)),
+        CatalogSort.nextSession,
+      ))
+        decorate(f),
+    ];
+    watchlistNew = !meta.letterboxd.connected
+        ? const []
+        : [
+            for (final f in groupFilms(
+              upcoming.where((s) =>
+                  !watchlistSeen.contains(s.filmKey) &&
+                  meta.inWatchlist(s.filmKey) &&
+                  (_filters.showAcademics || !s.academicsOnly)),
+              CatalogSort.nextSession,
+            ))
+              decorate(f),
+          ];
     notifyListeners();
   }
 
@@ -292,6 +403,15 @@ class AppModel extends ChangeNotifier {
     _saveFavorites();
   }
 
+  void _pruneWatchlistSeen(Snapshot fresh) {
+    if (watchlistSeen.isEmpty) return;
+    final present = {for (final s in fresh.sessions) s.filmKey};
+    final kept = watchlistSeen.intersection(present);
+    if (kept.length == watchlistSeen.length) return;
+    watchlistSeen = kept;
+    _saveWatchlistSeen();
+  }
+
   /// Todos los pases por delante de una película, cumplan o no los filtros.
   List<Session> sessionsOfFilm(String filmKey) => [
         for (final s in upcoming)
@@ -299,7 +419,12 @@ class AppModel extends ChangeNotifier {
       ];
 
   /// Cuántos pases quedarían con otros filtros (para el botón de la hoja de filtros).
-  int countFor(FilterState f) => applyFilters(upcoming, f, now).length;
+  int countFor(FilterState f) =>
+      applyFilters(upcoming, f, now, inWatchlist: meta.inWatchlist, watched: meta.watched).length;
+
+  /// Películas (con pases por delante) en la watchlist / ya vistas, para los contadores.
+  int get watchlistFilmCount => {for (final s in upcoming) if (meta.inWatchlist(s.filmKey)) s.filmKey}.length;
+  int get watchedFilmCount => {for (final s in upcoming) if (meta.watched(s.filmKey)) s.filmKey}.length;
 
   @override
   void dispose() {
@@ -307,6 +432,7 @@ class AppModel extends ChangeNotifier {
     _saveDebounce?.cancel();
     _lifecycle?.dispose();
     repo.removeListener(_onRepo);
+    meta.removeListener(_onMeta);
     super.dispose();
   }
 }

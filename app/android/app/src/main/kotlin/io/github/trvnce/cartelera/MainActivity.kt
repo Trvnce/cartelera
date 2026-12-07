@@ -1,5 +1,7 @@
 package io.github.trvnce.cartelera
 
+import android.net.Uri
+import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -21,6 +23,29 @@ class MainActivity : FlutterActivity() {
                 }
                 else -> result.notImplemented()
             }
+        }
+
+        // Letterboxd parcheada (puente de Bardo): ContentProvider.call en otro hilo, porque el
+        // puente espera a la API de Letterboxd. Sin la app, «ok» = false y se sigue por la web.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "cartelera/letterboxd").setMethodCallHandler { call, result ->
+            if (call.method != "call") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            val method = call.argument<String>("method") ?: ""
+            val arg = call.argument<String>("arg")
+            val extras = call.argument<Map<String, String>>("extras")
+            Thread {
+                val out = try {
+                    val bundle = extras?.let { m -> Bundle().apply { m.forEach { (k, v) -> putString(k, v) } } }
+                    val r = contentResolver.call(Uri.parse("content://app.bardo.letterboxd.bridge"), method, arg, bundle)
+                    if (r == null) mapOf("ok" to false, "error" to "sin respuesta")
+                    else mapOf("ok" to r.getBoolean("ok"), "json" to r.getString("json"), "error" to r.getString("error"))
+                } catch (e: Exception) {
+                    mapOf("ok" to false, "error" to (e.message ?: e.javaClass.simpleName))
+                }
+                runOnUiThread { result.success(out) }
+            }.start()
         }
 
         // Actualizaciones desde GitHub Releases (ver Updater.kt y lib/data/updater.dart).

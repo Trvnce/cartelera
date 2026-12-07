@@ -268,7 +268,7 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
       listenable: widget.model,
       builder: (context, _) {
         final all = widget.model.sessionsOfFilm(widget.filmKey);
-        if (all.isNotEmpty) _film = Film(widget.filmKey, all);
+        if (all.isNotEmpty) _film = widget.model.decorate(Film(widget.filmKey, all));
         final film = _film;
         if (film == null) return _gone(context);
         return LayoutBuilder(builder: (context, c) => _page(context, c.biggest, film));
@@ -307,7 +307,10 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
         textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
         style: AppType.tight(45, weight: 600, tracking: -0.04, height: 0.88),
       ),
+      if (film.inWatchlist || film.watched) Padding(padding: const EdgeInsets.only(top: 14), child: _Marks(film: film)),
       Padding(padding: const EdgeInsets.only(top: 18), child: _FactCells(film: film)),
+      ?_RatingCells.maybe(film),
+      ?_synopsis(film),
       ?_tech(film),
       _sessionsHeader(film),
       for (final g in _groups(film)) _CinemaGroup(
@@ -617,13 +620,28 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
   }
 
   /// Ficha técnica: lo que se sabe (programa, etiquetas, versiones, nota común).
+  Widget? _synopsis(Film film) {
+    final text = film.meta?.overview;
+    if (text == null || text.isEmpty) return null;
+    return Padding(
+      padding: const EdgeInsets.only(top: 22),
+      child: Text(text, style: AppType.body(16, height: 1.36, color: AppColors.prose)),
+    );
+  }
+
   Widget? _tech(Film film) {
     final notes = <String>{
       for (final s in film.sessions)
         if (s.note != null && s.note!.trim().isNotEmpty) s.note!.trim(),
     };
     final common = notes.length == 1 && film.sessions.every((s) => s.note?.trim() == notes.first) ? notes.first : null;
+    final m = film.meta;
+    final original = m?.originalTitle;
     final rows = <(String, String)>[
+      if (original != null && normTitle(original) != normTitle(film.title)) ('Original', original),
+      if (m != null && m.cast.isNotEmpty) ('Reparto', m.cast.take(4).join(', ')),
+      if (m != null && m.genres.isNotEmpty) ('Género', m.genres.take(3).join(', ')),
+      if (m != null && m.countries.isNotEmpty) ('País', m.countries.take(3).join(', ')),
       if (film.cycles.isNotEmpty) ('Programa', film.cycles.join(' · ')),
       if (film.specialTags.isNotEmpty) ('Pase', film.specialTags.map(capitalize).join(' · ')),
       if (film.versions.isNotEmpty) ('Versión', film.versions.map(versionLabel).whereType<String>().join(' · ')),
@@ -749,6 +767,8 @@ class _FactCells extends StatelessWidget {
   Widget build(BuildContext context) {
     final f = film;
     final q = Uri.encodeQueryComponent('${f.title} ${f.year ?? ''} tráiler'.trim());
+    final key = f.meta?.trailerKey;
+    final trailer = key != null ? 'https://www.youtube.com/watch?v=$key' : 'https://www.youtube.com/results?search_query=$q';
     return Container(
       decoration: const BoxDecoration(border: Border(top: hairline, bottom: hairline)),
       child: IntrinsicHeight(
@@ -766,7 +786,7 @@ class _FactCells extends StatelessWidget {
                   Text('Ver', style: _value),
                 ],
               ),
-              onTap: () => openUrl(context, 'https://www.youtube.com/results?search_query=$q'),
+              onTap: () => openUrl(context, trailer),
             ),
           ],
         ),
@@ -798,6 +818,107 @@ class _FactCells extends StatelessWidget {
               excludeSemantics: true,
               child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: body),
             ),
+    );
+  }
+}
+
+/// «En tu watchlist» (con los tres puntos de Letterboxd) y «Vista».
+class _Marks extends StatelessWidget {
+  const _Marks({required this.film});
+  final Film film;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 16,
+      runSpacing: 6,
+      children: [
+        if (film.inWatchlist)
+          const Row(mainAxisSize: MainAxisSize.min, children: [
+            LetterboxdMark(),
+            SizedBox(width: 8),
+            MonoText('En tu watchlist', color: AppColors.cream),
+          ]),
+        if (film.watched)
+          const Row(mainAxisSize: MainAxisSize.min, children: [
+            GlyphIcon(Glyph.check, size: 12, color: AppColors.cream),
+            SizedBox(width: 6),
+            MonoText('Vista', color: AppColors.cream),
+          ]),
+      ],
+    );
+  }
+}
+
+/// Notas de TMDB (sobre 10) y Letterboxd (sobre 5), en celdas como las de arriba. Cada una
+/// abre su ficha. Sin notas, no se pinta.
+class _RatingCells extends StatelessWidget {
+  const _RatingCells._(this.cells);
+  final List<({String label, double value, int scale, String url})> cells;
+
+  static Widget? maybe(Film film) {
+    final m = film.meta;
+    if (m == null) return null;
+    final cells = [
+      if (m.lbRating != null && m.letterboxdUrl != null)
+        (label: 'Letterboxd', value: m.lbRating!, scale: 5, url: m.letterboxdUrl!),
+      if (m.tmdbRating != null) (label: 'TMDB', value: m.tmdbRating!, scale: 10, url: 'https://www.themoviedb.org/movie/${m.tmdbId}'),
+    ];
+    return cells.isEmpty ? null : _RatingCells._(cells);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(border: Border(bottom: hairline)),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < cells.length; i++)
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  label: 'Nota en ${cells[i].label}: ${fmtRating(cells[i].value)} sobre ${cells[i].scale}',
+                  excludeSemantics: true,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => openUrl(context, cells[i].url),
+                    child: Container(
+                      padding: EdgeInsets.fromLTRB(i == 0 ? 0 : 10, 11, 4, 12),
+                      decoration: BoxDecoration(border: Border(left: i == 0 ? BorderSide.none : hairline)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(children: [
+                            if (cells[i].label == 'Letterboxd') ...[const LetterboxdMark(size: 7), const SizedBox(width: 6)],
+                            Flexible(child: MonoText(cells[i].label)),
+                          ]),
+                          const SizedBox(height: 7),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.baseline,
+                              textBaseline: TextBaseline.alphabetic,
+                              children: [
+                                Text(fmtRating(cells[i].value), style: AppType.tight(21, weight: 600, tracking: -0.03)),
+                                const SizedBox(width: 3),
+                                MonoText('/${cells[i].scale}'),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            // Con una sola nota, la celda no se estira a todo el ancho.
+            if (cells.length == 1) const Expanded(child: SizedBox()),
+          ],
+        ),
+      ),
     );
   }
 }

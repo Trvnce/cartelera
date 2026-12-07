@@ -1,6 +1,9 @@
 // Filtrado, agrupado y ordenación de pases. Código puro (sin Flutter): se
 // prueba en test/catalog_test.dart.
 
+import '../../data/meta/film_meta.dart';
+import '../../data/meta/meta_store.dart' show MetaRequest;
+import '../../data/meta/tmdb.dart' show FilmQuery;
 import '../../data/model.dart';
 import '../format.dart';
 import 'filter_state.dart';
@@ -88,8 +91,16 @@ final _haystack = Expando<String>('haystack');
 String _searchText(Session s) =>
     _haystack[s] ??= normTitle('${s.title} ${s.director ?? ''} ${s.cycle ?? ''} ${s.cinema} ${s.section ?? ''}');
 
-/// Aplica todos los filtros a una lista de pases (ya sin los pasados).
-List<Session> applyFilters(List<Session> sessions, FilterState f, DateTime now) {
+/// Aplica todos los filtros a una lista de pases (ya sin los pasados). [inWatchlist] y
+/// [watched] dicen qué películas (por `filmKey`) están en la watchlist de Letterboxd o
+/// vistas; sin ellas, esos dos filtros no dejan nada / no quitan nada.
+List<Session> applyFilters(
+  List<Session> sessions,
+  FilterState f,
+  DateTime now, {
+  bool Function(String filmKey)? inWatchlist,
+  bool Function(String filmKey)? watched,
+}) {
   final range = whenRange(f, now);
   final words = normTitle(f.query).split(' ').where((w) => w.isNotEmpty).toList();
   bool ok(Session s) {
@@ -99,6 +110,8 @@ List<Session> applyFilters(List<Session> sessions, FilterState f, DateTime now) 
     if (f.bands.isNotEmpty && !f.bands.contains(bandOf(s.start))) return false;
     if (f.versions.isNotEmpty && !f.versions.contains(versionOf(s))) return false;
     if (f.onlySpecial && !s.isSpecial) return false;
+    if (f.onlyWatchlist && !(inWatchlist?.call(s.filmKey) ?? false)) return false;
+    if (f.hideWatched && (watched?.call(s.filmKey) ?? false)) return false;
     if (f.tags.isNotEmpty && !s.tags.any(f.tags.contains)) return false;
     final max = f.maxPrice;
     // Un pase sin precio publicado no se descarta: no sabemos lo que cuesta.
@@ -153,11 +166,20 @@ class Film {
   late final List<String> cycles;
   late final int specialCount;
 
+  /// Ficha de TMDB y nota de Letterboxd (las pone AppModel; null si no hay).
+  FilmMeta? meta;
+  bool inWatchlist = false;
+  bool watched = false;
+
   Session get next => sessions.first;
   bool get hasSpecial => specialCount > 0;
 }
 
-List<Film> groupFilms(Iterable<Session> sessions, [CatalogSort sort = CatalogSort.specialFirst]) {
+List<Film> groupFilms(
+  Iterable<Session> sessions, [
+  CatalogSort sort = CatalogSort.specialFirst,
+  double? Function(String filmKey)? rating,
+]) {
   final map = <String, List<Session>>{};
   for (final s in sessions) {
     (map[s.filmKey] ??= []).add(s);
@@ -176,6 +198,14 @@ List<Film> groupFilms(Iterable<Session> sessions, [CatalogSort sort = CatalogSor
       });
     case CatalogSort.nextSession:
       films.sort(byNext);
+    case CatalogSort.rating:
+      // Las que no tienen nota, al final y por próximo pase.
+      films.sort((a, b) {
+        final ra = rating?.call(a.key), rb = rating?.call(b.key);
+        if (ra == null || rb == null) return ra != null ? -1 : rb != null ? 1 : byNext(a, b);
+        final r = rb.compareTo(ra);
+        return r != 0 ? r : byNext(a, b);
+      });
     case CatalogSort.alphabetical:
       films.sort((a, b) => a.key.compareTo(b.key));
     case CatalogSort.mostSessions:
@@ -252,8 +282,26 @@ List<ActiveFilter> activeFilters(FilterState f, {Iterable<String> allCinemas = c
     final p = f.maxPrice!;
     out.add(ActiveFilter(p <= 0 ? 'Gratis' : 'Hasta ${fmtPrice(p)}', f.copyWith(maxPrice: null)));
   }
+  if (f.onlyWatchlist) out.add(ActiveFilter('Mi watchlist', f.copyWith(onlyWatchlist: false)));
+  if (f.hideWatched) out.add(ActiveFilter('Sin las vistas', f.copyWith(hideWatched: false)));
   if (f.showAcademics) {
     out.add(ActiveFilter('Con pases de académicos', f.copyWith(showAcademics: false)));
   }
   return out;
 }
+
+/// Lo que se pide a TMDB por cada película de [sessions]: título, director, año, duración
+/// y el id de IMDb si algún cine lo da.
+List<MetaRequest> metaRequests(Iterable<Session> sessions) => [
+      for (final f in groupFilms(sessions))
+        MetaRequest(
+          f.key,
+          FilmQuery(
+            title: f.title,
+            director: f.director,
+            year: f.year,
+            durationMin: f.durationMin,
+            imdbId: f.sessions.map((s) => s.imdbId).firstWhere((i) => i != null && i.isNotEmpty, orElse: () => null),
+          ),
+        ),
+    ];

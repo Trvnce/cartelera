@@ -8,6 +8,7 @@ import '../format.dart';
 import '../theme.dart';
 import '../update_prompt.dart';
 import '../../data/updater.dart';
+import '../widgets/glyphs.dart';
 import '../widgets/open_url.dart';
 
 /// Las fuentes: cada web con su interruptor (las desactivadas no se leen y sus pases no
@@ -101,6 +102,7 @@ class SourcesScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              _LetterboxdCard(model: model),
               const Padding(
                 padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
                 child: Text(
@@ -126,6 +128,145 @@ class SourcesScreen extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Letterboxd: el perfil público (o la app del móvil, si está parcheada) para cruzar tu
+/// watchlist y tus vistas con la cartelera. Y de dónde salen fichas, pósters y notas.
+class _LetterboxdCard extends StatefulWidget {
+  const _LetterboxdCard({required this.model});
+  final AppModel model;
+
+  @override
+  State<_LetterboxdCard> createState() => _LetterboxdCardState();
+}
+
+class _LetterboxdCardState extends State<_LetterboxdCard> {
+  final _user = TextEditingController();
+  bool _working = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _user.dispose();
+    super.dispose();
+  }
+
+  Future<void> _run(Future<String?> Function() action) async {
+    setState(() {
+      _working = true;
+      _error = null;
+    });
+    final err = await action();
+    if (!mounted) return;
+    setState(() {
+      _working = false;
+      _error = err;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final meta = widget.model.meta;
+    final lb = meta.letterboxd;
+    final busy = _working || meta.syncingLetterboxd;
+    const muted = TextStyle(fontSize: 14, height: 1.35, color: AppColors.muted);
+    final err = _error ?? lb.error;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(children: [
+                LetterboxdMark(size: 10),
+                SizedBox(width: 10),
+                Text('Letterboxd', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              ]),
+              const SizedBox(height: 6),
+              if (lb.connected) ...[
+                Text(
+                  [
+                    if (lb.username != null) '@${lb.username}',
+                    plural(lb.watchlistCount, 'película en la watchlist', 'películas en la watchlist'),
+                    '${widget.model.watchlistFilmCount} en cartelera',
+                  ].join(' · '),
+                  style: const TextStyle(fontSize: 14.5, height: 1.35),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  [
+                    lb.viaApp ? 'Leído desde la app de Letterboxd del móvil' : 'Leído de tu perfil público',
+                    if (lb.syncedAt != null) fmtUpdated(lb.syncedAt!, widget.model.now),
+                    if (busy) 'leyendo…',
+                  ].join(' · '),
+                  style: muted,
+                ),
+                const SizedBox(height: 12),
+                Row(children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: busy ? null : () => _run(widget.model.resyncLetterboxd),
+                      child: const Text('Volver a leer'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextButton(
+                      onPressed: busy ? null : () => setState(meta.disconnect),
+                      child: const Text('Desconectar'),
+                    ),
+                  ),
+                ]),
+              ] else ...[
+                const Text(
+                  'Conecta tu perfil para marcar las películas de tu watchlist que están en cartelera, '
+                  'filtrar por ellas y ocultar las que ya has visto. Basta con el usuario: el perfil es público.',
+                  style: muted,
+                ),
+                const SizedBox(height: 12),
+                if (meta.bridge) ...[
+                  FilledButton(
+                    onPressed: busy ? null : () => _run(meta.connectApp),
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                    child: const Text('Usar la app de Letterboxd del móvil'),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                TextField(
+                  controller: _user,
+                  enabled: !busy,
+                  autocorrect: false,
+                  textInputAction: TextInputAction.go,
+                  decoration: const InputDecoration(hintText: 'Usuario o enlace del perfil', prefixText: '@'),
+                  onSubmitted: (v) => _run(() => meta.connect(v)),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton(
+                  onPressed: busy ? null : () => _run(() => meta.connect(_user.text)),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+                  child: Text(busy ? 'Leyendo tu watchlist…' : 'Conectar'),
+                ),
+              ],
+              if (err != null && !busy) ...[
+                const SizedBox(height: 12),
+                _Warning(icon: Icons.error_outline, color: AppColors.error, text: err),
+              ],
+              const SizedBox(height: 14),
+              Text(
+                meta.tmdbEnabled
+                    ? 'Fichas, pósters y tráileres: TMDB. Notas: Letterboxd y TMDB. '
+                        'Esta app usa la API de TMDB, pero TMDB no la respalda ni la certifica.'
+                    : 'Notas: Letterboxd.',
+                style: const TextStyle(fontSize: 12.5, height: 1.35, color: AppColors.muted),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

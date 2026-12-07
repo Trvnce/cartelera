@@ -44,6 +44,23 @@ necesitan lector propio.
 con el mismo título o se lee una vez la `og:image` de la ficha (`cartelera/posters.py`, guardado en
 la tabla `posters` de SQLite).
 
+## TMDB y Letterboxd (app)
+
+La app completa cada película con su ficha de **TMDB** (póster, sinopsis en castellano, reparto,
+género, país, nota y tráiler) y con **Letterboxd** (nota media, enlace, watchlist y vistas).
+
+- TMDB necesita una clave de su API: se pasa al compilar con `--dart-define=TMDB_API_KEY=…`
+  (en GitHub, el secreto `TMDB_API_KEY`). Nunca va en el código. Sin ella la app funciona igual,
+  sin fichas. El emparejamiento usa el IMDb del cine si lo da y, si no, título + director o año;
+  ante la duda deja la película sin ficha (`app/lib/data/meta/tmdb.dart`).
+- Letterboxd se lee de la web pública del perfil (watchlist y vistas, sin contraseña), despacio,
+  o de la app de Letterboxd parcheada con el puente si está instalada (`app/lib/data/meta/letterboxd.dart`).
+- Filtros «Solo mi watchlist» y «Ocultar las que ya he visto», orden «Mejor nota», aviso
+  «Watchlist · ya hay sesión» en la cartelera y notificación cuando una película de la
+  watchlist llega a algún cine.
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
+
 ## Cómo está hecho
 
 - `cartelera/sources/*.py`: un lector por cine; todos devuelven `Session` (`cartelera/model.py`).
@@ -59,9 +76,8 @@ la tabla `posters` de SQLite).
 
 1. Pequeño Cine Estudio, Zoco Majadahonda, Conde Duque, La Casa Encendida, Reina Sofía, Cineclub de Toledo.
 2. Programa mensual completo de la Filmoteca (PDF) para ver más allá de 3 días.
-3. Cruce con TMDB (pósters, año y director cuando el cine no los da) y con la watchlist de Letterboxd.
-4. Contraste con la agenda abierta del Ayuntamiento (datos.madrid.es, dataset 206974) y con eCartelera.
-5. Ejecución diaria programada (Programador de tareas de Windows o el NAS).
+3. Contraste con la agenda abierta del Ayuntamiento (datos.madrid.es, dataset 206974) y con eCartelera.
+4. Ejecución diaria programada (Programador de tareas de Windows o el NAS).
 
 ## Icono
 
