@@ -54,7 +54,7 @@ class FlyingPoster extends StatelessWidget {
       child: ColoredBox(
         key: slotKey,
         color: AppColors.surfaceHigh,
-        child: Poster(url: film.poster, title: film.title, cacheWidth: size.cache, tmdbWidth: size.tmdb),
+        child: Poster(url: film.poster, fallbackUrl: film.posterAlt, title: film.title, cacheWidth: size.cache, tmdbWidth: size.tmdb),
       ),
     );
   }

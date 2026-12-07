@@ -29,6 +29,7 @@ class Poster extends StatelessWidget {
     this.tmdbWidth,
     this.preview,
     this.compact = false,
+    this.fallbackUrl,
   });
 
   final String? url;
@@ -43,6 +44,9 @@ class Poster extends StatelessWidget {
   /// Versión pequeña ya decodificada (la de la rejilla) que se enseña mientras llega esta:
   /// así la ficha abre con el póster entero, sin hueco gris ni fundido.
   final ({int tmdb, int cache})? preview;
+
+  /// Otra imagen que probar si [url] no carga (enlace caído en la web del cine).
+  final String? fallbackUrl;
 
   /// Miniatura: el cartel de reserva no cabe con título, solo el icono.
   final bool compact;
@@ -72,8 +76,11 @@ class Poster extends StatelessWidget {
       fadeOutDuration: Duration.zero,
       placeholder: (_, _) => p == null
           ? const ColoredBox(color: AppColors.surfaceHigh)
-          : Poster(url: url, title: title, cacheWidth: p.cache, tmdbWidth: p.tmdb, compact: compact),
-      errorWidget: (_, _, _) => fallback,
+          : Poster(
+              url: url, title: title, cacheWidth: p.cache, tmdbWidth: p.tmdb, compact: compact, fallbackUrl: fallbackUrl),
+      errorWidget: (_, _, _) => fallbackUrl != null && fallbackUrl != url
+          ? Poster(url: fallbackUrl, title: title, cacheWidth: cacheWidth, tmdbWidth: tmdbWidth, compact: compact)
+          : fallback,
     );
   }
 }

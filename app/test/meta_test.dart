@@ -191,4 +191,12 @@ void main() {
     }));
     expect((await c.lookup(const FilmQuery(title: 'La boda'), DateTime(2026, 12, 7))).found, isFalse);
   });
+
+  test('programas y eventos conservan la imagen del cine', () {
+    expect(isEventTitle('Cortometraje: La boda + Largometraje: Los niños salvajes'), isTrue);
+    expect(isEventTitle('Sesión 1 Animario 26'), isTrue);
+    expect(isEventTitle('Vértigo + coloquio'), isTrue);
+    expect(isEventTitle('El apartamento'), isFalse);
+    expect(isEventTitle('La lengua de las mariposas'), isFalse);
+  });
 }

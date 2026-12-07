@@ -330,8 +330,20 @@ class AppModel extends ChangeNotifier {
     f.inWatchlist = meta.inWatchlist(f.key);
     f.watched = meta.watched(f.key);
     if (m != null && m.found) {
-      // La imagen de la web del cine manda; la de TMDB solo si no hay y la ficha es segura.
-      if (f.poster == null && m.confident) f.poster = m.posterUrl;
+      // Con la ficha segura, el póster de TMDB (limpio y a buena resolución), salvo en
+      // programas y eventos, cuya imagen del cine lleva la información del pase. Con la
+      // ficha dudosa, solo la del cine. La otra queda de reserva por si no carga.
+      final tmdb = m.confident ? m.posterUrl : null;
+      if (tmdb != null && !f.isEvent) {
+        f.posterAlt = f.poster;
+        f.poster = tmdb;
+      } else if (tmdb != null) {
+        if (f.poster == null) {
+          f.poster = tmdb;
+        } else {
+          f.posterAlt = tmdb;
+        }
+      }
       f.year ??= m.year;
       f.durationMin ??= m.runtime;
       if (f.director == null && m.directors.isNotEmpty) f.director = m.directors.join(', ');

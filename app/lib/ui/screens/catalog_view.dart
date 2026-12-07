@@ -133,6 +133,7 @@ class _FavoriteRow extends StatelessWidget {
                         color: AppColors.surfaceHigh,
                         child: Poster(
                           url: f.poster,
+                          fallbackUrl: f.posterAlt,
                           title: f.title,
                           cacheWidth: PosterSize.thumb.cache,
                           tmdbWidth: PosterSize.thumb.tmdb,

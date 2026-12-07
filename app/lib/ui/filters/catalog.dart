@@ -151,12 +151,20 @@ class Film {
     specialTags = sortTags(tags);
     cycles = cyc.toList();
     specialCount = sessions.where((s) => s.isSpecial).length;
+    isEvent = sessions.any((s) => isEventTitle(s.rawTitle ?? s.title) || isEventTitle(s.title));
   }
 
   final String key;
   final List<Session> sessions; // por hora de inicio
   late final String title;
   String? poster;
+
+  /// Imagen de reserva si [poster] no carga (la del cine o la de TMDB, la que no se use).
+  String? posterAlt;
+
+  /// Programa o evento (corto + largo, sesión de cortos, coloquio, taller…): su imagen del
+  /// cine lleva la información del pase y manda sobre el póster de TMDB.
+  late final bool isEvent;
   String? director;
   int? year;
   int? durationMin;
@@ -305,3 +313,11 @@ List<MetaRequest> metaRequests(Iterable<Session> sessions) => [
           ),
         ),
     ];
+
+final _eventTitle = RegExp(
+    r'\s\+\s|(corto|largo)metrajes?\b|\bcortos\b|coloquio|presentaci[oó]n|taller|charla|encuentro con|'
+    r'doble sesi[oó]n|sesi[oó]n doble|sesi[oó]n \d|cine-?concierto|m[uú]sica en directo',
+    caseSensitive: false);
+
+/// El título del pase anuncia un programa o un evento, no solo una película.
+bool isEventTitle(String title) => _eventTitle.hasMatch(title);

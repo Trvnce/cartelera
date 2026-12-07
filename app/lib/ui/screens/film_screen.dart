@@ -365,6 +365,7 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
                       color: AppColors.surfaceHigh,
                       child: Poster(
                         url: film.poster,
+                      fallbackUrl: film.posterAlt,
                         title: film.title,
                         cacheWidth: PosterSize.hero.cache,
                         tmdbWidth: PosterSize.hero.tmdb,
@@ -652,6 +653,7 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
                   color: AppColors.surfaceHigh,
                   child: Poster(
                     url: film.poster,
+                      fallbackUrl: film.posterAlt,
                     title: film.title,
                     cacheWidth: PosterSize.hero.cache,
                     tmdbWidth: PosterSize.hero.tmdb,
