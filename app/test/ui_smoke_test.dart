@@ -159,8 +159,17 @@ void main() {
       await tester.tap(find.byType(AgendaRow).at(2));
       await tester.pumpAndSettle();
       expect(find.text('SESIONES'), findsOneWidget);
-      await tester.tap(find.text('ENTRADAS →'));
+      // Sin pase elegido, la píldora lleva a las sesiones; al elegir uno, ya es «Comprar».
+      expect(find.text('COMPRAR ENTRADAS →'), findsNothing);
+      await tester.tap(find.text('ELIGE UN PASE ↓'));
       await tester.pumpAndSettle();
+      final tile = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_SessionTile').first;
+      await tester.ensureVisible(tile);
+      await tester.pumpAndSettle();
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      expect(find.text('COMPRAR ENTRADAS →'), findsOneWidget);
+      expect(find.text('ELIGE UN PASE ↓'), findsNothing);
       await tester.tap(find.byTooltip('Atrás'));
       await tester.pumpAndSettle();
 

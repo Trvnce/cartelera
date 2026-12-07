@@ -6,6 +6,7 @@ import 'package:cartelera/data/meta/tmdb.dart';
 import 'package:cartelera/data/model.dart';
 import 'package:cartelera/ui/filters/catalog.dart';
 import 'package:cartelera/ui/filters/filter_state.dart';
+import 'package:cartelera/ui/widgets/poster.dart' show sizedPoster;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -142,5 +143,24 @@ void main() {
     expect(back.lbRating, 4.1);
     expect(back.confident, isTrue);
     expect(back.genres, ['Drama']);
+  });
+
+  test('el director al final del título («Título - Nombre Apellido»)', () {
+    expect(withDirectorFromTitle(const FilmQuery(title: 'Cigarrillos, coches y carreteras - Pablo Sangüesa')).director,
+        'Pablo Sangüesa');
+    expect(withDirectorFromTitle(const FilmQuery(title: 'Cortos - sesión 2')).director, isNull);
+    expect(withDirectorFromTitle(const FilmQuery(title: 'Drive - X Y', director: 'Refn')).director, 'Refn');
+  });
+
+  test('de dos películas con el mismo título y sin datos, la de estreno', () async {
+    final c = TmdbClient('k', client: fakeTmdb());
+    // Hay una «Drive» de 2011 y otra de 1997: en 2012 la de 2011 es la de estreno.
+    expect((await c.lookup(const FilmQuery(title: 'Drive'), DateTime(2012))).tmdbId, 64690);
+  });
+
+  test('los pósters de TMDB se piden al tamaño de cada sitio', () {
+    expect(sizedPoster('https://image.tmdb.org/t/p/w780/a.jpg', 500), 'https://image.tmdb.org/t/p/w500/a.jpg');
+    expect(sizedPoster('https://cine.es/a.jpg', 500), 'https://cine.es/a.jpg');
+    expect(sizedPoster(null, 500), isNull);
   });
 }

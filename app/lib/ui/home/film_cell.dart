@@ -33,12 +33,18 @@ String morePasses(Film f) {
 
 /// Cartel que se apaga mientras vuela a la ficha.
 class FlyingPoster extends StatelessWidget {
-  const FlyingPoster({super.key, required this.film, required this.hidden, required this.slotKey, this.cacheWidth = 500});
+  const FlyingPoster({
+    super.key,
+    required this.film,
+    required this.hidden,
+    required this.slotKey,
+    this.size = PosterSize.grid,
+  });
 
   final Film film;
   final ValueListenable<String?> hidden;
   final GlobalKey slotKey;
-  final int cacheWidth;
+  final ({int tmdb, int cache}) size;
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +54,7 @@ class FlyingPoster extends StatelessWidget {
       child: ColoredBox(
         key: slotKey,
         color: AppColors.surfaceHigh,
-        child: Poster(url: film.poster, title: film.title, cacheWidth: cacheWidth),
+        child: Poster(url: film.poster, title: film.title, cacheWidth: size.cache, tmdbWidth: size.tmdb),
       ),
     );
   }

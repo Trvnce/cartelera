@@ -143,7 +143,13 @@ class _FavoriteRow extends StatelessWidget {
                       aspectRatio: 0.7,
                       child: ColoredBox(
                         color: AppColors.surfaceHigh,
-                        child: Poster(url: f.poster, title: f.title, cacheWidth: 260, compact: true),
+                        child: Poster(
+                          url: f.poster,
+                          title: f.title,
+                          cacheWidth: PosterSize.thumb.cache,
+                          tmdbWidth: PosterSize.thumb.tmdb,
+                          compact: true,
+                        ),
                       ),
                     ),
                   ),

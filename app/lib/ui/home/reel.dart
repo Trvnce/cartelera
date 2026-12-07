@@ -6,6 +6,7 @@ import '../filters/filter_state.dart';
 import '../format.dart';
 import '../theme.dart';
 import '../widgets/glyphs.dart';
+import '../widgets/poster.dart' show PosterSize;
 import 'catalog_list.dart' show OpenFilmFrom;
 import 'film_cell.dart';
 
@@ -135,7 +136,7 @@ class Reel extends StatelessWidget {
                           const SizedBox(width: 9),
                           SizedBox(
                             width: posterW,
-                            child: FlyingPoster(film: f, hidden: hidden, slotKey: posterKey('reel', f.key), cacheWidth: 900),
+                            child: FlyingPoster(film: f, hidden: hidden, slotKey: posterKey('reel', f.key), size: PosterSize.hero),
                           ),
                           const SizedBox(width: 9),
                           VerticalText(right),

@@ -58,14 +58,8 @@ class FilmScreen extends StatefulWidget {
       opaque: false,
       transitionDuration: Duration(milliseconds: reduce ? 1 : openMs.round()),
       reverseTransitionDuration: Duration(milliseconds: reduce ? 1 : closeMs.round()),
-      pageBuilder: (context, animation, _) => FilmScreen(
-        model: model,
-        filmKey: filmKey,
-        animation: animation,
-        from: from,
-        locate: locate,
-        hidden: hidden,
-      ),
+      pageBuilder: (context, animation, _) =>
+          FilmScreen(model: model, filmKey: filmKey, animation: animation, from: from, locate: locate, hidden: hidden),
     );
   }
 
@@ -277,17 +271,20 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
   }
 
   Widget _gone(BuildContext context) => Scaffold(
-        backgroundColor: AppColors.bg,
-        body: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _BackButton(onTap: () => Navigator.of(context).maybePop()),
-              const Padding(padding: EdgeInsets.all(16), child: MonoText('Ya no quedan pases de esta película.', maxLines: 3)),
-            ],
+    backgroundColor: AppColors.bg,
+    body: SafeArea(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _BackButton(onTap: () => Navigator.of(context).maybePop()),
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: MonoText('Ya no quedan pases de esta película.', maxLines: 3),
           ),
-        ),
-      );
+        ],
+      ),
+    ),
+  );
 
   Widget _page(BuildContext context, Size size, Film film) {
     final pad = MediaQuery.paddingOf(context);
@@ -299,7 +296,8 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
     if (widget.from != null) _open ??= planFlight(widget.from!, heroRect);
     final ctaH = 12 + 64 + 16 + pad.bottom;
     final fav = model.isFavorite(widget.filmKey);
-    final selected = _sel != null && _sel! < film.sessions.length ? film.sessions[_sel!] : film.next;
+    // El pase elegido; sin elegir, la píldora lleva a las sesiones en lugar de proponer uno.
+    final picked = _sel != null && _sel! < film.sessions.length ? film.sessions[_sel!] : null;
 
     final blocks = <Widget>[
       Text(
@@ -307,20 +305,28 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
         textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
         style: AppType.tight(45, weight: 600, tracking: -0.04, height: 0.88),
       ),
-      if (film.inWatchlist || film.watched) Padding(padding: const EdgeInsets.only(top: 14), child: _Marks(film: film)),
-      Padding(padding: const EdgeInsets.only(top: 18), child: _FactCells(film: film)),
+      if (film.inWatchlist || film.watched)
+        Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: _Marks(film: film),
+        ),
+      Padding(
+        padding: const EdgeInsets.only(top: 18),
+        child: _FactCells(film: film),
+      ),
       ?_RatingCells.maybe(film),
       ?_synopsis(film),
       ?_tech(film),
       _sessionsHeader(film),
-      for (final g in _groups(film)) _CinemaGroup(
-        name: g.$1,
-        sessions: g.$2,
-        film: film,
-        now: now,
-        selected: _sel,
-        onSelect: (i) => setState(() => _sel = _sel == i ? null : i),
-      ),
+      for (final g in _groups(film))
+        _CinemaGroup(
+          name: g.$1,
+          sessions: g.$2,
+          film: film,
+          now: now,
+          selected: _sel,
+          onSelect: (i) => setState(() => _sel = _sel == i ? null : i),
+        ),
     ];
 
     final vLeft = [
@@ -329,8 +335,11 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
       if (film.durationMin != null) '${film.durationMin} min',
     ].join(' · ');
     final versions = film.versions.map(versionLabel).whereType<String>();
-    final vRight = [...versions, plural(film.cinemas.length, 'cine', 'cines'), plural(film.sessions.length, 'pase', 'pases')]
-        .join(' · ');
+    final vRight = [
+      ...versions,
+      plural(film.cinemas.length, 'cine', 'cines'),
+      plural(film.sessions.length, 'pase', 'pases'),
+    ].join(' · ');
 
     final content = SingleChildScrollView(
       controller: _scroll,
@@ -354,7 +363,13 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
                     child: ColoredBox(
                       key: _slotKey,
                       color: AppColors.surfaceHigh,
-                      child: Poster(url: film.poster, title: film.title, cacheWidth: 900),
+                      child: Poster(
+                        url: film.poster,
+                        title: film.title,
+                        cacheWidth: PosterSize.hero.cache,
+                        tmdbWidth: PosterSize.hero.tmdb,
+                        preview: PosterSize.grid,
+                      ),
                     ),
                   ),
                 ),
@@ -424,10 +439,7 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
           // Cartel en vuelo.
           Positioned.fill(
             child: IgnorePointer(
-              child: AnimatedBuilder(
-                animation: _a,
-                builder: (context, _) => _flight(film, heroRect),
-              ),
+              child: AnimatedBuilder(animation: _a, builder: (context, _) => _flight(film, heroRect)),
             ),
           ),
           // Barra de arriba.
@@ -466,7 +478,10 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
                             child: Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 12),
                               child: Center(
-                                child: MonoText(fav ? 'Guardada' : 'Guardar', color: fav ? AppColors.amber : AppColors.cream),
+                                child: MonoText(
+                                  fav ? 'Guardada' : 'Guardar',
+                                  color: fav ? AppColors.amber : AppColors.cream,
+                                ),
                               ),
                             ),
                           ),
@@ -496,14 +511,19 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
                 return Transform.translate(offset: Offset(0, 110 * (1 - c) + _pullK * 0.6), child: child);
               },
               child: Container(
-                decoration: const BoxDecoration(color: AppColors.bg, border: Border(top: hairline)),
+                decoration: const BoxDecoration(
+                  color: AppColors.bg,
+                  border: Border(top: hairline),
+                ),
                 padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + pad.bottom),
                 child: Row(
                   children: [
                     Expanded(
                       child: Semantics(
                         button: true,
-                        label: _sel == null ? 'Entradas: ir a las sesiones' : 'Entradas del pase elegido',
+                        label: picked == null
+                            ? 'Elegir pase: ir a las sesiones'
+                            : 'Comprar entradas: ${fmtDayShort(picked.start, now)} ${fmtTime(picked.start)}, ${picked.cinema}',
                         excludeSemantics: true,
                         child: GestureDetector(
                           onTap: () => _tickets(film),
@@ -511,25 +531,46 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
                             height: 64,
                             padding: const EdgeInsets.symmetric(horizontal: 26),
                             decoration: const ShapeDecoration(color: AppColors.amber, shape: StadiumBorder()),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'ENTRADAS →',
-                                  textScaler: TextScaler.noScaling,
-                                  style: AppType.tight(19, weight: 700, tracking: -0.02, color: AppColors.onAmber),
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 220),
+                              switchInCurve: Curves.easeOutCubic,
+                              switchOutCurve: Curves.easeInCubic,
+                              transitionBuilder: (child, a) => FadeTransition(
+                                opacity: a,
+                                child: SlideTransition(
+                                  position: Tween(begin: const Offset(0, 0.25), end: Offset.zero).animate(a),
+                                  child: child,
                                 ),
-                                const SizedBox(height: 4),
-                                MonoText(
-                                  [
-                                    '${fmtDayShort(selected.start, now)} ${fmtTime(selected.start)}',
-                                    selected.cinema,
-                                    ?fmtPrice(selected.priceEur),
-                                  ].join(' · '),
-                                  color: AppColors.onAmber,
-                                ),
-                              ],
+                              ),
+                              layoutBuilder: (current, previous) =>
+                                  Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
+                              child: Column(
+                                // Cambia de contenido con el pase elegido (o al quitarlo).
+                                key: ValueKey(picked == null ? -1 : _sel),
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    picked == null ? 'ELIGE UN PASE ↓' : 'COMPRAR ENTRADAS →',
+                                    textScaler: TextScaler.noScaling,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppType.tight(19, weight: 700, tracking: -0.02, color: AppColors.onAmber),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  MonoText(
+                                    picked == null
+                                        ? '${plural(film.sessions.length, 'pase', 'pases')} · '
+                                              '${plural(film.cinemas.length, 'cine', 'cines')}'
+                                        : [
+                                            '${fmtDayShort(picked.start, now)} ${fmtTime(picked.start)}',
+                                            picked.cinema,
+                                            ?fmtPrice(picked.priceEur),
+                                          ].join(' · '),
+                                    color: AppColors.onAmber,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -609,7 +650,13 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
                 clipper: _InsetClipper(ct, cb),
                 child: ColoredBox(
                   color: AppColors.surfaceHigh,
-                  child: Poster(url: film.poster, title: film.title, cacheWidth: 900),
+                  child: Poster(
+                    url: film.poster,
+                    title: film.title,
+                    cacheWidth: PosterSize.hero.cache,
+                    tmdbWidth: PosterSize.hero.tmdb,
+                    preview: PosterSize.grid,
+                  ),
                 ),
               ),
             ),
@@ -670,17 +717,17 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
   }
 
   Widget _sessionsHeader(Film film) => Container(
-        key: _sessionsKey,
-        margin: const EdgeInsets.only(top: 22),
-        padding: const EdgeInsets.only(top: 14, bottom: 11),
-        decoration: const BoxDecoration(border: Border(top: hairline)),
-        child: Row(
-          children: [
-            const Expanded(child: MonoText('Sesiones', color: AppColors.cream)),
-            MonoText('${plural(film.sessions.length, 'pase', 'pases')} · ${plural(film.cinemas.length, 'cine', 'cines')}'),
-          ],
-        ),
-      );
+    key: _sessionsKey,
+    margin: const EdgeInsets.only(top: 22),
+    padding: const EdgeInsets.only(top: 14, bottom: 11),
+    decoration: const BoxDecoration(border: Border(top: hairline)),
+    child: Row(
+      children: [
+        const Expanded(child: MonoText('Sesiones', color: AppColors.cream)),
+        MonoText('${plural(film.sessions.length, 'pase', 'pases')} · ${plural(film.cinemas.length, 'cine', 'cines')}'),
+      ],
+    ),
+  );
 
   /// Sesiones por cine, en el orden de su primer pase. Cada una con su índice en la película.
   List<(String, List<int>)> _groups(Film film) {
@@ -701,10 +748,10 @@ class _Fade extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-        animation: listenable,
-        builder: (context, child) => Opacity(opacity: value().clamp(0.0, 1.0), child: child),
-        child: child,
-      );
+    animation: listenable,
+    builder: (context, child) => Opacity(opacity: value().clamp(0.0, 1.0), child: child),
+    child: child,
+  );
 }
 
 class _InsetClipper extends CustomClipper<Rect> {
@@ -768,9 +815,13 @@ class _FactCells extends StatelessWidget {
     final f = film;
     final q = Uri.encodeQueryComponent('${f.title} ${f.year ?? ''} tráiler'.trim());
     final key = f.meta?.trailerKey;
-    final trailer = key != null ? 'https://www.youtube.com/watch?v=$key' : 'https://www.youtube.com/results?search_query=$q';
+    final trailer = key != null
+        ? 'https://www.youtube.com/watch?v=$key'
+        : 'https://www.youtube.com/results?search_query=$q';
     return Container(
-      decoration: const BoxDecoration(border: Border(top: hairline, bottom: hairline)),
+      decoration: const BoxDecoration(
+        border: Border(top: hairline, bottom: hairline),
+      ),
       child: IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -834,17 +885,23 @@ class _Marks extends StatelessWidget {
       runSpacing: 6,
       children: [
         if (film.inWatchlist)
-          const Row(mainAxisSize: MainAxisSize.min, children: [
-            LetterboxdMark(),
-            SizedBox(width: 8),
-            MonoText('En tu watchlist', color: AppColors.cream),
-          ]),
+          const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              LetterboxdMark(),
+              SizedBox(width: 8),
+              MonoText('En tu watchlist', color: AppColors.cream),
+            ],
+          ),
         if (film.watched)
-          const Row(mainAxisSize: MainAxisSize.min, children: [
-            GlyphIcon(Glyph.check, size: 12, color: AppColors.cream),
-            SizedBox(width: 6),
-            MonoText('Vista', color: AppColors.cream),
-          ]),
+          const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              GlyphIcon(Glyph.check, size: 12, color: AppColors.cream),
+              SizedBox(width: 6),
+              MonoText('Vista', color: AppColors.cream),
+            ],
+          ),
       ],
     );
   }
@@ -862,7 +919,8 @@ class _RatingCells extends StatelessWidget {
     final cells = [
       if (m.lbRating != null && m.letterboxdUrl != null)
         (label: 'Letterboxd', value: m.lbRating!, scale: 5, url: m.letterboxdUrl!),
-      if (m.tmdbRating != null) (label: 'TMDB', value: m.tmdbRating!, scale: 10, url: 'https://www.themoviedb.org/movie/${m.tmdbId}'),
+      if (m.tmdbRating != null)
+        (label: 'TMDB', value: m.tmdbRating!, scale: 10, url: 'https://www.themoviedb.org/movie/${m.tmdbId}'),
     ];
     return cells.isEmpty ? null : _RatingCells._(cells);
   }
@@ -890,10 +948,15 @@ class _RatingCells extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(children: [
-                            if (cells[i].label == 'Letterboxd') ...[const LetterboxdMark(size: 7), const SizedBox(width: 6)],
-                            Flexible(child: MonoText(cells[i].label)),
-                          ]),
+                          Row(
+                            children: [
+                              if (cells[i].label == 'Letterboxd') ...[
+                                const LetterboxdMark(size: 7),
+                                const SizedBox(width: 6),
+                              ],
+                              Flexible(child: MonoText(cells[i].label)),
+                            ],
+                          ),
                           const SizedBox(height: 7),
                           FittedBox(
                             fit: BoxFit.scaleDown,
@@ -948,8 +1011,8 @@ class _CinemaGroup extends StatelessWidget {
     final price = prices.isEmpty
         ? 'Precio sin publicar'
         : prices.first == prices.last
-            ? fmtPrice(prices.first)!
-            : 'De ${fmtPrice(prices.first)} a ${fmtPrice(prices.last)}';
+        ? fmtPrice(prices.first)!
+        : 'De ${fmtPrice(prices.first)} a ${fmtPrice(prices.last)}';
     final sel = selected != null && sessions.contains(selected) ? film.sessions[selected!] : null;
     final selNote = [
       if (sel?.note != null && sel!.note!.trim().isNotEmpty) sel.note!.trim(),
@@ -1024,7 +1087,13 @@ class _CinemaGroup extends StatelessWidget {
 }
 
 class _SessionTile extends StatelessWidget {
-  const _SessionTile({required this.session, required this.now, required this.on, required this.last, required this.onTap});
+  const _SessionTile({
+    required this.session,
+    required this.now,
+    required this.on,
+    required this.last,
+    required this.onTap,
+  });
   final Session session;
   final DateTime now;
   final bool on;
@@ -1035,7 +1104,8 @@ class _SessionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = session;
     final sub = [?versionLabel(s.version), if (s.room != null && s.room!.trim().isNotEmpty) s.room!.trim()].join(' · ');
-    final tag = s.tags.where(Session.specialTags.contains).firstOrNull ?? (s.cycle?.trim().isNotEmpty ?? false ? 'ciclo' : '');
+    final tag =
+        s.tags.where(Session.specialTags.contains).firstOrNull ?? (s.cycle?.trim().isNotEmpty ?? false ? 'ciclo' : '');
     final ink = on ? AppColors.onAmber : AppColors.muted;
     return Semantics(
       button: true,
@@ -1064,7 +1134,12 @@ class _SessionTile extends StatelessWidget {
                 child: Text(
                   fmtTime(s.start),
                   textScaler: TextScaler.noScaling,
-                  style: AppType.tight(29, weight: 600, tracking: -0.035, color: on ? AppColors.onAmber : AppColors.cream),
+                  style: AppType.tight(
+                    29,
+                    weight: 600,
+                    tracking: -0.035,
+                    color: on ? AppColors.onAmber : AppColors.cream,
+                  ),
                 ),
               ),
               const SizedBox(height: 4),

@@ -12,6 +12,7 @@ import '../home/reel.dart';
 import '../theme.dart';
 import '../update_prompt.dart';
 import '../widgets/glyphs.dart';
+import '../widgets/poster.dart';
 import 'agenda_view.dart';
 import 'alerts_screen.dart';
 import 'catalog_view.dart';
@@ -322,6 +323,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     final s = surface ?? (_mode == StageMode.down ? 'reel' : 'list');
     final from = _locate(s, film.key);
     if (from != null) _flying.value = film.key;
+    // El póster grande de la ficha empieza a llegar ya, mientras vuela el pequeño.
+    Poster.precache(context, film.poster, PosterSize.hero);
     await Navigator.of(context).push(
       FilmScreen.route(
         model: model,
@@ -429,7 +432,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                               final hf = ((_vb.value - g.top - 10) / 60).clamp(0.0, 1.0);
                               return Opacity(
                                 opacity: (hf - _reelProgress.value * 1.6).clamp(0.0, 1.0),
-                                child: IgnorePointer(ignoring: _mode != StageMode.rest, child: child),
+                                // Con la hoja de filtros abierta la lista sigue respondiendo al
+                                // dedo: se recorren los pases que van quedando.
+                                child: IgnorePointer(ignoring: _mode == StageMode.down || hf < 0.5, child: child),
                               );
                             },
                             child: CatalogList(
@@ -443,7 +448,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                               onRefresh: _refresh,
                               hidden: _flying,
                               posterKey: _posterKey,
-                              bottomPadding: 150 + g.pad.bottom + keyboard,
+                              // Con la hoja abierta, sitio para subir lo que tapa.
+                              bottomPadding:
+                                  150 +
+                                  g.pad.bottom +
+                                  keyboard +
+                                  (_mode == StageMode.up ? g.rest - g.stopFor(_level) : 0),
                             ),
                           ),
                         ),
@@ -570,7 +580,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               child: Semantics(
                 button: true,
                 label: 'Volver a la lista',
-                child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _goRest),
+                // Translúcido: un toque cierra la hoja, pero el arrastre llega a la lista.
+                child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: _goRest),
               ),
             ),
 
@@ -657,64 +668,74 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         onVerticalDragUpdate: _dragUpdate,
         onVerticalDragEnd: _dragEnd,
         onTap: _handleTap,
-        child: DecoratedBox(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0x00000000), Color(0xE6000000)],
-            ),
-          ),
-          child: Stack(
-            children: [
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 9,
-                child: Center(
-                  child: Container(
-                    width: 80,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(2),
-                      boxShadow: const [BoxShadow(color: Color(0x40000000), spreadRadius: 1)],
+        child: Stack(
+          children: [
+            // El degradado solo hace falta con la hoja de filtros asomando.
+            Positioned.fill(
+              child: ValueListenableBuilder<double>(
+                valueListenable: _revealed,
+                builder: (context, rev, child) {
+                  final o = (rev / 60).clamp(0.0, 1.0);
+                  return o == 0 ? const SizedBox.shrink() : Opacity(opacity: o, child: child);
+                },
+                child: const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x00000000), Color(0xE6000000)],
                     ),
                   ),
                 ),
               ),
-              Positioned(
-                left: 16,
-                bottom: 6,
-                child: ValueListenableBuilder<double>(
-                  valueListenable: _revealed,
-                  builder: (context, rev, _) => Opacity(
-                    opacity: (rev / 190 * 4).clamp(0.0, 1.0),
-                    child: const MonoText('Filtros', color: Colors.white),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 9,
+              child: Center(
+                child: Container(
+                  width: 80,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(2),
+                    boxShadow: const [BoxShadow(color: Color(0x40000000), spreadRadius: 1)],
                   ),
                 ),
               ),
-              Positioned(
-                right: 16,
-                bottom: 6,
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 160),
-                  child: MonoText(kSheetLevels[_level], key: ValueKey(_level), color: Colors.white),
+            ),
+            Positioned(
+              left: 16,
+              bottom: 6,
+              child: ValueListenableBuilder<double>(
+                valueListenable: _revealed,
+                builder: (context, rev, _) => Opacity(
+                  opacity: (rev / 190 * 4).clamp(0.0, 1.0),
+                  child: const MonoText('Filtros', color: Colors.white),
                 ),
               ),
-              Positioned(
-                right: 16,
-                bottom: 6,
-                child: ValueListenableBuilder<double>(
-                  valueListenable: _reelProgress,
-                  builder: (context, p, _) => Opacity(
-                    opacity: (p * 4).clamp(0.0, 1.0),
-                    child: const MonoText('Carrete', color: Colors.white),
-                  ),
+            ),
+            Positioned(
+              right: 16,
+              bottom: 6,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 160),
+                child: MonoText(kSheetLevels[_level], key: ValueKey(_level), color: Colors.white),
+              ),
+            ),
+            Positioned(
+              right: 16,
+              bottom: 6,
+              child: ValueListenableBuilder<double>(
+                valueListenable: _reelProgress,
+                builder: (context, p, _) => Opacity(
+                  opacity: (p * 4).clamp(0.0, 1.0),
+                  child: const MonoText('Carrete', color: Colors.white),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

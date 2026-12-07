@@ -76,12 +76,12 @@ class TmdbClient {
 
   /// Busca la película y devuelve su ficha; `null` si no hay un candidato fiable.
   Future<FilmMeta> lookup(FilmQuery q, DateTime now) async {
-    final match = await _match(q);
+    final match = await _match(withDirectorFromTitle(q), now);
     if (match == null) return FilmMeta(checkedAt: now);
     return _details(match.id, confident: match.confident, now: now);
   }
 
-  Future<({int id, bool confident})?> _match(FilmQuery q) async {
+  Future<({int id, bool confident})?> _match(FilmQuery q, DateTime now) async {
     // 1. Con el id de IMDb (algunos cines lo publican), sin dudas.
     final imdb = q.imdbId?.trim();
     if (imdb != null && RegExp(r'^tt\d+$').hasMatch(imdb)) {
@@ -91,13 +91,13 @@ class TmdbClient {
     }
     // 2. Por título; si no sale, con lo que va tras «Ciclo X:» o entre comillas.
     for (final title in titleVariants(q.title)) {
-      final m = await _matchTitle(title, q);
+      final m = await _matchTitle(title, q, now);
       if (m != null) return m;
     }
     return null;
   }
 
-  Future<({int id, bool confident})?> _matchTitle(String title, FilmQuery q) async {
+  Future<({int id, bool confident})?> _matchTitle(String title, FilmQuery q, DateTime now) async {
     final results = <Map<String, dynamic>>[];
     final seen = <int>{};
     Future<void> search(Map<String, String> extra) async {
@@ -134,6 +134,9 @@ class TmdbClient {
     // Con el director publicado por el cine, se confirma en los créditos de los mejores,
     // aunque el título no se parezca (en TMDB puede estar con otro título: «Fallen Angels»
     // es «Ángeles caídos»).
+    // Estrenos tan recientes que TMDB aún no tiene su equipo: no se pueden confirmar ni
+    // descartar por el director.
+    final noCrew = <int>{};
     if (dirWanted.isNotEmpty) {
       for (final c in candidates.take(8)) {
         final id = (c.m['id'] as num).toInt();
@@ -143,8 +146,13 @@ class TmdbClient {
             if (p['job'] == 'Director') ...[p['name'] as String? ?? '', p['original_name'] as String? ?? ''],
         ];
         if (dirs.any((d) => nameWords(d).intersection(dirWanted).isNotEmpty)) return (id: id, confident: true);
+        if (dirs.isEmpty) noCrew.add(id);
       }
     }
+
+    // De estreno: un cine que no da año ni director casi siempre pone una película de
+    // ahora. Si de las que se llaman igual solo una es de estos dos últimos años, es esa.
+    bool recent(int? y) => y == null ? false : y >= now.year - 2 && y <= now.year + 1;
 
     final close = candidates.where((c) => c.close).toList();
     if (close.isEmpty) return null;
@@ -159,9 +167,18 @@ class TmdbClient {
       if (d == 0) return (id: id, confident: dirWanted.isEmpty);
       return d == 1 && dirWanted.isEmpty ? (id: id, confident: false) : null;
     }
-    if (dirWanted.isNotEmpty || !best.exact) return null;
+    if (dirWanted.isNotEmpty) {
+      // El director no sale en ningún candidato: vale el único de ese título que es de
+      // estreno y aún no tiene equipo en TMDB.
+      final fresh = exacts.where((c) => noCrew.contains((c.m['id'] as num).toInt()) && (c.year == null || recent(c.year)));
+      return fresh.length == 1 ? (id: (fresh.single.m['id'] as num).toInt(), confident: false) : null;
+    }
+    if (!best.exact) return null;
     // Sin año ni director: un único candidato con ese título…
     if (exacts.length == 1) return (id: id, confident: false);
+    // …o el único de estreno de los que se llaman igual…
+    final fresh = exacts.where((c) => recent(c.year)).toList();
+    if (fresh.length == 1) return (id: (fresh.single.m['id'] as num).toInt(), confident: false);
     // …o un clásico que es, con mucho, el más conocido de los que se llaman igual.
     exacts.sort((a, b) => b.pop.compareTo(a.pop));
     final votes = (exacts.first.m['vote_count'] as num?)?.toInt() ?? 0;
@@ -238,6 +255,21 @@ String cleanTitle(String t) {
   s = s.split(RegExp(r'\s+[\+|–—]\s+|\s+-\s+')).first;
   s = s.replaceAll(RegExp(r'\b(v\.?o\.?s\.?e\.?|v\.?o\.?|35\s?mm|70\s?mm|4k|3d)\b', caseSensitive: false), ' ');
   return s.replaceAll(RegExp(r'\s+'), ' ').trim();
+}
+
+/// «Cigarrillos, coches y carreteras - Pablo Sangüesa»: si el cine no da director pero el
+/// título acaba en « - Nombre Apellido», ese es el director.
+FilmQuery withDirectorFromTitle(FilmQuery q) {
+  if (q.director != null && q.director!.trim().isNotEmpty) return q;
+  final m = RegExp(r'\s[-–—]\s+([^\-–—:()\d]{3,40})$').firstMatch(q.title.trim());
+  if (m == null) return q;
+  final name = m.group(1)!.trim();
+  final words = name.split(RegExp(r'\s+'));
+  final looksLikeName = words.length >= 2 &&
+      words.length <= 4 &&
+      words.every((w) => w.isNotEmpty && w[0].toUpperCase() == w[0] && w[0].toLowerCase() != w[0]);
+  if (!looksLikeName) return q;
+  return FilmQuery(title: q.title, director: name, year: q.year, durationMin: q.durationMin, imdbId: q.imdbId);
 }
 
 /// Los títulos que se prueban, por orden: el limpio y, si el cine antepone un ciclo

@@ -13,8 +13,9 @@ import '../widgets/glyphs.dart';
 /// Más van después, con su alto natural.
 const kSheetSections = [210.0, 136.0, 96.0, 170.0];
 
-/// Lo que cada parada deja ver de la sección siguiente: su línea de rótulo y valor.
-const kSheetPeek = 34.0;
+/// Lo que cada parada deja ver de la sección siguiente. Cero: la hoja se para justo al
+/// final de la sección abierta, sin asomar el rótulo de la siguiente.
+const kSheetPeek = 0.0;
 
 /// Rótulos del asa para cada nivel de la hoja.
 const kSheetLevels = ['', 'Orden y versión', '+ Día', '+ Franja', '+ Pase', 'Todos'];
