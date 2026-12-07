@@ -1,6 +1,10 @@
 // Datos de una película que no vienen de los cines: TMDB (ficha) y Letterboxd (nota).
 // Se guardan aparte de la cartelera (film_meta.json), por `filmKey`.
 
+/// Versión de las reglas de emparejamiento con TMDB. Al endurecerlas se sube: las fichas
+/// guardadas con reglas anteriores se vuelven a comprobar en la siguiente tanda.
+const kMatcherVersion = 2;
+
 /// Lo que se sabe de una película fuera de la cartelera.
 class FilmMeta {
   FilmMeta({
@@ -24,7 +28,11 @@ class FilmMeta {
     this.lbSlug,
     this.lbRating,
     this.lbCheckedAt,
+    this.matcher = kMatcherVersion,
   });
+
+  /// Con qué reglas de emparejamiento se buscó ([kMatcherVersion]).
+  final int matcher;
 
   /// Cuándo se buscó en TMDB (también si no se encontró: así no se repite a cada rato).
   final DateTime checkedAt;
@@ -82,6 +90,7 @@ class FilmMeta {
         lbSlug: slug ?? lbSlug,
         lbRating: rating ?? lbRating,
         lbCheckedAt: at,
+        matcher: matcher,
       );
 
   Map<String, dynamic> toJson() => {
@@ -105,6 +114,7 @@ class FilmMeta {
         if (lbSlug != null) 'lb': lbSlug,
         if (lbRating != null) 'lbr': lbRating,
         if (lbCheckedAt != null) 'lbat': lbCheckedAt!.toIso8601String(),
+        'm': matcher,
       };
 
   static List<String> _strings(Object? v) => (v as List? ?? const []).whereType<String>().toList();
@@ -130,6 +140,7 @@ class FilmMeta {
         lbSlug: j['lb'] as String?,
         lbRating: (j['lbr'] as num?)?.toDouble(),
         lbCheckedAt: DateTime.tryParse(j['lbat'] as String? ?? ''),
+        matcher: (j['m'] as num?)?.toInt() ?? 1,
       );
 }
 

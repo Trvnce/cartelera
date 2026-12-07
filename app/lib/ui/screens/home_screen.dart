@@ -103,6 +103,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   late final _navT = CurvedAnimation(parent: _nav, curve: Curves2.glide, reverseCurve: Curves2.glide.flipped);
   double _lastY = 0;
 
+  // Cabecera que se esconde al bajar por la lista (0 = visible, 1 = escondida).
+  late final _head = AnimationController(vsync: this, duration: const Duration(milliseconds: 280));
+  late final _headT = CurvedAnimation(parent: _head, curve: Curves2.glide, reverseCurve: Curves2.glide.flipped);
+
+  // Tirón en lo alto de la lista: lo que se ha estirado (px) hacia el carrete.
+  double _pull = 0;
+  bool _pulling = false;
+
   // Entrada de Agenda y Favoritas.
   late final _tabIn = AnimationController(vsync: this, duration: const Duration(milliseconds: 360), value: 1);
 
@@ -136,6 +144,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _vb.dispose();
     _navT.dispose();
     _nav.dispose();
+    _headT.dispose();
+    _head.dispose();
     _tabIn.dispose();
     _search.dispose();
     _searchFocus.dispose();
@@ -168,8 +178,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     if (_nav.value > 0 && _nav.status != AnimationStatus.reverse) _nav.reverse();
   }
 
-  void _hideNav() {
-    if (_nav.value < 1 && _nav.status != AnimationStatus.forward) _nav.forward();
+  void _showHead() {
+    if (_head.value > 0 && _head.status != AnimationStatus.reverse) _head.reverse();
+  }
+
+  void _hideHead() {
+    if (_head.value < 1 && _head.status != AnimationStatus.forward) _head.forward();
   }
 
   void _springTo(double target, [double velocity = 0]) {
@@ -205,6 +219,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   void _go(double v) {
     _showNav();
+    _showHead();
     _springTo(v);
   }
 
@@ -225,7 +240,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     final cur = _vb.value;
     var dy = d.delta.dy;
     // Fuera de las paradas extremas, resistencia: el exceso cuenta un cuarto.
-    if ((cur < g.top && dy < 0) || (cur > g.height && dy > 0)) dy *= 0.25;
+    // Desde la lista, el asa solo sube (filtros): el carrete se abre tirando de la lista.
+    final ceiling = _dragFrom > g.rest + 1 ? g.height : g.rest;
+    if ((cur < g.top && dy < 0) || (cur > ceiling && dy > 0)) dy *= 0.25;
     _vb.value = cur + dy;
   }
 
@@ -234,7 +251,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     final g = _geo!;
     final vel = d.velocity.pixelsPerSecond.dy;
     final cur = _vb.value;
-    final stops = [for (final s in g.stops) s.v];
+    final stops = [
+      for (final s in g.stops)
+        if (_dragFrom > g.rest + 1 || s.v <= g.rest + 1) s.v,
+    ];
     double target;
     if (vel < -450) {
       target = stops.lastWhere((q) => q < cur - 4, orElse: () => stops.first);
@@ -260,29 +280,74 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _springTo(g.rest, -900);
   }
 
-  // ── Scroll: la barra se esconde al bajar ───────────────────────────────────────────
+  // ── Scroll: la cabecera se esconde al bajar; el tirón de arriba abre el carrete ─────────
+
+  /// Cuánto hay que tirar (px de dedo) para que el carrete se abra al soltar.
+  static const _pullOpen = 90.0;
 
   bool _onScroll(ScrollNotification n) {
-    if (n.depth != 0 || n is! ScrollUpdateNotification || n.metrics.axis != Axis.vertical) return false;
-    if (_mode != StageMode.rest || _dragging) return false;
-    final y = n.metrics.pixels;
-    if (y < 30) {
-      _showNav();
-      _lastY = y;
-    } else if (y - _lastY > 6) {
-      _hideNav();
-      _lastY = y;
-    } else if (_lastY - y > 6) {
-      _showNav();
-      _lastY = y;
+    if (n.depth != 0 || n.metrics.axis != Axis.vertical || model.tab != 0 || _dragging) return false;
+    final g = _geo;
+    if (g == null || (_mode != StageMode.rest && !_pulling)) return false;
+    // Android: la lista ya está arriba y el dedo sigue bajando.
+    if (n is OverscrollNotification && n.dragDetails != null && n.overscroll < 0) {
+      _pullBy(g, -n.overscroll);
+      return false;
+    }
+    if (n is ScrollUpdateNotification) {
+      final y = n.metrics.pixels;
+      if (_pulling && n.dragDetails == null) {
+        _releasePull(g); // soltó (iOS: empieza el rebote)
+      } else if (n.dragDetails != null && y < 0) {
+        _pullTo(g, -y); // iOS: el rebote es el tirón
+        return false;
+      } else if (_pulling && n.dragDetails != null && (n.scrollDelta ?? 0) > 0) {
+        _pullBy(g, -n.scrollDelta!); // vuelve a subir sin soltar
+      }
+      if (y < 30) {
+        _showHead();
+        _lastY = y;
+      } else if (y - _lastY > 6) {
+        _hideHead();
+        _lastY = y;
+      } else if (_lastY - y > 6) {
+        _showHead();
+        _lastY = y;
+      }
+    } else if (n is ScrollEndNotification && _pulling) {
+      _releasePull(g);
     }
     return false;
+  }
+
+  void _pullBy(_Geo g, double d) => _pullTo(g, _pull + d);
+
+  void _pullTo(_Geo g, double p) {
+    final was = _pull;
+    _pull = p < 0 ? 0.0 : p;
+    if (_pull > 0 && !_pulling) {
+      _pulling = true;
+      _vb.stop();
+    }
+    if ((was < _pullOpen) != (_pull < _pullOpen)) HapticFeedback.selectionClick();
+    // El carrete asoma siguiendo al dedo, con resistencia.
+    _vb.value = g.rest + _pull * 0.5;
+    if (_pull == 0) _pulling = false;
+  }
+
+  void _releasePull(_Geo g) {
+    if (!_pulling) return;
+    final open = _pull >= _pullOpen;
+    _pulling = false;
+    _pull = 0;
+    _springTo(open ? g.height : g.rest);
   }
 
   // ── Navegación ───────────────────────────────────────────────────────────────────
 
   void _setTab(int t) {
     _showNav();
+    _showHead();
     if (_mode != StageMode.rest) _goRest();
     if (t == model.tab) return;
     _lastY = 0;
@@ -314,8 +379,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     if (box is! RenderBox || !box.attached || !box.hasSize) return null;
     final r = box.localToGlobal(Offset.zero) & box.size;
     final down = _mode == StageMode.down;
-    final top = down ? 0.0 : g.headerBottom;
-    final bottom = down || _nav.value > 0.5 ? g.height : g.rest;
+    final top = down ? 0.0 : g.headerBottom - _Geo.headerH * _head.value;
+    final bottom = down ? g.height : g.rest;
     return clipAgainst(r, top, bottom);
   }
 
@@ -422,7 +487,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     child: Stack(
                       children: [
                         Positioned(
-                          top: g.headerBottom,
+                          top: 0,
                           left: 0,
                           right: 0,
                           bottom: 0,
@@ -437,23 +502,27 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                 child: IgnorePointer(ignoring: _mode == StageMode.down || hf < 0.5, child: child),
                               );
                             },
-                            child: CatalogList(
-                              model: model,
-                              controller: _listScroll,
-                              onOpenFilm: _openFilm,
-                              onLongPress: (f) => toggleFavoriteWithFeedback(context, model, f.key, f.title),
-                              onOpenFilters: () => _go(g.top),
-                              onOpenSort: () => _go(g.stopFor(1)),
-                              onOpenSources: _openSources,
-                              onRefresh: _refresh,
-                              hidden: _flying,
-                              posterKey: _posterKey,
-                              // Con la hoja abierta, sitio para subir lo que tapa.
-                              bottomPadding:
-                                  150 +
-                                  g.pad.bottom +
-                                  keyboard +
-                                  (_mode == StageMode.up ? g.rest - g.stopFor(_level) : 0),
+                            // Sin brillo ni estiramiento al tirar arriba: ese tirón es el carrete.
+                            child: ScrollConfiguration(
+                              behavior: ScrollConfiguration.of(context).copyWith(overscroll: false),
+                              child: CatalogList(
+                                model: model,
+                                topPadding: g.headerBottom,
+                                controller: _listScroll,
+                                onOpenFilm: _openFilm,
+                                onLongPress: (f) => toggleFavoriteWithFeedback(context, model, f.key, f.title),
+                                onOpenFilters: () => _go(g.top),
+                                onOpenSort: () => _go(g.stopFor(1)),
+                                onOpenSources: _openSources,
+                                hidden: _flying,
+                                posterKey: _posterKey,
+                                // Con la hoja abierta, sitio para subir lo que tapa.
+                                bottomPadding:
+                                    150 +
+                                    g.pad.bottom +
+                                    keyboard +
+                                    (_mode == StageMode.up ? g.rest - g.stopFor(_level) : 0),
+                              ),
                             ),
                           ),
                         ),
@@ -497,7 +566,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               AgendaView(
                 model: model,
                 onOpenFilm: _openFilmKey,
-                onRefresh: _refresh,
                 bottomPadding: g.navH + 24,
                 onOpenFilters: () {
                   _setTab(0);
@@ -505,11 +573,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 },
               ),
             ),
-            _tabView(
-              g,
-              2,
-              FavoritesView(model: model, onOpenFilm: _openFilmKey, onRefresh: _refresh, bottomPadding: g.navH + 24),
-            ),
+            _tabView(g, 2, FavoritesView(model: model, onOpenFilm: _openFilmKey, bottomPadding: g.navH + 24)),
           ] else
             Positioned(
               top: g.headerBottom,
@@ -528,13 +592,31 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             right: 0,
             height: g.headerBottom,
             child: AnimatedBuilder(
-              animation: _vb,
+              animation: Listenable.merge([_vb, _headT]),
               builder: (context, child) {
                 final hf = tab != 0 ? 1.0 : ((_vb.value - g.top - 10) / 60).clamp(0.0, 1.0);
                 final o = (hf - (tab == 0 ? _reelProgress.value * 2.4 : 0)).clamp(0.0, 1.0);
+                final hidden = tab == 0 ? _headT.value : 0.0;
                 return Opacity(
                   opacity: o,
-                  child: IgnorePointer(ignoring: o < 0.5, child: child),
+                  child: IgnorePointer(
+                    ignoring: o < 0.5 || hidden > 0.5,
+                    child: Stack(
+                      children: [
+                        // Al bajar, la cabecera sube y se mete bajo la franja de la barra de estado.
+                        Positioned.fill(
+                          child: Transform.translate(offset: Offset(0, -_Geo.headerH * hidden), child: child),
+                        ),
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          height: g.pad.top,
+                          child: const ColoredBox(color: AppColors.bg),
+                        ),
+                      ],
+                    ),
+                  ),
                 );
               },
               child: _header(g),
@@ -589,7 +671,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           AnimatedBuilder(
             animation: Listenable.merge([_vb, _navT]),
             builder: (context, child) {
-              final hide = (tab == 0 ? _reelProgress.value : 0) + _navT.value;
+              // La barra ya no se esconde al bajar; solo se aparta para el carrete.
+              final hide = tab == 0 ? _reelProgress.value : 0.0;
               return Positioned(
                 top: g.rest,
                 left: 0,
@@ -614,13 +697,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           if (hasData && tab == 0)
             AnimatedBuilder(
               animation: Listenable.merge([_vb, _navT]),
-              builder: (context, child) => Positioned(
-                top: _vb.value - _Geo.handleH + _navT.value * g.navH,
-                left: 0,
-                right: 0,
-                height: _Geo.handleH,
-                child: child!,
-              ),
+              builder: (context, child) =>
+                  Positioned(top: _vb.value - _Geo.handleH, left: 0, right: 0, height: _Geo.handleH, child: child!),
               child: _handle(),
             ),
         ],
@@ -658,7 +736,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   Widget _handle() {
     return Semantics(
       button: true,
-      label: 'Asa. Arrastra hacia arriba para los filtros o hacia abajo para el carrete de pósters',
+      label: 'Asa. Arrastra hacia arriba para los filtros. El carrete de pósters se abre tirando de la lista hacia abajo desde arriba',
       excludeSemantics: true,
       onTap: () => _mode == StageMode.rest ? _go(_geo!.stopFor(1)) : _goRest(),
       child: GestureDetector(

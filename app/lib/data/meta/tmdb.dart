@@ -78,7 +78,11 @@ class TmdbClient {
   Future<FilmMeta> lookup(FilmQuery q, DateTime now) async {
     final match = await _match(withDirectorFromTitle(q), now);
     if (match == null) return FilmMeta(checkedAt: now);
-    return _details(match.id, confident: match.confident, now: now);
+    final meta = await _details(match.id, confident: match.confident, now: now);
+    // Mejor sin ficha que con la de otra película: si el emparejamiento no es seguro y la
+    // duración que da el cine no cuadra con la de TMDB, se descarta.
+    if (!match.confident && !durationFits(q.durationMin, meta.runtime)) return FilmMeta(checkedAt: now);
+    return meta;
   }
 
   Future<({int id, bool confident})?> _match(FilmQuery q, DateTime now) async {
@@ -90,14 +94,19 @@ class TmdbClient {
       if (movies.isNotEmpty) return (id: (movies.first['id'] as num).toInt(), confident: true);
     }
     // 2. Por título; si no sale, con lo que va tras «Ciclo X:» o entre comillas.
-    for (final title in titleVariants(q.title)) {
-      final m = await _matchTitle(title, q, now);
+    // Un programa («Corto + Largo», «Cortometraje: …») o un título sacado de dentro de otro
+    // (tras «Ciclo:», entre comillas) es una suposición: solo vale con pruebas (año exacto,
+    // director o estreno reciente), nunca por ser el único con ese nombre.
+    final program = isProgram(q.title);
+    final variants = titleVariants(q.title);
+    for (var i = 0; i < variants.length; i++) {
+      final m = await _matchTitle(variants[i], q, now, guess: program || i > 0);
       if (m != null) return m;
     }
     return null;
   }
 
-  Future<({int id, bool confident})?> _matchTitle(String title, FilmQuery q, DateTime now) async {
+  Future<({int id, bool confident})?> _matchTitle(String title, FilmQuery q, DateTime now, {bool guess = false}) async {
     final results = <Map<String, dynamic>>[];
     final seen = <int>{};
     Future<void> search(Map<String, String> extra) async {
@@ -175,10 +184,16 @@ class TmdbClient {
     }
     if (!best.exact) return null;
     // Sin año ni director: un único candidato con ese título…
-    if (exacts.length == 1) return (id: id, confident: false);
+    // (con algo de público en TMDB: un telefilme con tres votos no se da por bueno), …
+    // (sacado de dentro de otro título, solo si es muy conocido: un clásico de un ciclo), …
+    final votes1 = exacts.length == 1 ? ((exacts.single.m['vote_count'] as num?)?.toInt() ?? 0) : 0;
+    if (exacts.length == 1 && (guess ? votes1 >= 100 : votes1 >= 50 || recent(exacts.single.year))) {
+      return (id: id, confident: false);
+    }
     // …o el único de estreno de los que se llaman igual…
     final fresh = exacts.where((c) => recent(c.year)).toList();
     if (fresh.length == 1) return (id: (fresh.single.m['id'] as num).toInt(), confident: false);
+    if (exacts.length < 2 || guess) return null;
     // …o un clásico que es, con mucho, el más conocido de los que se llaman igual.
     exacts.sort((a, b) => b.pop.compareTo(a.pop));
     final votes = (exacts.first.m['vote_count'] as num?)?.toInt() ?? 0;
@@ -257,6 +272,19 @@ String cleanTitle(String t) {
   return s.replaceAll(RegExp(r'\s+'), ' ').trim();
 }
 
+/// La duración del cine y la de TMDB cuadran (o falta alguna). El cine redondea, suma
+/// presentaciones y cortos: se admite hasta un cuarto de diferencia (mínimo 20 min).
+bool durationFits(int? cinema, int? tmdb) {
+  if (cinema == null || tmdb == null || cinema <= 0 || tmdb <= 0) return true;
+  final tol = (cinema * 0.25).clamp(20, 60);
+  return (cinema - tmdb).abs() <= tol;
+}
+
+/// Sesión con varias películas o con un corto delante: «Cortometraje: La boda +
+/// Largometraje: Los niños salvajes», «Corto + Largo».
+bool isProgram(String raw) =>
+    RegExp(r'\s\+\s|(corto|largo)metraje\s*:', caseSensitive: false).hasMatch(raw);
+
 /// «Cigarrillos, coches y carreteras - Pablo Sangüesa»: si el cine no da director pero el
 /// título acaba en « - Nombre Apellido», ese es el director.
 FilmQuery withDirectorFromTitle(FilmQuery q) {
@@ -282,6 +310,9 @@ List<String> titleVariants(String raw) {
     if (c.length >= 2 && !out.contains(c)) out.add(c);
   }
 
+  // En un programa con corto y largo, la película es el largometraje.
+  final feature = RegExp(r'largometraje\s*:\s*(.+)', caseSensitive: false).firstMatch(raw);
+  if (feature != null) add(feature.group(1)!);
   add(raw);
   final quoted = RegExp(r'[«"“]([^»"”]{2,})[»"”]').firstMatch(raw);
   if (quoted != null) add(quoted.group(1)!);

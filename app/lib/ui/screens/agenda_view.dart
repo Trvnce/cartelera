@@ -13,14 +13,12 @@ class AgendaView extends StatelessWidget {
     super.key,
     required this.model,
     required this.onOpenFilm,
-    required this.onRefresh,
     required this.onOpenFilters,
     required this.bottomPadding,
   });
 
   final AppModel model;
   final ValueChanged<String> onOpenFilm;
-  final Future<void> Function() onRefresh;
 
   /// Lleva a Películas con la hoja de filtros abierta.
   final VoidCallback onOpenFilters;
@@ -31,52 +29,49 @@ class AgendaView extends StatelessWidget {
     final days = model.days;
     final now = model.now;
     final active = model.active.length;
-    return RefreshIndicator(
-      onRefresh: onRefresh,
-      color: AppColors.amber,
-      backgroundColor: AppColors.surfaceHigh,
-      child: CustomScrollView(
-        key: const PageStorageKey('agenda'),
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          // Los filtros también recortan la agenda: si hay alguno, se dice.
-          if (active > 0)
-            SliverToBoxAdapter(
-              child: InkWell(
-                onTap: onOpenFilters,
-                child: Container(
-                  height: 44,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  decoration: const BoxDecoration(border: Border(bottom: hairline)),
-                  child: Row(
-                    children: [
-                      MonoText('Filtros · $active', color: AppColors.amber),
-                      const SizedBox(width: 12),
-                      Expanded(child: MonoText(filtersSummary(model))),
-                      const SizedBox(width: 12),
-                      const MonoText('→', color: AppColors.cream),
-                    ],
-                  ),
+    return CustomScrollView(
+      key: const PageStorageKey('agenda'),
+      physics: const AlwaysScrollableScrollPhysics(),
+      slivers: [
+        // Los filtros también recortan la agenda: si hay alguno, se dice.
+        if (active > 0)
+          SliverToBoxAdapter(
+            child: InkWell(
+              onTap: onOpenFilters,
+              child: Container(
+                height: 44,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                decoration: const BoxDecoration(border: Border(bottom: hairline)),
+                child: Row(
+                  children: [
+                    MonoText('Filtros · $active', color: AppColors.amber),
+                    const SizedBox(width: 12),
+                    Expanded(child: MonoText(filtersSummary(model))),
+                    const SizedBox(width: 12),
+                    const MonoText('→', color: AppColors.cream),
+                  ],
                 ),
               ),
             ),
-          if (days.isEmpty) SliverToBoxAdapter(child: EmptyResults(model: model)),
-          for (final g in days)
-            SliverMainAxisGroup(
-              slivers: [
-                PinnedHeaderSliver(child: DayHeader(day: g.day, now: now, count: g.sessions.length)),
-                SliverList.builder(
-                  itemCount: g.sessions.length,
-                  itemBuilder: (context, i) {
-                    final s = g.sessions[i];
-                    return AgendaRow(session: s, onTap: () => onOpenFilm(s.filmKey));
-                  },
-                ),
-              ],
-            ),
-          SliverToBoxAdapter(child: SizedBox(height: bottomPadding)),
-        ],
-      ),
+          ),
+        if (days.isEmpty) SliverToBoxAdapter(child: EmptyResults(model: model)),
+        for (final g in days)
+          SliverMainAxisGroup(
+            slivers: [
+              PinnedHeaderSliver(
+                child: DayHeader(day: g.day, now: now, count: g.sessions.length),
+              ),
+              SliverList.builder(
+                itemCount: g.sessions.length,
+                itemBuilder: (context, i) {
+                  final s = g.sessions[i];
+                  return AgendaRow(session: s, onTap: () => onOpenFilm(s.filmKey));
+                },
+              ),
+            ],
+          ),
+        SliverToBoxAdapter(child: SizedBox(height: bottomPadding)),
+      ],
     );
   }
 }
@@ -95,13 +90,16 @@ class DayHeader extends StatelessWidget {
     final rel = diff == 0
         ? 'Hoy · '
         : diff == 1
-            ? 'Mañana · '
-            : '';
+        ? 'Mañana · '
+        : '';
     final date = day.month == now.month ? '${weekdayShort(day)} ${day.day}' : fmtDate(day);
     return Container(
       height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: const BoxDecoration(color: AppColors.bg, border: Border(bottom: hairline)),
+      decoration: const BoxDecoration(
+        color: AppColors.bg,
+        border: Border(bottom: hairline),
+      ),
       child: Row(
         children: [
           if (rel.isNotEmpty) MonoText(rel, color: AppColors.amber),
@@ -149,7 +147,12 @@ class AgendaRow extends StatelessWidget {
                 child: Text(
                   fmtTime(s.start),
                   textScaler: scaler,
-                  style: AppType.tight(26, weight: 600, tracking: -0.035, color: s.isSpecial ? AppColors.amber : AppColors.cream),
+                  style: AppType.tight(
+                    26,
+                    weight: 600,
+                    tracking: -0.035,
+                    color: s.isSpecial ? AppColors.amber : AppColors.cream,
+                  ),
                 ),
               ),
               const SizedBox(width: 14),

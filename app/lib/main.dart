@@ -1,7 +1,4 @@
-import 'dart:io' show Platform;
-
 import 'package:cupertino_native_better/cupertino_native_better.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -15,22 +12,12 @@ import 'ui/theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  _systemBars();
-  // Android vuelve a enseñar las barras al volver de otra app (la web de un cine, el
-  // instalador…): al regresar se vuelven a ocultar.
-  AppLifecycleListener(onResume: _systemBars);
+  // De borde a borde: la app pinta bajo las barras del sistema.
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   final model = AppModel(CarteleraRepository());
   model.init(); // carga lo guardado y, si está viejo, actualiza sola
   runApp(CarteleraApp(model: model));
   if (AppModel.alertsSupported) _initAlerts(model);
-}
-
-/// Android: pantalla completa inmersiva. Sin barras del sistema, el asa de abajo se arrastra
-/// sin chocar con el gesto de «inicio»; un deslizamiento desde el borde las enseña un momento.
-/// iOS (y la vista previa de iPhone): de borde a borde, la app pinta bajo las barras.
-void _systemBars() {
-  final immersive = !kIsWeb && Platform.isAndroid && !forceIos;
-  SystemChrome.setEnabledSystemUIMode(immersive ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge);
 }
 
 final _navigator = GlobalKey<NavigatorState>();

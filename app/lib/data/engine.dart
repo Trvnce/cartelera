@@ -93,7 +93,7 @@ Future<Snapshot> refreshAll({
     report();
     final dir = await getApplicationSupportDirectory();
     try {
-      await fillPosters(sessions, net, File('${dir.path}/posters.json')).timeout(const Duration(minutes: 2));
+      await fillPosters(sessions, net, File('${dir.path}/posters.json')).timeout(const Duration(seconds: 150));
     } catch (_) {}
     running.remove('Pósters');
   } finally {

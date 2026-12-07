@@ -122,7 +122,7 @@ class MetaStore extends ChangeNotifier {
   static const _lbTtl = Duration(days: 7);
 
   bool _needsTmdb(FilmMeta? m, DateTime now) {
-    if (m == null) return true;
+    if (m == null || m.matcher < kMatcherVersion) return true;
     return now.difference(m.checkedAt) > (m.found ? _foundTtl : _missTtl);
   }
 

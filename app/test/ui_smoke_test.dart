@@ -132,10 +132,19 @@ void main() {
       expect(find.byType(FilmCell), findsWidgets);
       expect(find.textContaining('LECTURA ANTERIOR'), findsOneWidget); // aviso de pases sin confirmar
 
-      // Películas: bajar un buen trecho (la barra se esconde) y volver a subir.
+      // Películas: bajar un buen trecho (la cabecera se esconde, la barra se queda) y volver
+      // arriba sin tirón (un tirón de más en lo alto abriría el carrete).
       await tester.drag(find.byType(FilmCell).hitTestable().first, const Offset(0, -3000));
       await tester.pumpAndSettle();
-      await tester.drag(find.byType(FilmCell).hitTestable().first, const Offset(0, 4000));
+      expect(find.byTooltip('Buscar').hitTestable(), findsNothing);
+      expect(find.text('PELÍCULAS').hitTestable(), findsOneWidget);
+      final listPos = tester
+          .state<ScrollableState>(find.ancestor(of: find.byType(FilmCell).first, matching: find.byType(Scrollable)).first)
+          .position;
+      await tester.drag(find.byType(FilmCell).hitTestable().first, const Offset(0, 200));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Buscar').hitTestable(), findsOneWidget); // al subir, vuelve
+      listPos.jumpTo(0);
       await tester.pumpAndSettle();
 
       // Ficha desde una tarjeta (vuelo del cartel) y vuelta.
@@ -164,7 +173,8 @@ void main() {
       await tester.tap(find.text('ELIGE UN PASE ↓'));
       await tester.pumpAndSettle();
       final tile = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_SessionTile').first;
-      await tester.ensureVisible(tile);
+      // En el centro: pegado arriba quedaría bajo la barra de la ficha.
+      await Scrollable.ensureVisible(tester.element(tile), alignment: 0.5);
       await tester.pumpAndSettle();
       await tester.tap(tile);
       await tester.pumpAndSettle();
@@ -203,8 +213,17 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('stage-handle')));
       await tester.pumpAndSettle();
 
-      // Hacia abajo: el carrete; se abre una ficha desde él y se vuelve a la lista.
+      // El asa ya no baja al carrete: vuelve a su sitio.
       await tester.drag(find.byKey(const ValueKey('stage-handle')), const Offset(0, 120));
+      await tester.pumpAndSettle();
+      expect(find.text('INICIO DEL CARRETE').hitTestable(), findsNothing);
+
+      // Un tirón corto en lo alto de la lista tampoco; uno largo abre el carrete.
+      final list = find.byType(FilmCell).first;
+      await tester.drag(list, const Offset(0, 40));
+      await tester.pumpAndSettle();
+      expect(find.text('INICIO DEL CARRETE').hitTestable(), findsNothing);
+      await tester.drag(list, const Offset(0, 260));
       await tester.pumpAndSettle();
       expect(find.text('INICIO DEL CARRETE'), findsOneWidget);
       await tester.drag(find.text('INICIO DEL CARRETE'), const Offset(0, -2500));

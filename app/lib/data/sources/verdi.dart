@@ -26,6 +26,9 @@ final verdi = Source(
       final projection = clean(e['projection']?.toString());
       final keywords = clean(e['keywords']?.toString());
       final slug = e['title_slug']?.toString();
+      // El cartel vertical que enseña su web (la og:image de la ficha es apaisada).
+      final imdb = e['imdbid']?.toString();
+      final poster = imdb != null && RegExp(r'^tt\d+$').hasMatch(imdb) ? 'https://www.bizcochito.es/img/$imdb-es-pos.webp' : null;
       for (final p in ((e['performances'] as List?) ?? const []).cast<Map<String, dynamic>>()) {
         final ts = p['time'].toString();
         final start = DateTime(int.parse(ts.substring(0, 4)), int.parse(ts.substring(4, 6)), int.parse(ts.substring(6, 8)),
@@ -60,7 +63,8 @@ final verdi = Source(
               : 'Precio del pase${min != null && min != max ? ' · reducida desde ${min.toStringAsFixed(2).replaceAll('.', ',')} €' : ''}',
           ticketUrl: slug != null ? '$_base/$slug' : _base,
           infoUrl: slug != null ? '$_base/$slug' : null,
-          imdbId: e['imdbid']?.toString(),
+          imdbId: imdb,
+          poster: poster,
         ));
       }
     }

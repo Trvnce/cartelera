@@ -330,7 +330,8 @@ class AppModel extends ChangeNotifier {
     f.inWatchlist = meta.inWatchlist(f.key);
     f.watched = meta.watched(f.key);
     if (m != null && m.found) {
-      if (m.posterUrl != null && (m.confident || f.poster == null)) f.poster = m.posterUrl;
+      // La imagen de la web del cine manda; la de TMDB solo si no hay y la ficha es segura.
+      if (f.poster == null && m.confident) f.poster = m.posterUrl;
       f.year ??= m.year;
       f.durationMin ??= m.runtime;
       if (f.director == null && m.directors.isNotEmpty) f.director = m.directors.join(', ');

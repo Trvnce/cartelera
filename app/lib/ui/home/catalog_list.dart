@@ -42,20 +42,22 @@ class CatalogList extends StatelessWidget {
     required this.onOpenFilters,
     required this.onOpenSort,
     required this.onOpenSources,
-    required this.onRefresh,
     required this.hidden,
     required this.posterKey,
     required this.bottomPadding,
+    this.topPadding = 0,
   });
 
   final AppModel model;
   final ScrollController controller;
+
+  /// Hueco de arriba para la cabecera, que se esconde al bajar y deja la lista debajo.
+  final double topPadding;
   final OpenFilmFrom onOpenFilm;
   final void Function(Film film) onLongPress;
   final VoidCallback onOpenFilters;
   final VoidCallback onOpenSort;
   final VoidCallback onOpenSources;
-  final Future<void> Function() onRefresh;
   final ValueListenable<String?> hidden;
   final GlobalKey Function(String surface, String filmKey) posterKey;
   final double bottomPadding;
@@ -64,112 +66,112 @@ class CatalogList extends StatelessWidget {
   Widget build(BuildContext context) {
     final films = model.films;
     final now = model.now;
-    return RefreshIndicator(
-      onRefresh: onRefresh,
-      color: AppColors.amber,
-      backgroundColor: AppColors.surfaceHigh,
-      child: LayoutBuilder(
-        builder: (context, c) {
-          final cols = (c.maxWidth / 195).floor().clamp(2, 6);
-          final rows = (films.length / cols).ceil();
-          return CustomScrollView(
-            key: const PageStorageKey('catalog'),
-            controller: controller,
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              SliverToBoxAdapter(child: StatusStrip(model: model, onOpenSources: onOpenSources)),
-              SliverToBoxAdapter(child: FiltersRow(model: model, onTap: onOpenFilters)),
-              SliverToBoxAdapter(
-                child: Container(
-                  height: 44,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  decoration: const BoxDecoration(border: Border(bottom: hairline)),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: MonoText(
-                          '${plural(films.length, 'película', 'películas')} · '
-                          '${plural(model.visible.length, 'pase', 'pases')}',
-                        ),
+    return LayoutBuilder(
+      builder: (context, c) {
+        final cols = (c.maxWidth / 195).floor().clamp(2, 6);
+        final rows = (films.length / cols).ceil();
+        return CustomScrollView(
+          key: const PageStorageKey('catalog'),
+          controller: controller,
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            if (topPadding > 0) SliverToBoxAdapter(child: SizedBox(height: topPadding)),
+            SliverToBoxAdapter(
+              child: StatusStrip(model: model, onOpenSources: onOpenSources),
+            ),
+            SliverToBoxAdapter(
+              child: FiltersRow(model: model, onTap: onOpenFilters),
+            ),
+            SliverToBoxAdapter(
+              child: Container(
+                height: 44,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                decoration: const BoxDecoration(border: Border(bottom: hairline)),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: MonoText(
+                        '${plural(films.length, 'película', 'películas')} · '
+                        '${plural(model.visible.length, 'pase', 'pases')}',
                       ),
-                      Semantics(
-                        button: true,
-                        label: 'Orden: ${sortLabel(model.filters.sort)}',
-                        excludeSemantics: true,
-                        child: InkWell(
-                          onTap: onOpenSort,
-                          child: SizedBox(
-                            height: 44,
-                            child: Center(
-                              child: Padding(
-                                padding: const EdgeInsets.only(left: 12),
-                                child: MonoText(sortLabel(model.filters.sort)),
-                              ),
+                    ),
+                    Semantics(
+                      button: true,
+                      label: 'Orden: ${sortLabel(model.filters.sort)}',
+                      excludeSemantics: true,
+                      child: InkWell(
+                        onTap: onOpenSort,
+                        child: SizedBox(
+                          height: 44,
+                          child: Center(
+                            child: Padding(
+                              padding: const EdgeInsets.only(left: 12),
+                              child: MonoText(sortLabel(model.filters.sort)),
                             ),
                           ),
                         ),
                       ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (model.watchlistNew.isNotEmpty)
+              SliverToBoxAdapter(
+                child: WatchlistBanner(
+                  films: model.watchlistNew,
+                  now: now,
+                  onOpen: (f) {
+                    model.markWatchlistSeen(f.key);
+                    onOpenFilm(f);
+                  },
+                  onDismiss: model.dismissWatchlistNew,
+                ),
+              ),
+            if (films.isEmpty)
+              SliverToBoxAdapter(child: EmptyResults(model: model))
+            else
+              SliverList.builder(
+                itemCount: rows,
+                itemBuilder: (context, r) => IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < cols; i++)
+                        Expanded(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              border: Border(
+                                bottom: r * cols + i < films.length ? hairline : BorderSide.none,
+                                right: i < cols - 1 ? hairline : BorderSide.none,
+                              ),
+                            ),
+                            child: r * cols + i < films.length
+                                ? _cell(films[r * cols + i], now)
+                                : const SizedBox.shrink(),
+                          ),
+                        ),
                     ],
                   ),
                 ),
               ),
-              if (model.watchlistNew.isNotEmpty)
-                SliverToBoxAdapter(
-                  child: WatchlistBanner(
-                    films: model.watchlistNew,
-                    now: now,
-                    onOpen: (f) {
-                      model.markWatchlistSeen(f.key);
-                      onOpenFilm(f);
-                    },
-                    onDismiss: model.dismissWatchlistNew,
-                  ),
-                ),
-              if (films.isEmpty)
-                SliverToBoxAdapter(child: EmptyResults(model: model))
-              else
-                SliverList.builder(
-                  itemCount: rows,
-                  itemBuilder: (context, r) => IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (var i = 0; i < cols; i++)
-                          Expanded(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                border: Border(
-                                  bottom: r * cols + i < films.length ? hairline : BorderSide.none,
-                                  right: i < cols - 1 ? hairline : BorderSide.none,
-                                ),
-                              ),
-                              child: r * cols + i < films.length
-                                  ? _cell(films[r * cols + i], now)
-                                  : const SizedBox.shrink(),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              SliverToBoxAdapter(child: SizedBox(height: bottomPadding)),
-            ],
-          );
-        },
-      ),
+            SliverToBoxAdapter(child: SizedBox(height: bottomPadding)),
+          ],
+        );
+      },
     );
   }
 
   Widget _cell(Film f, DateTime now) => FilmCell(
-        key: ValueKey(f.key),
-        film: f,
-        now: now,
-        favorite: model.isFavorite(f.key),
-        hidden: hidden,
-        posterKey: posterKey('list', f.key),
-        onTap: () => onOpenFilm(f, surface: 'list'),
-        onLongPress: () => onLongPress(f),
-      );
+    key: ValueKey(f.key),
+    film: f,
+    now: now,
+    favorite: model.isFavorite(f.key),
+    hidden: hidden,
+    posterKey: posterKey('list', f.key),
+    onTap: () => onOpenFilm(f, surface: 'list'),
+    onLongPress: () => onLongPress(f),
+  );
 }
 
 /// «FILTROS · resumen · ↑»: abre la hoja de filtros entera.
@@ -316,7 +318,13 @@ class WatchlistBanner extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
-                                style: AppType.tight(15, weight: 600, tracking: -0.01, color: AppColors.cream, height: 1.2),
+                                style: AppType.tight(
+                                  15,
+                                  weight: 600,
+                                  tracking: -0.01,
+                                  color: AppColors.cream,
+                                  height: 1.2,
+                                ),
                               ),
                               const SizedBox(height: 4),
                               MonoText(line),

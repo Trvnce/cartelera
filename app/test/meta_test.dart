@@ -163,4 +163,32 @@ void main() {
     expect(sizedPoster('https://cine.es/a.jpg', 500), 'https://cine.es/a.jpg');
     expect(sizedPoster(null, 500), isNull);
   });
+
+  test('programas: el largometraje, y sin suposiciones', () {
+    expect(isProgram('Cortometraje: La boda + Largometraje: Los niños salvajes – CIMA 20 años'), isTrue);
+    expect(isProgram('El apartamento'), isFalse);
+    expect(titleVariants('Cortometraje: La boda + Largometraje: Los niños salvajes – CIMA 20 años').first,
+        'Los niños salvajes');
+  });
+
+  test('la duración del cine descarta fichas que no cuadran', () {
+    expect(durationFits(112, 108), isTrue);
+    expect(durationFits(15, 112), isFalse);
+    expect(durationFits(null, 90), isTrue);
+  });
+
+  test('un único título sin año ni director y sin público en TMDB no se da por bueno', () async {
+    final c = TmdbClient('k', client: MockClient((req) async {
+      final p = req.url.path;
+      if (p.endsWith('/search/movie')) {
+        return http.Response(jsonEncode({
+          'results': [
+            {'id': 7, 'title': 'La boda', 'original_title': 'Hochzeiten', 'release_date': '2012-01-01', 'popularity': 1, 'vote_count': 3},
+          ],
+        }), 200, headers: {'content-type': 'application/json; charset=utf-8'});
+      }
+      return http.Response('{}', 404);
+    }));
+    expect((await c.lookup(const FilmQuery(title: 'La boda'), DateTime(2026, 12, 7))).found, isFalse);
+  });
 }

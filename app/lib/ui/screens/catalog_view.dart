@@ -30,77 +30,65 @@ void toggleFavoriteWithFeedback(BuildContext context, AppModel model, String key
 
 /// Favoritas: las películas guardadas que siguen en cartel, por próximo pase, sin filtros.
 class FavoritesView extends StatelessWidget {
-  const FavoritesView({
-    super.key,
-    required this.model,
-    required this.onOpenFilm,
-    required this.onRefresh,
-    required this.bottomPadding,
-  });
+  const FavoritesView({super.key, required this.model, required this.onOpenFilm, required this.bottomPadding});
 
   final AppModel model;
   final ValueChanged<String> onOpenFilm;
-  final Future<void> Function() onRefresh;
   final double bottomPadding;
 
   @override
   Widget build(BuildContext context) {
     final films = model.favoriteFilms;
     final now = model.now;
-    return RefreshIndicator(
-      onRefresh: onRefresh,
-      color: AppColors.amber,
-      backgroundColor: AppColors.surfaceHigh,
-      child: CustomScrollView(
-        key: const PageStorageKey('favorites'),
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
+    return CustomScrollView(
+      key: const PageStorageKey('favorites'),
+      physics: const AlwaysScrollableScrollPhysics(),
+      slivers: [
+        SliverToBoxAdapter(
+          child: Container(
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: const BoxDecoration(border: Border(bottom: hairline)),
+            child: Row(
+              children: [
+                const Expanded(child: MonoText('Favoritas · por próximo pase', color: AppColors.cream)),
+                MonoText('${films.length}'),
+              ],
+            ),
+          ),
+        ),
+        if (films.isEmpty)
           SliverToBoxAdapter(
-            child: Container(
-              height: 40,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: const BoxDecoration(border: Border(bottom: hairline)),
-              child: Row(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 60, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Expanded(child: MonoText('Favoritas · por próximo pase', color: AppColors.cream)),
-                  MonoText('${films.length}'),
+                  Text(
+                    'AÚN NO HAS GUARDADO NINGUNA',
+                    style: AppType.tight(28, weight: 600, tracking: -0.03, height: 0.95),
+                  ),
+                  const SizedBox(height: 14),
+                  const MonoText(
+                    'Guárdala desde su ficha o mantén pulsado su cartel en Películas. '
+                    'Cuando deja de estar en cartel, desaparece de aquí sola.',
+                    maxLines: 5,
+                  ),
                 ],
               ),
             ),
           ),
-          if (films.isEmpty)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 60, 16, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'AÚN NO HAS GUARDADO NINGUNA',
-                      style: AppType.tight(28, weight: 600, tracking: -0.03, height: 0.95),
-                    ),
-                    const SizedBox(height: 14),
-                    const MonoText(
-                      'Guárdala desde su ficha o mantén pulsado su cartel en Películas. '
-                      'Cuando deja de estar en cartel, desaparece de aquí sola.',
-                      maxLines: 5,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          SliverList.builder(
-            itemCount: films.length,
-            itemBuilder: (context, i) => _FavoriteRow(
-              film: films[i],
-              now: now,
-              onTap: () => onOpenFilm(films[i].key),
-              onLongPress: () => toggleFavoriteWithFeedback(context, model, films[i].key, films[i].title),
-            ),
+        SliverList.builder(
+          itemCount: films.length,
+          itemBuilder: (context, i) => _FavoriteRow(
+            film: films[i],
+            now: now,
+            onTap: () => onOpenFilm(films[i].key),
+            onLongPress: () => toggleFavoriteWithFeedback(context, model, films[i].key, films[i].title),
           ),
-          SliverToBoxAdapter(child: SizedBox(height: bottomPadding)),
-        ],
-      ),
+        ),
+        SliverToBoxAdapter(child: SizedBox(height: bottomPadding)),
+      ],
     );
   }
 }
