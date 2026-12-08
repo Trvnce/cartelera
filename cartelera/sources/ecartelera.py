@@ -42,9 +42,15 @@ WEEKDAYS = {"lunes": 0, "martes": 1, "miercoles": 2, "miércoles": 2, "jueves": 
             "viernes": 4, "sabado": 5, "sábado": 5, "domingo": 6}
 
 
-def _date_from_label(label: str, today: date) -> date | None:
-    """«Cartelera del Miércoles 18» → la próxima fecha (desde hoy) con ese día del mes."""
-    m = re.search(r"(\d{1,2})\s*$", label)
+def _day_date(label: str, href: str, today: date) -> date | None:
+    """Fecha de un enlace de la fila de días. eCartelera numera los días en la dirección
+    («40,3,1.html» = hoy + 3) y eso manda: la etiqueta solo da el día del mes y hay
+    preventas meses vista («Sábado 13» = 13 de marzo). Si no cuadran, se descarta."""
+    m = re.search(r"(\d{1,2})\s*$", label.strip())
+    o = re.search(r",(\d+),\d+\.html", href)
+    if o:
+        d = today + timedelta(days=int(o.group(1)))
+        return d if not m or int(m.group(1)) == d.day else None
     if not m:
         return None
     day = int(m.group(1))
@@ -73,7 +79,7 @@ def _prices(soup: BeautifulSoup):
 def _day_urls(soup: BeautifulSoup, first_url: str, today: date) -> list[tuple[date, str]]:
     out = []
     for a in soup.select("ul.days a[href]"):
-        d = _date_from_label(a.get("title") or a.get_text(), today)
+        d = _day_date(a.get("title") or a.get_text(), a["href"], today)
         if d and d <= today + timedelta(days=DAYS_AHEAD):
             out.append((d, a["href"]))
     return sorted(set(out)) or [(today, first_url)]
@@ -130,7 +136,12 @@ def fetch() -> list[Session]:
             soup = BeautifulSoup(get_text(url), "lxml")
             prices = _prices(soup)
             for d, durl in _day_urls(soup, url, today):
-                page = soup if durl.rstrip("/") == url.rstrip("/") else BeautifulSoup(get_text(durl), "lxml")
+                try:
+                    page = soup if durl.rstrip("/") == url.rstrip("/") else BeautifulSoup(get_text(durl), "lxml")
+                except Exception:
+                    if d == today:
+                        raise
+                    continue  # un día que no carga no tumba la cartelera del cine
                 out.extend(_parse(page, name, vo, d, prices))
         except Exception as e:  # un cine roto no tumba a los demás de este lector
             errors.append(f"{name}: {type(e).__name__}")
