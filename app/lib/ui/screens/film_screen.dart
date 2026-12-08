@@ -27,6 +27,7 @@ class FilmScreen extends StatefulWidget {
     this.locate,
     this.hidden,
     this.session,
+    this.poster,
   });
 
   final AppModel model;
@@ -47,6 +48,11 @@ class FilmScreen extends StatefulWidget {
   /// Pase que se trae ya elegido (al abrir la ficha desde la Agenda).
   final Session? session;
 
+  /// La imagen de la tarjeta de la que sale. La tarjeta agrupa solo los pases que dejan
+  /// ver los filtros y la ficha todos: el primero puede ser de otro cine con otra imagen
+  /// (y otro formato), y el cartel cambiaría en pleno vuelo.
+  final ({String? url, String? alt})? poster;
+
   static const openMs = 920.0;
   static const closeMs = 460.0;
 
@@ -57,6 +63,7 @@ class FilmScreen extends StatefulWidget {
     FlightLocator? locate,
     ValueNotifier<String?>? hidden,
     Session? session,
+    ({String? url, String? alt})? poster,
   }) {
     final reduce = WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
     return PageRouteBuilder<void>(
@@ -72,6 +79,7 @@ class FilmScreen extends StatefulWidget {
             locate: locate,
             hidden: hidden,
             session: session,
+            poster: poster,
           ),
     );
   }
@@ -284,6 +292,11 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
     );
   }
 
+  ({String? url, String? alt}) _posterOf(Film film) {
+    final p = widget.poster;
+    return p != null && p.url != null ? p : (url: film.poster, alt: film.posterAlt);
+  }
+
   bool _picked = false;
 
   /// La primera vez, elige el pase con el que se ha abierto la ficha (si sigue ahí).
@@ -402,8 +415,8 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
                       key: _slotKey,
                       color: AppColors.surfaceHigh,
                       child: Poster(
-                        url: film.poster,
-                      fallbackUrl: film.posterAlt,
+                        url: _posterOf(film).url,
+                        fallbackUrl: _posterOf(film).alt,
                         title: film.title,
                         cacheWidth: PosterSize.hero.cache,
                         tmdbWidth: PosterSize.hero.tmdb,
@@ -553,7 +566,9 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
                     child: Transform.translate(offset: Offset(0, _pullK * 0.6), child: child),
                   );
                 }
-                final c = Curves2.spring.transform(phase(_openMs, 220, 600));
+                // Sin pasarse hacia arriba: el muelle rebota un poco y, al subir de más,
+                // asomaba una línea del contenido por debajo del pie.
+                final c = math.min(1.0, Curves2.spring.transform(phase(_openMs, 220, 600)));
                 return Transform.translate(offset: Offset(0, 110 * (1 - c) + _pullK * 0.6), child: child);
               },
               child: Container(
@@ -701,8 +716,8 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
                 child: ColoredBox(
                   color: AppColors.surfaceHigh,
                   child: Poster(
-                    url: film.poster,
-                      fallbackUrl: film.posterAlt,
+                    url: _posterOf(film).url,
+                    fallbackUrl: _posterOf(film).alt,
                     title: film.title,
                     cacheWidth: PosterSize.hero.cache,
                     tmdbWidth: PosterSize.hero.tmdb,

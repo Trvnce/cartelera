@@ -398,6 +398,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         from: from,
         locate: () => _locate(s, film.key),
         hidden: _flying,
+        poster: (url: film.poster, alt: film.posterAlt),
       ),
     );
     _backFromFilm();

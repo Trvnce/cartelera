@@ -1,12 +1,12 @@
-"""Genera el icono de Cartelera en Madrid desde una única geometría.
+"""Genera el icono de Cartelera desde una única geometría.
 
-Logo «Estrella»: una C gruesa centrada en el icono con una estrella de cinco puntas (la de la
-bandera de Madrid) en su abertura. Rejilla de icono adaptativo de Android: lienzo 108 dp, zona
-visible 72 dp (18..90), zona segura 66 dp.
+Logo «Asa» (boceto 01 de la maqueta «Cartelera — tarjetas y ficha»): un cartel negro y,
+debajo, la rayita del asa que lo mueve, sobre el amarillo de la app. Rejilla de icono
+adaptativo de Android: lienzo 108 dp, zona visible 72 dp (18..90), zona segura 66 dp.
 
-- La C está centrada: misma distancia al borde (10,5 dp) por los cuatro lados.
-- La estrella cabe dentro del círculo exterior de la C y queda a 4 dp de sus dos extremos
-  (calculado numéricamente; por eso sube 1 dp: tiene una punta arriba y dos abajo).
+- Mismas proporciones que el boceto (caja de 132: cartel 52 × 74, hueco 12, asa 52 × 6),
+  a 72/132 y centradas: el conjunto (cartel + hueco + asa) en el centro del lienzo.
+- Las esquinas del cartel quedan dentro del círculo seguro de 33 dp de radio.
 
 Uso (desde la raíz del proyecto):  python branding/gen_icon.py
 Escribe: branding/logo.svg, branding/play_store_512.png, los recursos de Android
@@ -15,7 +15,6 @@ Escribe: branding/logo.svg, branding/play_store_512.png, los recursos de Android
 from __future__ import annotations
 
 import json
-import math
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -23,60 +22,45 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / "app"
 
-BG = "#0F0E0D"      # AppColors.bg
-CREAM = "#F0E9DD"   # AppColors.cream
-AMBER = "#F5B841"   # AppColors.amber
+BG = "#FFE600"      # AppColors.amber
+INK = "#000000"     # AppColors.onAmber
 
 # Geometría (dp, lienzo 108, y hacia abajo)
 CX = CY = 54.0
-R_C, W_C = 20.0, 11.0
-RI, RO = R_C - W_C / 2, R_C + W_C / 2
-GAP = 45.06                         # media apertura de la C, grados
-STAR = (69.64, 52.98, 9.0, 3.78)    # centro x, centro y, radio exterior, radio interior
+K = 72 / 132                         # boceto → zona visible
+W = 52 * K                           # ancho del cartel y del asa
+POSTER_H = 74 * K
+GAP_H = 12 * K
+BAR_H = 6 * K
+TOP = CY - (POSTER_H + GAP_H + BAR_H) / 2
+LEFT, RIGHT = CX - W / 2, CX + W / 2
+POSTER = (LEFT, TOP, RIGHT, TOP + POSTER_H)
+BAR = (LEFT, TOP + POSTER_H + GAP_H, RIGHT, TOP + POSTER_H + GAP_H + BAR_H)
 
 
 def _f(v: float) -> str:
     return f"{v:.2f}".rstrip("0").rstrip(".")
 
 
-def c_points() -> tuple[tuple[float, float], ...]:
-    g = math.radians(GAP)
-    return (
-        (CX + RO * math.cos(g), CY - RO * math.sin(g)),  # exterior, arriba
-        (CX + RO * math.cos(g), CY + RO * math.sin(g)),  # exterior, abajo
-        (CX + RI * math.cos(g), CY + RI * math.sin(g)),  # interior, abajo
-        (CX + RI * math.cos(g), CY - RI * math.sin(g)),  # interior, arriba
-    )
+def poster_path() -> str:
+    l, t, r, b = POSTER
+    return f"M{_f(l)},{_f(t)} H{_f(r)} V{_f(b)} H{_f(l)} Z"
 
 
-def c_path() -> str:
-    """La C como figura rellena (sector de corona), sin trazos: vale para SVG y VectorDrawable."""
-    (ox1, oy1), (ox2, oy2), (ix2, iy2), (ix1, iy1) = c_points()
-    return (f"M{_f(ox1)},{_f(oy1)} A{_f(RO)},{_f(RO)} 0 1 0 {_f(ox2)},{_f(oy2)} "
-            f"L{_f(ix2)},{_f(iy2)} A{_f(RI)},{_f(RI)} 0 1 1 {_f(ix1)},{_f(iy1)} Z")
-
-
-def star_points() -> list[tuple[float, float]]:
-    sx, sy, R, r = STAR
-    out = []
-    for i in range(10):
-        a = math.radians(-90 + i * 36)
-        rr = r if i % 2 else R
-        out.append((sx + rr * math.cos(a), sy + rr * math.sin(a)))
-    return out
-
-
-def star_path() -> str:
-    p = star_points()
-    return "M" + " L".join(f"{_f(x)},{_f(y)}" for x, y in p) + " Z"
+def bar_path() -> str:
+    """El asa: rectángulo con los extremos redondos (vale para SVG y VectorDrawable)."""
+    l, t, r, b = BAR
+    rr = (b - t) / 2
+    return (f"M{_f(l + rr)},{_f(t)} H{_f(r - rr)} A{_f(rr)},{_f(rr)} 0 0 1 {_f(r - rr)},{_f(b)} "
+            f"H{_f(l + rr)} A{_f(rr)},{_f(rr)} 0 0 1 {_f(l + rr)},{_f(t)} Z")
 
 
 # ---------- SVG maestro ----------
 def write_svg() -> None:
     svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72" width="512" height="512">
   <rect x="18" y="18" width="72" height="72" fill="{BG}"/>
-  <path d="{c_path()}" fill="{CREAM}"/>
-  <path d="{star_path()}" fill="{AMBER}"/>
+  <path d="{poster_path()}" fill="{INK}"/>
+  <path d="{bar_path()}" fill="{INK}"/>
 </svg>
 """
     (ROOT / "branding" / "logo.svg").write_text(svg, encoding="utf-8")
@@ -90,11 +74,11 @@ def write_android() -> None:
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="{CREAM}" android:pathData="{c_path()}"/>
-    <path android:fillColor="{AMBER}" android:pathData="{star_path()}"/>
+    <path android:fillColor="{INK}" android:pathData="{poster_path()}"/>
+    <path android:fillColor="{INK}" android:pathData="{bar_path()}"/>
 </vector>
 """
-    mono = fg.replace(CREAM, "#FFFFFFFF").replace(AMBER, "#FFFFFFFF")
+    mono = fg.replace(INK, "#FFFFFFFF")
     # Icono pequeño de la notificación de progreso: blanco, recortado al logo (28..80).
     stat = f"""<?xml version="1.0" encoding="utf-8"?>
 <!-- GENERADO por branding/gen_icon.py: no editar a mano. -->
@@ -102,8 +86,8 @@ def write_android() -> None:
     android:width="24dp" android:height="24dp"
     android:viewportWidth="54" android:viewportHeight="54">
     <group android:translateX="-27" android:translateY="-27">
-        <path android:fillColor="#FFFFFFFF" android:pathData="{c_path()}"/>
-        <path android:fillColor="#FFFFFFFF" android:pathData="{star_path()}"/>
+        <path android:fillColor="#FFFFFFFF" android:pathData="{poster_path()}"/>
+        <path android:fillColor="#FFFFFFFF" android:pathData="{bar_path()}"/>
     </group>
 </vector>
 """
@@ -147,15 +131,12 @@ def render(px: int, rounded: bool = False) -> Image.Image:
     else:
         d.rectangle((0, 0, size, size), fill=BG)
 
-    # C como polígono denso del sector de corona
-    g = GAP
-    steps = 720
-    outer = [(CX + RO * math.cos(math.radians(a)), CY - RO * math.sin(math.radians(a)))
-             for a in [g + (360 - 2 * g) * i / steps for i in range(steps + 1)]]
-    inner = [(CX + RI * math.cos(math.radians(a)), CY - RI * math.sin(math.radians(a)))
-             for a in [360 - g - (360 - 2 * g) * i / steps for i in range(steps + 1)]]
-    d.polygon([tx(p) for p in outer + inner], fill=CREAM)
-    d.polygon([tx(p) for p in star_points()], fill=AMBER)
+    pl, pt = tx(POSTER[:2])
+    pr, pb = tx(POSTER[2:])
+    d.rectangle((pl, pt, pr, pb), fill=INK)
+    bl, bt = tx(BAR[:2])
+    br, bb = tx(BAR[2:])
+    d.rounded_rectangle((bl, bt, br, bb), radius=(bb - bt) / 2, fill=INK)
     return img.resize((px, px), Image.LANCZOS)
 
 
