@@ -406,8 +406,13 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
               children: [
                 _Fade(listenable: _a, value: _chromeOpacity, child: VerticalText(vLeft, upwards: true)),
                 const SizedBox(width: 10),
+                // Alto fijo: dentro de la fila el alto llega suelto y un cartel que no es
+                // vertical (un fotograma apaisado, uno cuadrado) se encogía a su formato y
+                // aparecía centrado más abajo al terminar el vuelo (el salto). Así ocupa
+                // exactamente el hueco al que vuela, recortado como en la tarjeta.
                 SizedBox(
                   width: posterW,
+                  height: posterH,
                   child: AnimatedBuilder(
                     animation: _a,
                     builder: (context, child) => Opacity(opacity: _flying ? 0 : 1, child: child),
@@ -508,7 +513,11 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
                 onVerticalDragUpdate: (d) => _pullBy(d.delta.dy),
                 onVerticalDragEnd: (_) => _pullEnd(),
                 child: Container(
-                  color: AppColors.bg,
+                  // Filete bajo la barra, como el de la cabecera de la cartelera.
+                  decoration: const BoxDecoration(
+                    color: AppColors.bg,
+                    border: Border(bottom: hairline),
+                  ),
                   padding: EdgeInsets.only(top: pad.top, left: 6, right: 4),
                   child: Row(
                     children: [

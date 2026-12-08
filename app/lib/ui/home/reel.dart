@@ -103,8 +103,10 @@ class Reel extends StatelessWidget {
                         children: [
                           VerticalText(left, upwards: true),
                           const SizedBox(width: 9),
+                          // Alto fijo: si no, un cartel apaisado se encoge a su formato.
                           SizedBox(
                             width: posterW,
+                            height: posterW / 0.7,
                             child: FlyingPoster(film: f, hidden: hidden, slotKey: posterKey('reel', f.key), size: PosterSize.hero),
                           ),
                           const SizedBox(width: 9),
