@@ -198,7 +198,9 @@ class _Section extends StatelessWidget {
               ),
             );
           },
-          child: child,
+          // Mientras aparece solo cambian la opacidad y el desplazamiento: el contenido
+          // (chips, cines…) se pinta una vez y no en cada fotograma.
+          child: RepaintBoundary(child: child),
         ),
       ],
     );

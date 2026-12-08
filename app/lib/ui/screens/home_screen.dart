@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
@@ -94,7 +96,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   late final _vb = AnimationController.unbounded(vsync: this);
   _Geo? _geo;
   StageMode _mode = StageMode.rest;
+
+  /// Nivel en el que se posó la hoja (lo que reconstruye la pantalla, solo al pararse).
   int _level = 0;
+
+  /// Nivel bajo el asa mientras se mueve: solo lo escucha su rótulo. Antes cada cambio de
+  /// nivel en pleno movimiento reconstruía la pantalla entera (lista, hoja y barra), y eso
+  /// daba los tirones al abrir y cerrar los filtros.
+  final _liveLevel = ValueNotifier<int>(0);
   double _dragFrom = 0;
   bool _dragging = false;
   static const _spring = SpringDescription(mass: 1, stiffness: 250, damping: 27);
@@ -156,6 +165,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _flying.dispose();
     _revealed.dispose();
     _reelProgress.dispose();
+    _liveLevel.dispose();
     super.dispose();
   }
 
@@ -167,8 +177,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     final v = _vb.value;
     _revealed.value = g.rest - v;
     _reelProgress.value = ((v - g.rest) / g.navH).clamp(0.0, 1.0);
-    final level = g.levelAt(v);
-    if (level != _level && mounted) setState(() => _level = level);
+    _liveLevel.value = g.levelAt(v);
   }
 
   GlobalKey _posterKey(String surface, String filmKey) => _posterKeys.putIfAbsent('$surface/$filmKey', GlobalKey.new);
@@ -215,7 +224,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         : StageMode.rest;
     if (mode == StageMode.down && _mode != StageMode.down && _reelScroll.hasClients) _reelScroll.jumpTo(0);
     if (g.levelAt(target) < 5 && _sheetScroll.hasClients) _sheetScroll.jumpTo(0);
-    if (mode != _mode) setState(() => _mode = mode);
+    final level = g.levelAt(target);
+    _liveLevel.value = level;
+    if (mode != _mode || level != _level) {
+      setState(() {
+        _mode = mode;
+        _level = level;
+      });
+    }
   }
 
   void _go(double v) {
@@ -626,27 +642,40 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           ),
 
           // ── Hoja de filtros ──
+          // Tamaño fijo (el de la hoja entera): se desliza y se recorta, sin volver a
+          // maquetarse ni a pintarse en cada fotograma.
           if (hasData && tab == 0)
-            AnimatedBuilder(
-              animation: _vb,
-              builder: (context, child) {
-                final v = _vb.value;
-                return Positioned(
-                  top: v,
-                  left: 0,
-                  right: 0,
-                  height: (g.rest - v).clamp(0.0, g.height),
-                  child: IgnorePointer(
-                    ignoring: _mode != StageMode.up,
-                    child: ClipRect(child: child),
+            Positioned(
+              top: g.top,
+              left: 0,
+              right: 0,
+              height: g.rest - g.top,
+              child: IgnorePointer(
+                ignoring: _mode != StageMode.up,
+                child: ClipRect(
+                  clipper: _SheetClipper(_vb, g),
+                  child: AnimatedBuilder(
+                    animation: _vb,
+                    builder: (context, child) {
+                      final dy = (_vb.value - g.top).clamp(-g.height, g.height);
+                      // Solo al estirarla por encima del tope crece (como antes), para llegar
+                      // igualmente hasta la barra.
+                      final h = g.rest - g.top - math.min(0.0, dy);
+                      return Transform.translate(
+                        offset: Offset(0, dy),
+                        child: OverflowBox(alignment: Alignment.topCenter, minHeight: h, maxHeight: h, child: child),
+                      );
+                    },
+                    child: RepaintBoundary(
+                      child: FilterSheet(
+                        model: model,
+                        revealed: _revealed,
+                        controller: _sheetScroll,
+                        full: _level == 5 && _mode == StageMode.up,
+                      ),
+                    ),
                   ),
-                );
-              },
-              child: FilterSheet(
-                model: model,
-                revealed: _revealed,
-                controller: _sheetScroll,
-                full: _level == 5 && _mode == StageMode.up,
+                ),
               ),
             ),
 
@@ -799,9 +828,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             Positioned(
               right: 16,
               bottom: 6,
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 160),
-                child: MonoText(kSheetLevels[_level], key: ValueKey(_level), color: Colors.white),
+              child: ValueListenableBuilder<int>(
+                valueListenable: _liveLevel,
+                builder: (context, level, _) => AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 160),
+                  child: MonoText(kSheetLevels[level], key: ValueKey(level), color: Colors.white),
+                ),
               ),
             ),
             Positioned(
@@ -930,6 +962,23 @@ class _VisorClipper extends CustomClipper<Rect> {
 
   @override
   bool shouldReclip(_VisorClipper old) => old.vb != vb || !old.g.same(g);
+}
+
+/// Lo que se ve de la hoja de filtros: del asa hacia abajo, hasta la barra.
+class _SheetClipper extends CustomClipper<Rect> {
+  _SheetClipper(this.vb, this.g) : super(reclip: vb);
+  final Animation<double> vb;
+  final _Geo g;
+
+  @override
+  Rect getClip(Size size) {
+    // Puede empezar por encima de la caja: al estirar más allá del tope, la hoja sube.
+    final top = (vb.value - g.top).clamp(-size.height, size.height);
+    return Rect.fromLTRB(0, top, size.width, size.height);
+  }
+
+  @override
+  bool shouldReclip(_SheetClipper old) => old.vb != vb || !old.g.same(g);
 }
 
 /// Botón de icono de la cabecera (42 × 44).

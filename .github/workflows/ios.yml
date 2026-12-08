@@ -1,6 +1,8 @@
 # Compila la app de iPhone en un Mac de GitHub y publica el .ipa SIN FIRMAR como
 # descarga (Releases). SideStore/AltStore lo firma con el Apple ID de quien lo instala.
-# Se lanza a mano (Actions › iOS › Run workflow) o al subir cambios de la app.
+# Se lanza a mano (Actions › iOS › Run workflow), al subir cambios de la app (Release
+# «ios-N») o al subir una etiqueta vX.Y.Z: entonces el .ipa se añade a la Release de esa
+# versión (Cartelera-X.Y.Z.ipa), junto al APK de Android.
 name: iOS
 
 on:
@@ -8,6 +10,7 @@ on:
   push:
     branches: [main]
     paths: ['app/**', '.github/workflows/ios.yml']
+    tags: ['v*']
 
 permissions:
   contents: write # para crear la Release con el .ipa
@@ -85,7 +88,27 @@ jobs:
           path: app/Cartelera.ipa
           retention-days: 30
 
+      # Con etiqueta de versión: a la Release que crea el flujo de Android (se espera a que
+      # exista para no adelantarse a él, que la crea con el APK).
+      - name: Añadir a la Release de la versión
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NAME="Cartelera-${GITHUB_REF_NAME#v}.ipa"
+          cp Cartelera.ipa "$NAME"
+          for i in $(seq 1 60); do
+            if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+              gh release upload "$GITHUB_REF_NAME" "$NAME" --clobber
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::No apareció la Release $GITHUB_REF_NAME (¿falló el flujo de Android?)"
+          exit 1
+
       - name: Publicar en Releases
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
