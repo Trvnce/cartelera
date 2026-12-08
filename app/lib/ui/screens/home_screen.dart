@@ -16,6 +16,7 @@ import '../theme.dart';
 import '../update_prompt.dart';
 import '../widgets/glyphs.dart';
 import '../widgets/poster.dart';
+import '../widgets/status_scrim.dart';
 import 'agenda_view.dart';
 import 'alerts_screen.dart';
 import 'catalog_view.dart';
@@ -623,14 +624,18 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       children: [
                         // Al bajar, la cabecera sube y se mete bajo la franja de la barra de estado.
                         Positioned.fill(
-                          child: Transform.translate(offset: Offset(0, -_Geo.headerH * hidden), child: child),
+                          child: ClipRect(
+                            clipper: BelowStatusBarClipper(g.pad.top),
+                            child: Transform.translate(offset: Offset(0, -_Geo.headerH * hidden), child: child),
+                          ),
                         ),
+                        // Escondida, la franja oscurece la barra de estado: degradado en
+                        // Android, material desenfocado en iOS.
                         Positioned(
                           top: 0,
                           left: 0,
                           right: 0,
-                          height: g.pad.top,
-                          child: const ColoredBox(color: AppColors.bg),
+                          child: StatusBarScrim(t: hidden, statusHeight: g.pad.top),
                         ),
                       ],
                     ),
