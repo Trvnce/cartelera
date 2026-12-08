@@ -26,6 +26,7 @@ class FilmScreen extends StatefulWidget {
     this.from,
     this.locate,
     this.hidden,
+    this.session,
   });
 
   final AppModel model;
@@ -43,6 +44,9 @@ class FilmScreen extends StatefulWidget {
   /// Película cuyo cartel se apaga en la lista mientras vuela.
   final ValueNotifier<String?>? hidden;
 
+  /// Pase que se trae ya elegido (al abrir la ficha desde la Agenda).
+  final Session? session;
+
   static const openMs = 920.0;
   static const closeMs = 460.0;
 
@@ -52,6 +56,7 @@ class FilmScreen extends StatefulWidget {
     FlightInfo? from,
     FlightLocator? locate,
     ValueNotifier<String?>? hidden,
+    Session? session,
   }) {
     final reduce = WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
     return PageRouteBuilder<void>(
@@ -59,7 +64,15 @@ class FilmScreen extends StatefulWidget {
       transitionDuration: Duration(milliseconds: reduce ? 1 : openMs.round()),
       reverseTransitionDuration: Duration(milliseconds: reduce ? 1 : closeMs.round()),
       pageBuilder: (context, animation, _) =>
-          FilmScreen(model: model, filmKey: filmKey, animation: animation, from: from, locate: locate, hidden: hidden),
+          FilmScreen(
+            model: model,
+            filmKey: filmKey,
+            animation: animation,
+            from: from,
+            locate: locate,
+            hidden: hidden,
+            session: session,
+          ),
     );
   }
 
@@ -265,9 +278,22 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
         if (all.isNotEmpty) _film = widget.model.decorate(Film(widget.filmKey, all));
         final film = _film;
         if (film == null) return _gone(context);
+        _pickInitial(film);
         return LayoutBuilder(builder: (context, c) => _page(context, c.biggest, film));
       },
     );
+  }
+
+  bool _picked = false;
+
+  /// La primera vez, elige el pase con el que se ha abierto la ficha (si sigue ahí).
+  void _pickInitial(Film film) {
+    if (_picked) return;
+    _picked = true;
+    final want = widget.session;
+    if (want == null) return;
+    final i = film.sessions.indexWhere((s) => s.cinema == want.cinema && s.start == want.start && s.room == want.room);
+    if (i >= 0) _sel = i;
   }
 
   Widget _gone(BuildContext context) => Scaffold(
@@ -293,7 +319,19 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
     final posterW = math.min(size.width - 84, 420.0);
     final posterH = posterW / 0.7;
     final heroRect = Rect.fromLTWH((size.width - posterW) / 2, pad.top + 56 + 6, posterW, posterH);
-    if (widget.from != null) _open ??= planFlight(widget.from!, heroRect);
+    if (widget.from != null && _open == null) {
+      // Al abrir, el cartel sale siempre de su tarjeta, esté a la distancia que esté: si
+      // se acortaba el viaje, la tarjeta se apagaba y aparecía otro cartel más arriba (el
+      // salto). Solo si la tarjeta está casi entera tapada sale de debajo con un fundido,
+      // y entonces la tarjeta no se apaga.
+      final o = planFlight(widget.from!, heroRect, maxTravel: double.infinity);
+      _open = o;
+      if (o.far) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (widget.hidden?.value == widget.filmKey) widget.hidden!.value = null;
+        });
+      }
+    }
     final ctaH = 12 + 64 + 16 + pad.bottom;
     final fav = model.isFavorite(widget.filmKey);
     // El pase elegido; sin elegir, la píldora lleva a las sesiones en lugar de proponer uno.
@@ -333,13 +371,13 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
       if (film.director != null && film.director!.trim().isNotEmpty) film.director!.trim(),
       if (film.year != null) '${film.year}',
       if (film.durationMin != null) '${film.durationMin} min',
-    ].join(' · ');
+    ];
     final versions = film.versions.map(versionLabel).whereType<String>();
     final vRight = [
-      ...versions,
+      if (versions.isNotEmpty) versions.join(' · '),
       plural(film.cinemas.length, 'cine', 'cines'),
       plural(film.sessions.length, 'pase', 'pases'),
-    ].join(' · ');
+    ];
 
     final content = SingleChildScrollView(
       controller: _scroll,
@@ -475,12 +513,19 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
                             toggleFavoriteWithFeedback(context, model, widget.filmKey, film.title);
                           },
                           child: SizedBox(
-                            height: 44,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
-                              child: Center(
-                                child: MonoText(
-                                  fav ? 'Guardada' : 'Guardar',
+                            width: 48,
+                            height: 48,
+                            child: Center(
+                              child: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 180),
+                                transitionBuilder: (child, a) => ScaleTransition(
+                                  scale: Tween(begin: 0.6, end: 1.0).animate(CurvedAnimation(parent: a, curve: Curves2.pop)),
+                                  child: FadeTransition(opacity: a, child: child),
+                                ),
+                                child: GlyphIcon(
+                                  fav ? Glyph.heartFilled : Glyph.heart,
+                                  key: ValueKey(fav),
+                                  size: 22,
                                   color: fav ? AppColors.amber : AppColors.cream,
                                 ),
                               ),
@@ -530,7 +575,7 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
                           onTap: () => _tickets(film),
                           child: Container(
                             height: 64,
-                            padding: const EdgeInsets.symmetric(horizontal: 26),
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
                             decoration: const ShapeDecoration(color: AppColors.amber, shape: StadiumBorder()),
                             child: AnimatedSwitcher(
                               duration: const Duration(milliseconds: 220),
@@ -551,12 +596,16 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    picked == null ? 'ELIGE UN PASE ↓' : 'COMPRAR ENTRADAS →',
-                                    textScaler: TextScaler.noScaling,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppType.tight(19, weight: 700, tracking: -0.02, color: AppColors.onAmber),
+                                  // En móviles estrechos (360) encoge antes que cortarse.
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      picked == null ? 'ELIGE UN PASE ↓' : 'COMPRAR ENTRADAS →',
+                                      textScaler: TextScaler.noScaling,
+                                      maxLines: 1,
+                                      style: AppType.tight(19, weight: 700, tracking: -0.02, color: AppColors.onAmber),
+                                    ),
                                   ),
                                   const SizedBox(height: 4),
                                   MonoText(

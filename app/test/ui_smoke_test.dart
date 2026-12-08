@@ -164,22 +164,21 @@ void main() {
       await tester.drag(find.byType(AgendaRow).first, const Offset(0, -4000));
       await tester.pumpAndSettle();
 
-      // Ficha de película desde la agenda: elegir un pase y volver.
+      // Ficha de película desde la agenda: llega con ese pase ya elegido.
       await tester.tap(find.byType(AgendaRow).at(2));
       await tester.pumpAndSettle();
       expect(find.text('SESIONES'), findsOneWidget);
-      // Sin pase elegido, la píldora lleva a las sesiones; al elegir uno, ya es «Comprar».
-      expect(find.text('COMPRAR ENTRADAS →'), findsNothing);
-      await tester.tap(find.text('ELIGE UN PASE ↓'));
-      await tester.pumpAndSettle();
-      final tile = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_SessionTile').first;
+      expect(find.text('COMPRAR ENTRADAS →'), findsOneWidget);
+      expect(find.text('ELIGE UN PASE ↓'), findsNothing);
+      // Tocar el pase elegido lo quita y la píldora vuelve a llevar a las sesiones.
+      final tile = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_SessionTile' && (w as dynamic).on == true);
+      expect(tile, findsOneWidget);
       // En el centro: pegado arriba quedaría bajo la barra de la ficha.
       await Scrollable.ensureVisible(tester.element(tile), alignment: 0.5);
       await tester.pumpAndSettle();
       await tester.tap(tile);
       await tester.pumpAndSettle();
-      expect(find.text('COMPRAR ENTRADAS →'), findsOneWidget);
-      expect(find.text('ELIGE UN PASE ↓'), findsNothing);
+      expect(find.text('ELIGE UN PASE ↓'), findsOneWidget);
       await tester.tap(find.byTooltip('Atrás'));
       await tester.pumpAndSettle();
 
@@ -233,7 +232,7 @@ void main() {
       expect(find.byType(FilmCell).hitTestable(), findsWidgets);
 
       // Fuentes.
-      await tester.tap(find.byTooltip('Fuentes'));
+      await tester.tap(find.byTooltip('Ajustes'));
       await tester.pumpAndSettle();
       // La lista sale de las fuentes reales; la que falló enseña su error.
       await tester.scrollUntilVisible(find.text('Tiempo de espera agotado'), 300, scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).last);

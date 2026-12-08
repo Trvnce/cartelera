@@ -97,6 +97,13 @@ class AppModel extends ChangeNotifier {
   /// Actualiza todas las fuentes activadas.
   Future<void> refresh() => repo.refresh(sources: enabledSources);
 
+  /// Vuelve a leer solo una fuente (la que ha fallado, por ejemplo) y la mezcla con el resto.
+  Future<void> refreshSource(String id) async {
+    final src = [for (final s in allSources) if (s.id == id) s];
+    if (src.isEmpty || !isSourceEnabled(id)) return;
+    await repo.refresh(sources: src, partial: true);
+  }
+
   /// Activa o desactiva una fuente. Al desactivarla, sus pases desaparecen ya; al activarla,
   /// se lee solo esa web y se añade a lo que había. No deja desactivar la última.
   void setSourceEnabled(String id, bool enabled) {

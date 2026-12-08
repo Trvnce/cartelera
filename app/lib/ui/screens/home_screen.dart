@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/model.dart' show Session;
 import '../app_model.dart';
 import '../flight.dart';
 import '../format.dart';
@@ -402,8 +403,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _backFromFilm();
   }
 
-  Future<void> _openFilmKey(String filmKey) async {
-    await Navigator.of(context).push(FilmScreen.route(model: model, filmKey: filmKey));
+  Future<void> _openFilmKey(String filmKey, {Session? session}) async {
+    await Navigator.of(context).push(FilmScreen.route(model: model, filmKey: filmKey, session: session));
     _backFromFilm();
   }
 
@@ -565,7 +566,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               1,
               AgendaView(
                 model: model,
-                onOpenFilm: _openFilmKey,
+                onOpenFilm: (s) => _openFilmKey(s.filmKey, session: s),
                 bottomPadding: g.navH + 24,
                 onOpenFilters: () {
                   _setTab(0);
@@ -890,10 +891,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       const SizedBox(height: 5),
                       MonoText(
                         repo.refreshing
-                            ? 'Madrid · actualizando…'
+                            ? 'Actualizando…'
                             : snap == null
-                            ? 'Madrid'
-                            : 'Madrid · act. ${fmtUpdatedShort(snap.generatedAt, model.now)}',
+                            ? 'Sin leer todavía'
+                            : 'Act. ${fmtUpdatedShort(snap.generatedAt, model.now)}',
                       ),
                     ],
                   ),
@@ -906,7 +907,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   onTap: repo.refreshing ? null : _refresh,
                 ),
                 if (AppModel.alertsSupported) _IconButton(glyph: Glyph.bell, label: 'Avisos', onTap: _openAlerts),
-                _IconButton(glyph: Glyph.sources, label: 'Fuentes', onTap: _openSources),
+                _IconButton(glyph: Glyph.settings, label: 'Ajustes', onTap: _openSources),
               ],
             ),
     );

@@ -6,7 +6,7 @@ import '../theme.dart';
 
 /// Iconos del rediseño, dibujados con el mismo trazo fino (1,6 sobre 20) que el prototipo,
 /// para que no dependan de ninguna familia de iconos.
-enum Glyph { search, refresh, bell, sources, chevronLeft, play, check, close }
+enum Glyph { search, refresh, bell, sources, settings, heart, heartFilled, chevronLeft, play, check, close }
 
 class GlyphIcon extends StatelessWidget {
   const GlyphIcon(this.glyph, {super.key, this.size = 20, this.color, this.stroke = 1.6});
@@ -83,6 +83,28 @@ class _GlyphPainter extends CustomPainter {
         final dot = Paint()..color = color;
         canvas.drawCircle(const Offset(6, 6.25), stroke * 0.6, dot);
         canvas.drawCircle(const Offset(6, 13.75), stroke * 0.6, dot);
+      case Glyph.settings:
+        // Dos deslizadores, con el pomo a distinta altura.
+        canvas.drawLine(const Offset(3, 6.5), const Offset(17, 6.5), p);
+        canvas.drawLine(const Offset(3, 13.5), const Offset(17, 13.5), p);
+        final knob = Paint()..color = AppColors.bg;
+        for (final c in const [Offset(12.5, 6.5), Offset(7.5, 13.5)]) {
+          canvas.drawCircle(c, 2.4, knob);
+          canvas.drawCircle(c, 2.4, p);
+        }
+      case Glyph.heart:
+      case Glyph.heartFilled:
+        final heart = Path()
+          ..moveTo(10, 16.3)
+          ..cubicTo(4.2, 12.4, 2.6, 9.4, 2.9, 7.0)
+          ..cubicTo(3.2, 4.6, 5.2, 3.4, 7.0, 3.6)
+          ..cubicTo(8.4, 3.7, 9.4, 4.6, 10, 5.8)
+          ..cubicTo(10.6, 4.6, 11.6, 3.7, 13.0, 3.6)
+          ..cubicTo(14.8, 3.4, 16.8, 4.6, 17.1, 7.0)
+          ..cubicTo(17.4, 9.4, 15.8, 12.4, 10, 16.3)
+          ..close();
+        if (glyph == Glyph.heartFilled) canvas.drawPath(heart, Paint()..color = color);
+        canvas.drawPath(heart, p);
       case Glyph.chevronLeft:
         canvas.drawPath(
           Path()
@@ -148,33 +170,53 @@ class LetterboxdMark extends StatelessWidget {
   }
 }
 
-/// Texto en vertical a lo largo del margen. [upwards] = se lee de abajo arriba (margen
+/// Texto en vertical a lo largo del margen, como los datos impresos en el borde de un
+/// negativo: cada dato por su lado y repartidos a lo largo del cartel (el primero arriba,
+/// el último abajo; con uno solo, arriba). [upwards] = se lee de abajo arriba (margen
 /// izquierdo); si no, de arriba abajo (margen derecho).
 class VerticalText extends StatelessWidget {
-  const VerticalText(this.text, {super.key, this.upwards = false, this.color = AppColors.muted, this.width = 14});
+  const VerticalText(this.parts, {super.key, this.upwards = false, this.color = AppColors.muted, this.width = 14});
 
-  final String text;
+  final List<String> parts;
   final bool upwards;
   final Color color;
   final double width;
 
   @override
   Widget build(BuildContext context) {
+    final items = [for (final p in parts) if (p.trim().isNotEmpty) p.trim().toUpperCase()];
+    // Leído de abajo arriba, el principio de la fila queda abajo: se le da la vuelta para
+    // que el primer dato siga arriba.
+    final ordered = upwards ? items.reversed.toList() : items;
+    final style = AppType.label(10, color: color);
+    Widget text(String t) => Text(
+          t,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          softWrap: false,
+          textScaler: TextScaler.noScaling,
+          style: style,
+        );
     return SizedBox(
       width: width,
       child: RotatedBox(
         quarterTurns: upwards ? 3 : 1,
-        child: Align(
-          alignment: upwards ? Alignment.centerRight : Alignment.centerLeft,
-          child: Text(
-            text.toUpperCase(),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            softWrap: false,
-            textScaler: TextScaler.noScaling,
-            style: AppType.label(10, color: color),
-          ),
-        ),
+        child: items.length <= 1
+            ? Align(
+                alignment: upwards ? Alignment.centerRight : Alignment.centerLeft,
+                child: items.isEmpty ? const SizedBox.shrink() : text(items.first),
+              )
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  for (var i = 0; i < ordered.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 14),
+                    // Cada dato cabe en un tramo proporcional a su largo: si no caben todos,
+                    // se recorta el más largo antes que los cortos.
+                    Flexible(flex: ordered[i].length.clamp(1, 80), child: text(ordered[i])),
+                  ],
+                ],
+              ),
       ),
     );
   }

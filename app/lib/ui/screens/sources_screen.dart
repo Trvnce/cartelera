@@ -11,8 +11,9 @@ import '../../data/updater.dart';
 import '../widgets/glyphs.dart';
 import '../widgets/open_url.dart';
 
-/// Las fuentes: cada web con su interruptor (las desactivadas no se leen y sus pases no
-/// salen), si ha ido bien en la última lectura, cuántos pases ha dado y su enlace.
+/// Ajustes: actualizar la cartelera, Letterboxd, las fuentes (cada web con su interruptor
+/// —las desactivadas no se leen y sus pases no salen—, cómo fue su última lectura y un
+/// botón para volver a leer solo esa) y la versión de la app con su actualización.
 class SourcesScreen extends StatelessWidget {
   const SourcesScreen({super.key, required this.model});
   final AppModel model;
@@ -35,7 +36,7 @@ class SourcesScreen extends StatelessWidget {
         return Scaffold(
           appBar: adaptiveBar(
             context,
-            title: 'Fuentes',
+            title: 'Ajustes',
             leading: isCupertino(context)
                 ? null
                 : IconButton(icon: const Icon(Icons.arrow_back), tooltip: 'Atrás', onPressed: () => Navigator.of(context).pop()),
@@ -43,8 +44,9 @@ class SourcesScreen extends StatelessWidget {
           body: ListView(
             padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
             children: [
+              const _Section('Cartelera'),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                 child: Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -102,9 +104,11 @@ class SourcesScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              const _Section('Letterboxd'),
               _LetterboxdCard(model: model),
+              const _Section('Fuentes'),
               const Padding(
-                padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: Text(
                   'Desactiva las que no te interesen: no se leen al actualizar y sus pases dejan de salir.',
                   style: TextStyle(fontSize: 13.5, height: 1.35, color: AppColors.muted),
@@ -122,8 +126,12 @@ class SourcesScreen extends StatelessWidget {
                   now: now,
                   running: p != null && p.running.contains(r.src.name),
                   pending: p != null && !finished.containsKey(r.src.id),
+                  onRefresh: repo.refreshing ? null : () => model.refreshSource(r.src.id),
                 ),
-              if (Updater.supported) const _AppVersion(),
+              if (Updater.supported) ...[
+                const _Section('App'),
+                const _AppVersion(),
+              ],
             ],
           ),
         );
@@ -278,7 +286,7 @@ class _AppVersion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
       child: Row(
         children: [
           Expanded(
@@ -299,6 +307,18 @@ class _AppVersion extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Rótulo de cada bloque de los ajustes.
+class _Section extends StatelessWidget {
+  const _Section(this.title);
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 16, 8),
+        child: Semantics(header: true, child: MonoText(title, color: AppColors.cream)),
+      );
 }
 
 class _Spinner extends StatelessWidget {
@@ -346,6 +366,7 @@ class _SourceTile extends StatelessWidget {
     required this.now,
     required this.running,
     required this.pending,
+    required this.onRefresh,
   });
   final String name;
   final String url;
@@ -361,6 +382,9 @@ class _SourceTile extends StatelessWidget {
   /// Hay una actualización en marcha y a esta fuente aún no le ha tocado:
   /// lo que se enseña es de la lectura anterior.
   final bool pending;
+
+  /// Vuelve a leer solo esta fuente (null mientras se actualiza algo).
+  final VoidCallback? onRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -417,27 +441,48 @@ class _SourceTile extends StatelessWidget {
                   style: const TextStyle(fontSize: 13, color: AppColors.error),
                 ),
               ),
-            InkWell(
-              onTap: () => openUrl(context, url),
-              borderRadius: BorderRadius.circular(6),
-              child: const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text.rich(
-                  TextSpan(children: [
-                    WidgetSpan(
-                      alignment: PlaceholderAlignment.middle,
-                      child: Padding(
-                        padding: EdgeInsets.only(right: 4),
-                        child: Icon(Icons.open_in_new, size: 15, color: AppColors.amber),
-                      ),
-                    ),
-                    TextSpan(text: 'Abrir la web'),
-                  ]),
-                  style: TextStyle(fontSize: 13, color: AppColors.amber, fontWeight: FontWeight.w600),
-                ),
-              ),
+            Wrap(
+              spacing: 18,
+              children: [
+                _TileLink(icon: Icons.open_in_new, label: 'Abrir la web', onTap: () => openUrl(context, url)),
+                if (enabled && !running)
+                  _TileLink(icon: Icons.refresh, label: 'Actualizar solo esta', onTap: onRefresh),
+              ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Enlace pequeño de una fuente («Abrir la web», «Actualizar solo esta»).
+class _TileLink extends StatelessWidget {
+  const _TileLink({required this.icon, required this.label, required this.onTap});
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = onTap == null ? AppColors.muted : AppColors.amber;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Text.rich(
+          TextSpan(children: [
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: Icon(icon, size: 15, color: color),
+              ),
+            ),
+            TextSpan(text: label),
+          ]),
+          style: TextStyle(fontSize: 13, color: color, fontWeight: FontWeight.w600),
         ),
       ),
     );

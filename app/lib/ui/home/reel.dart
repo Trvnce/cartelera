@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../app_model.dart';
-import '../filters/filter_state.dart';
 import '../format.dart';
 import '../theme.dart';
 import '../widgets/glyphs.dart';
@@ -55,48 +54,18 @@ class Reel extends StatelessWidget {
                     child: Transform.translate(offset: Offset(0, -28 * (1 - p)), child: child),
                   );
                 },
+                // Igual que el final del carrete: dos líneas centradas.
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(16, 64 + pad.top, 16, 12),
+                  padding: EdgeInsets.fromLTRB(20, 64 + pad.top, 20, 24),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        decoration: const BoxDecoration(border: Border(bottom: hairline)),
-                        child: Row(
-                          children: [
-                            const Expanded(child: MonoText('Inicio del carrete', color: AppColors.cream)),
-                            MonoText('${capitalize(fmtDate(now))} ${now.year}'),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      Text(
-                        plural(films.length, 'película', 'películas').toUpperCase(),
-                        style: AppType.tight(45, weight: 600, tracking: -0.04, height: 0.88),
-                      ),
-                      Container(
-                        margin: const EdgeInsets.only(top: 14),
-                        padding: const EdgeInsets.only(bottom: 14),
-                        decoration: const BoxDecoration(border: Border(bottom: hairline)),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  MonoText(
-                                    '${plural(model.visible.length, 'pase', 'pases')} · ${plural(cinemas, 'cine', 'cines')}',
-                                  ),
-                                  const SizedBox(height: 5),
-                                  MonoText(sortLabel(model.filters.sort)),
-                                ],
-                              ),
-                            ),
-                            const MonoText('↓', color: AppColors.cream),
-                          ],
-                        ),
+                      const MonoText('Inicio del carrete', color: AppColors.cream),
+                      const SizedBox(height: 2),
+                      MonoText(
+                        '${plural(films.length, 'película', 'películas')} · '
+                        '${plural(cinemas, 'cine', 'cines')} ↓',
+                        color: AppColors.cream,
                       ),
                     ],
                   ),
@@ -114,13 +83,13 @@ class Reel extends StatelessWidget {
                   if (f.director != null && f.director!.trim().isNotEmpty) f.director!.trim().split(' ').last,
                   if (f.year != null) '${f.year}',
                   if (f.durationMin != null) '${f.durationMin} min',
-                ].join(' · ');
+                ];
                 final right = [
                   '${fmtDayShort(next.start, now)} ${fmtTime(next.start)}',
                   next.cinema,
                   ?versionLabel(next.version),
                   ?fmtPrice(next.priceEur),
-                ].join(' · ');
+                ];
                 return Semantics(
                   button: true,
                   label: '${f.title}. ${fmtWhen(next.start, now)}. ${next.cinema}',

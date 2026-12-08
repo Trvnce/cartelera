@@ -26,7 +26,7 @@ typedef FlightLocator = FlightInfo? Function();
   final dy = card.rect.top - hero.top;
   final far = dy > maxTravel || card.clipTop + card.clipBottom > 0.9;
   if (!far) return (rect: card.rect, clipTop: card.clipTop, clipBottom: card.clipBottom, far: false);
-  final top = hero.top + math.min(maxTravel, math.max(0, dy));
+  final top = hero.top + math.min(maxTravel.isFinite ? maxTravel : 300, math.max(0, dy));
   return (rect: Rect.fromLTWH(card.rect.left, top, card.rect.width, card.rect.height), clipTop: 0, clipBottom: 0, far: true);
 }
 

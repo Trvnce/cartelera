@@ -18,7 +18,8 @@ class AgendaView extends StatelessWidget {
   });
 
   final AppModel model;
-  final ValueChanged<String> onOpenFilm;
+  /// Abre la ficha con ese pase ya elegido.
+  final ValueChanged<Session> onOpenFilm;
 
   /// Lleva a Películas con la hoja de filtros abierta.
   final VoidCallback onOpenFilters;
@@ -65,7 +66,7 @@ class AgendaView extends StatelessWidget {
                 itemCount: g.sessions.length,
                 itemBuilder: (context, i) {
                   final s = g.sessions[i];
-                  return AgendaRow(session: s, onTap: () => onOpenFilm(s.filmKey));
+                  return AgendaRow(session: s, onTap: () => onOpenFilm(s));
                 },
               ),
             ],

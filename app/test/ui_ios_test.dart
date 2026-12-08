@@ -12,6 +12,7 @@ import 'package:cartelera/ui/screens/home_screen.dart';
 import 'package:cartelera/ui/theme.dart';
 import 'package:cartelera/ui/home/film_cell.dart';
 import 'package:cartelera/ui/screens/agenda_view.dart';
+import 'package:cartelera/ui/widgets/glyphs.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -73,7 +74,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byType(AgendaRow).at(1));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('GUARDAR'));
+    await tester.tap(find.byWidgetPredicate((w) => w is GlyphIcon && w.glyph == Glyph.heart));
     await tester.pumpAndSettle();
     expect(model.favorites, hasLength(1));
     await tester.tap(find.byTooltip('Atrás'));
@@ -85,9 +86,9 @@ void main() {
     expect(find.text('1 GUARDADA'), findsOneWidget);
 
     // Fuentes: pantalla secundaria con su barra de iOS.
-    await tester.tap(find.byTooltip('Fuentes'));
+    await tester.tap(find.byTooltip('Ajustes'));
     await tester.pumpAndSettle();
-    expect(find.text('Fuentes'), findsWidgets);
+    expect(find.text('Ajustes'), findsWidgets);
     await tester.tap(find.byType(CupertinoNavigationBarBackButton));
     await tester.pumpAndSettle();
 
