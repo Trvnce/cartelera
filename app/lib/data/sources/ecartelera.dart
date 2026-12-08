@@ -30,10 +30,21 @@ const _cinemas = <String, (String, String, bool)>{
 };
 const _weekdays = {'lunes': 1, 'martes': 2, 'miercoles': 3, 'miércoles': 3, 'jueves': 4, 'viernes': 5, 'sabado': 6, 'sábado': 6, 'domingo': 7};
 
-DateTime? _dateFromLabel(String label, DateTime t) {
+/// Fecha de un enlace de la fila de días. eCartelera numera los días en la dirección
+/// («40,3,1.html» = hoy + 3), y eso manda: la etiqueta solo dice el día del mes, y a veces
+/// hay preventas meses vista («Sábado 13» = 13 de marzo) que no son el 13 de este mes.
+/// Si el número no cuadra con la etiqueta, el día se descarta.
+DateTime? _dayDate(String label, String href, DateTime t) {
   final m = RegExp(r'(\d{1,2})\s*$').firstMatch(label.trim());
-  if (m == null) return null;
-  final day = int.parse(m.group(1)!);
+  final o = RegExp(r',(\d+),\d+\.html').firstMatch(href);
+  if (o != null) {
+    final d = DateTime(t.year, t.month, t.day + int.parse(o.group(1)!));
+    return m == null || int.parse(m.group(1)!) == d.day ? d : null;
+  }
+  return m == null ? null : _dateFromDay(int.parse(m.group(1)!), t);
+}
+
+DateTime? _dateFromDay(int day, DateTime t) {
   for (var i = 0; i < 45; i++) {
     final d = t.add(Duration(days: i));
     if (d.day == day) return d;
@@ -125,14 +136,23 @@ Source _cinemaSource(String id, String path, String name, bool vo) {
       final prices = _prices(doc);
       final days = <(DateTime, String)>[];
       for (final a in doc.querySelectorAll('ul.days a')) {
-        final d = _dateFromLabel(a.attributes['title'] ?? a.text, t);
         final href = a.attributes['href'];
-        if (d != null && href != null && !d.isAfter(t.add(const Duration(days: _daysAhead)))) days.add((d, href));
+        if (href == null) continue;
+        final d = _dayDate(a.attributes['title'] ?? a.text, href, t);
+        if (d != null && !d.isAfter(t.add(const Duration(days: _daysAhead)))) days.add((d, href));
       }
       if (days.isEmpty) days.add((t, url));
       final out = <Session>[];
       for (final (d, href) in days) {
-        final page = href.replaceAll(RegExp(r'/$'), '') == url.replaceAll(RegExp(r'/$'), '') ? doc : parseHtml(await net.getText(href));
+        // Un día que no carga (eCartelera a veces enlaza páginas que dan error) se salta:
+        // no tumba el resto de la cartelera del cine.
+        final Document page;
+        try {
+          page = href.replaceAll(RegExp(r'/$'), '') == url.replaceAll(RegExp(r'/$'), '') ? doc : parseHtml(await net.getText(href));
+        } catch (_) {
+          if (d == t) rethrow;
+          continue;
+        }
         out.addAll(_parse(page, sourceId, name, vo, d, prices));
       }
       return out;
