@@ -182,6 +182,7 @@ void main() {
       expect(cinemaGroupOf(c), isNot(CinemaGroup.other), reason: c);
     }
     expect(cinemaGroupOf('mk2 Cinesur Luz del Tajo (Toledo)'), CinemaGroup.outside);
+    expect(cinemaGroupOf('Yelmo Cines Rivas H2O'), CinemaGroup.chains);
     expect(cinemaGroupOf('Cine Doré (Filmoteca)'), CinemaGroup.arthouse);
     expect(cinemaGroupOf('Yelmo Cines Ideal'), CinemaGroup.chains);
     expect(cinemaGroupOf('Cine Inventado'), CinemaGroup.other);

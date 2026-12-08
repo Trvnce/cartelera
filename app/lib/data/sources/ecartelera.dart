@@ -23,6 +23,9 @@ const _cinemas = <String, (String, String, bool)>{
   'principepio': ('53,0,1.html', 'Cinesa Príncipe Pío', false),
   'palaciohielo': ('dreams-cinema-palacio-hielo/', 'mk2 Palacio de Hielo', false),
   'kinepolis': ('56,0,1.html', 'Kinépolis Ciudad de la Imagen', false),
+  // eCartelera aún lo llama «Yelmo Cines Rivas Futura» (barrio del C. C. H2O); comprobado el
+  // 08-12-2026 contra la cartelera del cine: mismos títulos y horas. Es el único cine de Rivas.
+  'rivas': ('519,0,1.html', 'Yelmo Cines Rivas H2O', false),
   'toledo': ('471,0,1.html', 'mk2 Cinesur Luz del Tajo (Toledo)', false),
 };
 const _weekdays = {'lunes': 1, 'martes': 2, 'miercoles': 3, 'miércoles': 3, 'jueves': 4, 'viernes': 5, 'sabado': 6, 'sábado': 6, 'domingo': 7};

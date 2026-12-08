@@ -35,7 +35,7 @@ SOURCES = {
     "berlanga": ("Sala Berlanga", "https://salaberlanga.com/programacion/"),
     "equis": ("Sala Equis (PDF del mes)", "https://salaequis.es/"),
     "casamerica": ("Casa de América (Sala Iberia)", "https://www.casamerica.es/cine"),
-    "ecartelera": ("vía eCartelera: Paz, Yelmo Ideal, Príncipe Pío, Palacio de Hielo, Toledo", "https://www.ecartelera.com/cines/0,30,1.html"),
+    "ecartelera": ("vía eCartelera: Paz, Yelmo Ideal, Príncipe Pío, Palacio de Hielo, Rivas H2O, Toledo", "https://www.ecartelera.com/cines/0,30,1.html"),
 }
 
 
