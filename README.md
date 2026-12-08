@@ -33,7 +33,7 @@ Después, abre `web/index.html` en el navegador (no hace falta servidor).
 | `berlanga` | Sala Berlanga | API WordPress (actividades de cine) + ficha | única | — (avisa si está agotado) |
 | `equis` | Sala Equis | PDF mensual, leído por columnas + carteles de /taquilla/ | única | — |
 | `casamerica` | Casa de América (Sala Iberia) | /cine + ficha | Iberia | gratis si es entrada libre |
-| `ecartelera` | mk2 Cine Paz, Yelmo Ideal, Cinesa Príncipe Pío, mk2 Palacio de Hielo, Kinépolis Ciudad de la Imagen, mk2 Cinesur Luz del Tajo (Toledo) | eCartelera, una página por cine y día | no | tarifa publicada en eCartelera |
+| `ecartelera` | mk2 Cine Paz, Yelmo Ideal, Cinesa Príncipe Pío, mk2 Palacio de Hielo, Kinépolis Ciudad de la Imagen, Yelmo Rivas H2O, mk2 Cinesur Luz del Tajo (Toledo) | eCartelera, una página por cine y día | no | tarifa publicada en eCartelera |
 
 Las tarifas calculadas (Renoir, Golem, Círculo, eCartelera) no conocen festivos ni descuentos personales.
 eCartelera no tiene sesiones (medido el 17-11-2026) de Pequeño Cine Estudio, Callao, Capitol,
