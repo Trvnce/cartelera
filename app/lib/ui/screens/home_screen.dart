@@ -397,7 +397,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     if (box is! RenderBox || !box.attached || !box.hasSize) return null;
     final r = box.localToGlobal(Offset.zero) & box.size;
     final down = _mode == StageMode.down;
-    final top = down ? 0.0 : g.headerBottom - _Geo.headerH * _head.value;
+    final top = down ? 0.0 : math.max(g.pad.top, g.headerBottom * (1 - _head.value));
     final bottom = down ? g.height : g.rest;
     return clipAgainst(r, top, bottom);
   }
@@ -473,6 +473,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   Widget _stage(BuildContext context, BoxConstraints c) {
     final g = _Geo(c.biggest, MediaQuery.paddingOf(context));
     final old = _geo;
+    // Franja de la barra de estado bajo la cabecera (se crea una vez por construcción y
+    // no se reconstruye en cada fotograma de la animación).
+    final scrim = Positioned(top: 0, left: 0, right: 0, child: StatusBarScrim(statusHeight: g.pad.top));
     if (old == null || !old.same(g)) {
       _geo = g;
       if (!_vb.isAnimating && !_dragging) {
@@ -605,6 +608,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             ),
 
           // ── Cabecera ──
+          // Al bajar por la lista, la cabecera entera (con su franja de la barra de estado)
+          // sale por arriba del todo y deja ver debajo la franja que oscurece la barra de
+          // estado (degradado en Android, material desenfocado en iOS). Al volver entra por
+          // arriba tapándola: no hay corte entre la cabecera y la franja.
           Positioned(
             top: 0,
             left: 0,
@@ -622,27 +629,18 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     ignoring: o < 0.5 || hidden > 0.5,
                     child: Stack(
                       children: [
-                        // Al bajar, la cabecera sube y se mete bajo la franja de la barra de estado.
+                        // Debajo de la cabecera: solo hace falta cuando empieza a irse.
+                        if (hidden > 0) scrim,
                         Positioned.fill(
-                          child: ClipRect(
-                            clipper: BelowStatusBarClipper(g.pad.top),
-                            child: Transform.translate(offset: Offset(0, -_Geo.headerH * hidden), child: child),
-                          ),
-                        ),
-                        // Escondida, la franja oscurece la barra de estado: degradado en
-                        // Android, material desenfocado en iOS.
-                        Positioned(
-                          top: 0,
-                          left: 0,
-                          right: 0,
-                          child: StatusBarScrim(t: hidden, statusHeight: g.pad.top),
+                          child: Transform.translate(offset: Offset(0, -g.headerBottom * hidden), child: child),
                         ),
                       ],
                     ),
                   ),
                 );
               },
-              child: _header(g),
+              // Se pinta una vez y solo se desplaza: sin repintarla en cada fotograma.
+              child: RepaintBoundary(child: _header(g)),
             ),
           ),
 
