@@ -1,0 +1,26 @@
+# Temporal: publica el .aab de la 1.5.8 ya compilado (ejecución 48282854266) como prerelease.
+name: tmp-play-aab
+on:
+  push:
+    branches: [claude/project-thread-e74m9h]
+    paths: ['.github/workflows/tmp-play-aab.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Cartelera-1.5.8
+          run-id: 48282854266
+          github-token: ${{ github.token }}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l
+          gh release create play-1.5.8 Cartelera-1.5.8-GooglePlay.aab -R "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Cartelera 1.5.8 para Google Play (.aab)" \
+            --notes "Bundle para subir a Play Console. No es una versión para instalar."
