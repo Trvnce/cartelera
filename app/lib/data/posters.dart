@@ -13,7 +13,7 @@ import 'sources/source.dart';
 /// 1. el cartel vertical de la ficha del cine (leída una vez y guardada en [cacheFile]);
 /// 2. si no hay, el póster de otro cine con el mismo título (verticales primero);
 /// 3. si tampoco, la imagen apaisada de la ficha del cine (un fotograma, un cartel ancho).
-const _vertical = {'embajadores': 0, 'golem': 1, 'renoir': 2, 'ecartelera': 3, 'cineteca': 4, 'filmoteca': 5, 'equis': 6, 'pce': 7, 'callao': 8};
+const _vertical = {'embajadores': 0, 'golem': 1, 'renoir': 2, 'ecartelera': 3, 'cineteca': 4, 'filmoteca': 5, 'equis': 6, 'pce': 7, 'callao': 8, 'mk2palacio': 9};
 const _maxFetch = 160;
 
 /// Versión del formato de la caché: al cambiar cómo se elige la imagen, se relee todo.
