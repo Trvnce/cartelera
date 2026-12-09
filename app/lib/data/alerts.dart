@@ -22,12 +22,32 @@ import 'sources/source.dart';
 ///   con la cartelera guardada y avisa de los pases que no estaban.
 /// - Lo mismo se comprueba tras cada actualización hecha a mano en la app.
 class AlertPrefs {
-  AlertPrefs({Map<String, String>? films, Set<String>? sources, this.interval = defaultInterval, this.watchlist = false})
-      : films = films ?? {},
+  AlertPrefs({
+    Map<String, String>? films,
+    Map<String, Set<String>>? filmSources,
+    Set<String>? sources,
+    this.interval = defaultInterval,
+    this.watchlist = false,
+  })  : films = films ?? {},
+        filmSources = filmSources ?? {},
         sources = sources ?? {};
 
   /// filmKey → título visible (para enseñarlo en la lista aunque ya no esté en cartel).
   final Map<String, String> films;
+
+  /// filmKey → ids de las fuentes (cines) en las que interesa esa película. Sin entrada, o
+  /// vacía, vale cualquier cine.
+  final Map<String, Set<String>> filmSources;
+
+  /// Cines elegidos para [filmKey]; vacío = cualquier cine.
+  Set<String> cinemasOf(String filmKey) => filmSources[filmKey] ?? const {};
+
+  /// ¿Interesa la película [filmKey] en la fuente [sourceId]?
+  bool filmIn(String filmKey, String sourceId) {
+    if (!films.containsKey(filmKey)) return false;
+    final only = cinemasOf(filmKey);
+    return only.isEmpty || only.contains(sourceId);
+  }
 
   /// Ids de las fuentes vigiladas.
   final Set<String> sources;
@@ -47,6 +67,7 @@ class AlertPrefs {
 
   static const _kFilms = 'alerts.films.v1';
   static const _kSources = 'alerts.sources.v1';
+  static const _kFilmSources = 'alerts.filmSources.v1';
   static const _kInterval = 'alerts.interval.min.v1';
   static const _kWatchlist = 'alerts.watchlist.v1';
   static const kLastRun = 'alerts.lastRun.v1';
@@ -58,9 +79,17 @@ class AlertPrefs {
       final raw = p.getString(_kFilms);
       if (raw != null) films = (jsonDecode(raw) as Map).map((k, v) => MapEntry(k as String, v as String));
     } catch (_) {}
+    Map<String, Set<String>> filmSources = {};
+    try {
+      final raw = p.getString(_kFilmSources);
+      if (raw != null) {
+        filmSources = (jsonDecode(raw) as Map).map((k, v) => MapEntry(k as String, {for (final id in v as List) id as String}));
+      }
+    } catch (_) {}
     final min = p.getInt(_kInterval);
     return AlertPrefs(
       films: films,
+      filmSources: filmSources,
       sources: {...?p.getStringList(_kSources)},
       // Un valor guardado por debajo del mínimo (los 15 min de versiones anteriores) sube a él.
       interval: min == null ? defaultInterval : Duration(minutes: min < minInterval.inMinutes ? minInterval.inMinutes : min),
@@ -70,25 +99,41 @@ class AlertPrefs {
 
   Future<void> write(SharedPreferences p) async {
     await p.setString(_kFilms, jsonEncode(films));
+    await p.setString(_kFilmSources, jsonEncode({
+      for (final e in filmSources.entries)
+        if (films.containsKey(e.key) && e.value.isNotEmpty) e.key: e.value.toList()..sort(),
+    }));
     await p.setStringList(_kSources, sources.toList()..sort());
     await p.setInt(_kInterval, interval.inMinutes);
     await p.setBool(_kWatchlist, watchlist);
   }
 
-  AlertPrefs copyWith({Map<String, String>? films, Set<String>? sources, Duration? interval, bool? watchlist}) =>
+  AlertPrefs copyWith({
+    Map<String, String>? films,
+    Map<String, Set<String>>? filmSources,
+    Set<String>? sources,
+    Duration? interval,
+    bool? watchlist,
+  }) =>
       AlertPrefs(
         films: films ?? this.films,
+        filmSources: filmSources ?? this.filmSources,
         sources: sources ?? this.sources,
         interval: interval ?? this.interval,
         watchlist: watchlist ?? this.watchlist,
       );
 
-  /// Fuentes que hay que leer para comprobar los avisos: las vigiladas y, si se vigila
-  /// alguna película (o la watchlist), todas las activas (puede aparecer en cualquier cine).
-  List<Source> sourcesToRead(Set<String> disabled) => [
-        for (final s in allSources)
-          if (!disabled.contains(s.id) && (films.isNotEmpty || watchlist || sources.contains(s.id))) s,
-      ];
+  /// Fuentes que hay que leer para comprobar los avisos: las vigiladas, las elegidas para
+  /// cada película y, si alguna película vale en cualquier cine (o con la watchlist), todas
+  /// las activas.
+  List<Source> sourcesToRead(Set<String> disabled) {
+    final anywhere = watchlist || films.keys.any((k) => cinemasOf(k).isEmpty);
+    final picked = {for (final k in films.keys) ...cinemasOf(k)};
+    return [
+      for (final s in allSources)
+        if (!disabled.contains(s.id) && (anywhere || sources.contains(s.id) || picked.contains(s.id))) s,
+    ];
+  }
 }
 
 /// Pases de [fresh] que no estaban en [prev] y que interesan según [prefs]. Sin [prev]
@@ -97,7 +142,8 @@ class AlertPrefs {
 /// una película (por `filmKey`) está en la watchlist de Letterboxd.
 ///
 /// - Cine vigilado: avisa de cada pase nuevo en él.
-/// - Película vigilada o de la watchlist: avisa solo cuando **llega** a un cine, es decir,
+/// - Película vigilada o de la watchlist: avisa solo cuando **llega** a un cine (de los
+///   elegidos para esa película, si se han elegido), es decir,
 ///   cuando ese cine no tenía ningún pase suyo por delante. Si luego el cine añade más
 ///   pases, no vuelve a avisar; si se le acaban y más tarde vuelve, sí.
 List<Session> newAlertMatches(
@@ -118,7 +164,7 @@ List<Session> newAlertMatches(
   String where(Session s) => '${s.filmKey}|${s.cinema}';
   final playing = {for (final s in prev.sessions) if (s.start.isAfter(t)) where(s)};
   bool filmWanted(Session s) =>
-      prefs.films.containsKey(s.filmKey) || (prefs.watchlist && inWatchlist != null && inWatchlist(s.filmKey));
+      prefs.filmIn(s.filmKey, s.source) || (prefs.watchlist && inWatchlist != null && inWatchlist(s.filmKey));
   return [
     for (final s in fresh.sessions)
       if (!s.stale &&

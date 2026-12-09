@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/alerts.dart';
 import '../../data/engine.dart' show allSources;
+import '../../data/sources/source.dart' show Source;
 import '../adaptive.dart';
 import '../app_model.dart';
 import '../format.dart';
@@ -154,14 +155,25 @@ class _AlertsScreenState extends State<AlertsScreen> {
                   leading: const Icon(Icons.movie_outlined),
                   title: Text(f.value, style: const TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text(
-                    _filmLine(model, f.key),
+                    '${_filmLine(model, f.key)}\n${_cinemasLine(a, f.key)}',
                     style: const TextStyle(fontSize: 13, color: AppColors.muted),
                   ),
+                  isThreeLine: true,
                   onTap: model.sessionsOfFilm(f.key).isEmpty || widget.onOpenFilm == null ? null : () => widget.onOpenFilm!(f.key),
-                  trailing: IconButton(
-                    tooltip: 'Dejar de vigilar',
-                    icon: const Icon(Icons.notifications_off_outlined),
-                    onPressed: () => model.toggleFilmAlert(f.key, f.value),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Elegir cines',
+                        icon: Icon(Icons.tune, color: a.cinemasOf(f.key).isEmpty ? null : AppColors.amber),
+                        onPressed: () => _pickCinemas(f.key, f.value, sources),
+                      ),
+                      IconButton(
+                        tooltip: 'Dejar de vigilar',
+                        icon: const Icon(Icons.notifications_off_outlined),
+                        onPressed: () => model.toggleFilmAlert(f.key, f.value),
+                      ),
+                    ],
                   ),
                 ),
               const SizedBox(height: 8),
@@ -200,6 +212,76 @@ class _AlertsScreenState extends State<AlertsScreen> {
   }
 
   static String _intervalLabel(Duration d) => d.inMinutes < 60 ? '${d.inMinutes} min' : '${d.inHours} h';
+
+  /// Hoja para elegir en qué cines avisa una película. Sin ninguno marcado, en cualquiera.
+  Future<void> _pickCinemas(String filmKey, String title, List<Source> sources) async {
+    var picked = {...widget.model.alerts.cinemasOf(filmKey)};
+    final result = await showModalBottomSheet<Set<String>>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
+                  child: Text('¿En qué cines te interesa $title?', style: Theme.of(ctx).textTheme.titleMedium),
+                ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
+                  child: Text(
+                    'Te avisará la primera vez que salga en cada uno de los que marques.',
+                    style: TextStyle(fontSize: 13.5, height: 1.35, color: AppColors.muted),
+                  ),
+                ),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      CheckboxListTile(
+                        title: const Text('Cualquier cine', style: TextStyle(fontWeight: FontWeight.w600)),
+                        value: picked.isEmpty,
+                        activeColor: AppColors.amber,
+                        onChanged: (_) => setSheet(() => picked = {}),
+                      ),
+                      for (final s in sources)
+                        CheckboxListTile(
+                          title: Text(s.name),
+                          value: picked.contains(s.id),
+                          activeColor: AppColors.amber,
+                          onChanged: (on) => setSheet(() => on == true ? picked.add(s.id) : picked.remove(s.id)),
+                        ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(onPressed: () => Navigator.of(ctx).pop(picked), child: const Text('Listo')),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (result != null) await widget.model.setFilmAlertSources(filmKey, result);
+  }
+
+  static String _cinemasLine(AlertPrefs a, String key) {
+    final ids = a.cinemasOf(key);
+    if (ids.isEmpty) return 'Avisa en cualquier cine';
+    final names = [for (final s in allSources) if (ids.contains(s.id)) s.name];
+    if (names.length <= 2) return 'Avisa en ${names.join(' y ')}';
+    return 'Avisa en ${names.take(2).join(', ')} y ${names.length - 2} más';
+  }
 
   static String _filmLine(AppModel model, String key) {
     final n = model.sessionsOfFilm(key).length;
