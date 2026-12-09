@@ -18,10 +18,10 @@ import java.io.File
  */
 object TicketOcr {
     /**
-     * [done] recibe `{lines: [{t, x, y, w, h}], codes: [{v, f}]}`, o `null` si la imagen no
-     * se puede abrir. Si falla solo una de las dos lecturas, llega la otra.
+     * [done] recibe `{lines: [{t, x, y, w, h}], codes: [{v, f}]}`, o `null` y el motivo si la
+     * imagen no se puede leer. Si falla solo una de las dos lecturas, llega la otra.
      */
-    fun scan(ctx: Context, path: String, done: (Map<String, Any>?) -> Unit) {
+    fun scan(ctx: Context, path: String, done: (Map<String, Any>?, String?) -> Unit) {
         try {
             // fromFilePath respeta el giro que marque la foto (EXIF).
             val image = InputImage.fromFilePath(ctx, Uri.fromFile(File(path)))
@@ -60,17 +60,20 @@ object TicketOcr {
                             found.add(mapOf("v" to value, "f" to format(code.format)))
                         }
                     }
-                    if (!text.isSuccessful && !codes.isSuccessful) done(null)
-                    else done(mapOf("lines" to lines, "codes" to found))
+                    if (!text.isSuccessful && !codes.isSuccessful) {
+                        done(null, "texto: ${text.exception?.message}; código: ${codes.exception?.message}")
+                    } else {
+                        done(mapOf("lines" to lines, "codes" to found), null)
+                    }
                 } catch (e: Exception) {
-                    done(null)
+                    done(null, e.toString())
                 } finally {
                     recognizer.close()
                     scanner.close()
                 }
             }
-        } catch (e: Exception) {
-            done(null)
+        } catch (e: Throwable) {
+            done(null, e.toString())
         }
     }
 
