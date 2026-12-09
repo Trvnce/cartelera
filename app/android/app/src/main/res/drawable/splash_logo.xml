@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GENERADO por branding/gen_icon.py: no editar a mano. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp" android:height="288dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#000000" android:pathData="M39.82,28.91 H68.18 V69.27 H39.82 Z"/>
+    <path android:fillColor="#000000" android:pathData="M41.45,75.82 H66.55 A1.64,1.64 0 0 1 66.55,79.09 H41.45 A1.64,1.64 0 0 1 41.45,75.82 Z"/>
+</vector>
