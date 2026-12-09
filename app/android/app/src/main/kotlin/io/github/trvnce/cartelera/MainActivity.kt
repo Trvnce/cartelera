@@ -155,13 +155,13 @@ class MainActivity : FlutterActivity() {
             }.start()
         }
 
-        // Texto de una entrada en imagen (ver TicketOcr.kt y lib/data/ticket_ocr.dart).
+        // Texto y códigos de una entrada en imagen (ver TicketOcr.kt y lib/data/ticket_ocr.dart).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "cartelera/ticket_ocr").setMethodCallHandler { call, result ->
             val path = call.argument<String>("path")
-            if (call.method != "text" || path == null) {
+            if (call.method != "scan" || path == null) {
                 result.notImplemented()
             } else {
-                TicketOcr.text(applicationContext, path) { text -> runOnUiThread { result.success(text) } }
+                TicketOcr.scan(applicationContext, path) { read -> runOnUiThread { result.success(read) } }
             }
         }
 

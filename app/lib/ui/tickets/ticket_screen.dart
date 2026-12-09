@@ -1,6 +1,7 @@
 import 'package:barcode_widget/barcode_widget.dart';
 
 import '../../data/ticket_pass.dart';
+import '../../data/ticket_reader.dart';
 import '../../data/ticket_reminder.dart';
 
 import 'dart:io';
@@ -16,6 +17,7 @@ import '../format.dart';
 import '../screens/film_screen.dart';
 import '../theme.dart';
 import '../widgets/glyphs.dart';
+import '../widgets/poster.dart';
 
 /// Una entrada guardada: la película, el día y la hora en grande y, en una tarjeta
 /// blanca, el archivo original con su código tal cual lo emitió el cine (nunca
@@ -44,6 +46,23 @@ class _TicketScreenState extends State<TicketScreen> {
   void initState() {
     super.initState();
     _brightness(1);
+    _findCodes();
+  }
+
+  /// Las entradas guardadas con una versión anterior no traen su código leído: se busca
+  /// la primera vez que se abren y se guarda.
+  Future<void> _findCodes() async {
+    final store = widget.model.tickets;
+    final t = store.byId(widget.ticketId);
+    if (t == null || t.codes != null || t.isPass) return;
+    try {
+      final file = store.fileOf(t);
+      if (file == null || !file.existsSync()) return;
+      final codes = await scanTicketCodes(await file.readAsBytes(), t.file);
+      if (codes != null && store.byId(t.id) != null) {
+        await store.setCodes(t.id, codes);
+      }
+    } catch (_) {}
   }
 
   @override
@@ -107,6 +126,13 @@ class _TicketScreenState extends State<TicketScreen> {
         final now = model.now;
         final file = model.tickets.fileOf(t);
         final inCartelera = model.sessionsOfFilm(t.filmKey).isNotEmpty;
+        final codes = t.isPass
+            ? const <TicketCode>[]
+            : [
+                for (final c in t.codes ?? const <TicketCode>[])
+                  if (c.drawable) c,
+              ];
+        final hasFile = file != null && file.existsSync();
         final cells = [
           if (t.room != null) ('Sala', t.room!),
           if (t.seats != null) ('Butacas', t.seats!),
@@ -159,79 +185,145 @@ class _TicketScreenState extends State<TicketScreen> {
                   children: [
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-                      child: Column(
+                      child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            t.title.toUpperCase(),
-                            textScaler: MediaQuery.textScalerOf(context)
-                                .clamp(maxScaleFactor: 1.15),
-                            style: AppType.tight(
-                              32,
-                              weight: 600,
-                              tracking: -0.03,
-                              height: 0.95,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  t.title.toUpperCase(),
+                                  textScaler: MediaQuery.textScalerOf(context)
+                                      .clamp(maxScaleFactor: 1.15),
+                                  style: AppType.tight(
+                                    32,
+                                    weight: 600,
+                                    tracking: -0.03,
+                                    height: 0.95,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.baseline,
+                                  textBaseline: TextBaseline.alphabetic,
+                                  children: [
+                                    Flexible(
+                                      child: MonoText(
+                                        t.isPast(now)
+                                            ? fmtDate(t.start)
+                                            : fmtDayShort(t.start, now),
+                                        color: AppColors.amber,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      fmtTime(t.start),
+                                      textScaler: TextScaler.noScaling,
+                                      style: AppType.tight(
+                                        44,
+                                        weight: 600,
+                                        tracking: -0.04,
+                                        height: 0.85,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 9),
+                                MonoText(
+                                  [
+                                    if (t.cinema.isNotEmpty) t.cinema,
+                                    ?t.room,
+                                  ].join(' · '),
+                                  maxLines: 2,
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(height: 10),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.baseline,
-                            textBaseline: TextBaseline.alphabetic,
-                            children: [
-                              MonoText(
-                                t.isPast(now)
-                                    ? fmtDate(t.start)
-                                    : fmtDayShort(t.start, now),
-                                color: AppColors.amber,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                fmtTime(t.start),
-                                textScaler: TextScaler.noScaling,
-                                style: AppType.tight(
-                                  44,
-                                  weight: 600,
-                                  tracking: -0.04,
-                                  height: 0.85,
+                          if (t.poster != null &&
+                              t.poster!.startsWith('http')) ...[
+                            const SizedBox(width: 14),
+                            SizedBox(
+                              key: const ValueKey('ticket-poster'),
+                              width: 76,
+                              height: 108,
+                              child: ColoredBox(
+                                color: AppColors.surfaceHigh,
+                                child: Poster(
+                                  url: t.poster,
+                                  title: t.title,
+                                  cacheWidth: PosterSize.thumb.cache,
+                                  tmdbWidth: PosterSize.thumb.tmdb,
+                                  compact: true,
                                 ),
                               ),
-                            ],
-                          ),
-                          const SizedBox(height: 9),
-                          MonoText(
-                            [
-                              if (t.cinema.isNotEmpty) t.cinema,
-                              ?t.room,
-                            ].join(' · '),
-                            maxLines: 2,
-                          ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(18),
-                        child: ColoredBox(
-                          color: Colors.white,
-                          child: Padding(
-                            padding: const EdgeInsets.all(10),
-                            child: file == null || !file.existsSync()
-                                ? const _Missing()
-                                : t.isPass
-                                ? _Pass(file: file)
-                                : _Original(file: file, pdf: t.isPdf),
+                    // El código, solo y en grande: es lo que hay que enseñar en la puerta.
+                    if (codes.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(18),
+                          child: ColoredBox(
+                            color: Colors.white,
+                            child: _Codes(
+                              key: const ValueKey('ticket-codes'),
+                              codes: codes,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(16, 10, 16, 16),
-                      child: MonoText(
-                        'Enseña el código en la puerta · pellizca para ampliar',
-                        maxLines: 2,
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                        child: MonoText(
+                          codes.length > 1
+                              ? 'Enseña el código en la puerta · desliza para ver el siguiente'
+                              : 'Enseña el código en la puerta',
+                          maxLines: 2,
+                        ),
                       ),
-                    ),
+                      if (hasFile)
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(16, 4, 16, 10),
+                          child: MonoText(
+                            'La entrada, tal como llegó',
+                            color: AppColors.cream,
+                          ),
+                        ),
+                    ],
+                    if (codes.isEmpty || hasFile) ...[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(18),
+                          child: ColoredBox(
+                            color: Colors.white,
+                            child: Padding(
+                              padding: const EdgeInsets.all(10),
+                              child: !hasFile
+                                  ? const _Missing()
+                                  : t.isPass
+                                  ? _Pass(file: file)
+                                  : _Original(file: file, pdf: t.isPdf),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                        child: MonoText(
+                          codes.isEmpty
+                              ? 'Enseña el código en la puerta · pellizca para ampliar'
+                              : 'Pellizca para ampliar',
+                          maxLines: 2,
+                        ),
+                      ),
+                    ],
                     Container(
                       decoration: const BoxDecoration(
                         border: Border(top: hairline, bottom: hairline),
@@ -416,6 +508,101 @@ class _Original extends StatelessWidget {
   }
 }
 
+/// El dibujo de un código a partir de su contenido, en negro sobre blanco.
+Barcode barcodeOf(String format) => switch (format) {
+  'pdf417' => Barcode.pdf417(),
+  'aztec' => Barcode.aztec(),
+  'datamatrix' => Barcode.dataMatrix(),
+  'code128' => Barcode.code128(),
+  'code39' => Barcode.code39(),
+  'code93' => Barcode.code93(),
+  'ean13' => Barcode.ean13(),
+  'ean8' => Barcode.ean8(),
+  'itf' => Barcode.itf(),
+  'upca' => Barcode.upcA(),
+  'upce' => Barcode.upcE(),
+  'codabar' => Barcode.codabar(),
+  _ => Barcode.qrCode(),
+};
+
+bool _squareCode(String format) =>
+    format == 'qr' || format == 'aztec' || format == 'datamatrix';
+
+/// Los códigos de la entrada, uno por pantalla (si el archivo trae varias entradas, se
+/// pasa de uno a otro deslizando): solo así el lector de la puerta no se confunde.
+class _Codes extends StatefulWidget {
+  const _Codes({super.key, required this.codes});
+  final List<TicketCode> codes;
+
+  @override
+  State<_Codes> createState() => _CodesState();
+}
+
+class _CodesState extends State<_Codes> {
+  final _pages = PageController();
+  int _page = 0;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final codes = widget.codes;
+    final square = codes.every((c) => _squareCode(c.format));
+    final black = AppType.body(
+      13,
+      weight: 600,
+      height: 1.2,
+    ).copyWith(color: Colors.black);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 22, 0, 16),
+      child: Column(
+        children: [
+          AspectRatio(
+            aspectRatio: square ? 1.25 : 2.2,
+            child: PageView.builder(
+              controller: _pages,
+              itemCount: codes.length,
+              onPageChanged: (i) => setState(() => _page = i),
+              itemBuilder: (context, i) {
+                final c = codes[i];
+                return Semantics(
+                  label:
+                      '${codeName(c.format)}${codes.length > 1 ? ' ${i + 1} de ${codes.length}' : ''}',
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: AspectRatio(
+                        aspectRatio: _squareCode(c.format) ? 1 : 2.6,
+                        child: BarcodeWidget(
+                          barcode: barcodeOf(c.format),
+                          data: c.value,
+                          drawText: false,
+                          color: Colors.black,
+                          backgroundColor: Colors.white,
+                          errorBuilder: (_, _) => const _Missing(),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (codes.length > 1)
+            Text('ENTRADA ${_page + 1} DE ${codes.length}', style: black)
+          else if (codes.single.value.length <= 28)
+            Text(codes.single.value, style: black),
+        ],
+      ),
+    );
+  }
+}
+
 /// Un pase de Wallet: el código se pinta a partir de su contenido, en negro sobre blanco.
 class _Pass extends StatefulWidget {
   const _Pass({required this.file});
@@ -442,12 +629,7 @@ class _PassState extends State<_Pass> {
     final code = pass?.code;
     if (pass == null || code == null) return const _Missing();
     final square = pass.format == 'qr' || pass.format == 'aztec';
-    final barcode = switch (pass.format) {
-      'pdf417' => Barcode.pdf417(),
-      'aztec' => Barcode.aztec(),
-      'code128' => Barcode.code128(),
-      _ => Barcode.qrCode(),
-    };
+    final barcode = barcodeOf(pass.format);
     return InteractiveViewer(
       maxScale: 6,
       clipBehavior: Clip.hardEdge,
@@ -471,7 +653,11 @@ class _PassState extends State<_Pass> {
               Text(
                 pass.altText!.trim(),
                 textAlign: TextAlign.center,
-                style: AppType.body(14, weight: 600, height: 1.2).copyWith(color: Colors.black),
+                style: AppType.body(
+                  14,
+                  weight: 600,
+                  height: 1.2,
+                ).copyWith(color: Colors.black),
               ),
             ],
           ],

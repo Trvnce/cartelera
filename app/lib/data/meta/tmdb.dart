@@ -85,6 +85,25 @@ class TmdbClient {
     return meta;
   }
 
+  /// Películas que encajan con lo que se ha escrito, como las ordena TMDB (las más
+  /// conocidas primero). Para elegir a mano la de una entrada.
+  Future<List<TmdbHit>> search(String query, {int max = 6}) async {
+    final q = cleanTitle(query);
+    if (q.length < 2) return const [];
+    final r = await _get('/search/movie', {'query': q, 'language': 'es-ES', 'include_adult': 'false'});
+    return [
+      for (final m in (r?['results'] as List? ?? const []).cast<Map<String, dynamic>>().take(max))
+        TmdbHit(
+          id: (m['id'] as num).toInt(),
+          title: (m['title'] as String?)?.trim().isNotEmpty == true ? m['title'] as String : (m['original_title'] as String? ?? ''),
+          originalTitle: m['original_title'] as String?,
+          year: int.tryParse((m['release_date'] as String? ?? '').split('-').first),
+          posterPath: m['poster_path'] as String?,
+          votes: (m['vote_count'] as num?)?.toInt() ?? 0,
+        ),
+    ];
+  }
+
   Future<({int id, bool confident})?> _match(FilmQuery q, DateTime now) async {
     // 1. Con el id de IMDb (algunos cines lo publican), sin dudas.
     final imdb = q.imdbId?.trim();
@@ -254,6 +273,25 @@ class TmdbClient {
       tmdbVotes: votes,
       confident: confident,
     );
+  }
+}
+
+/// Una película encontrada en TMDB al buscar por título.
+class TmdbHit {
+  const TmdbHit({required this.id, required this.title, this.originalTitle, this.year, this.posterPath, this.votes = 0});
+  final int id;
+  final String title;
+  final String? originalTitle;
+  final int? year;
+  final String? posterPath;
+  final int votes;
+
+  String? get posterUrl => posterPath == null ? null : 'https://image.tmdb.org/t/p/w780$posterPath';
+
+  /// ¿Se llama exactamente así (en español o en su idioma)?
+  bool named(String title) {
+    final want = normTitle(cleanTitle(title));
+    return want.isNotEmpty && (normTitle(this.title) == want || normTitle(originalTitle ?? '') == want);
   }
 }
 

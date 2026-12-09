@@ -50,6 +50,7 @@ dependencies:
   screen_brightness: ^2.1.12
   archive: ^4.7.1
   barcode_widget: ^2.0.4
+  image: ^4.8.0 # la página del PDF, como imagen, para leer su QR
 
 dev_dependencies:
   flutter_test:
