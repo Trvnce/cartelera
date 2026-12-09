@@ -318,8 +318,10 @@ class _TicketScreenState extends State<TicketScreen> {
                         padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
                         child: MonoText(
                           codes.isEmpty
-                              ? 'Enseña el código en la puerta · pellizca para ampliar'
-                              : 'Pellizca para ampliar',
+                              ? (t.isPass
+                                    ? 'Enseña el código en la puerta'
+                                    : 'Enseña el código en la puerta · toca la entrada para ampliarla')
+                              : 'Toca la entrada para verla entera y ampliarla',
                           maxLines: 2,
                         ),
                       ),
@@ -460,9 +462,12 @@ class _Missing extends StatelessWidget {
 /// El archivo original sobre blanco, ampliable con dos dedos: la imagen tal cual o las
 /// páginas del PDF una debajo de otra.
 class _Original extends StatelessWidget {
-  const _Original({required this.file, required this.pdf});
+  const _Original({required this.file, required this.pdf, this.full = false});
   final File file;
   final bool pdf;
+
+  /// A pantalla completa (ya dentro del visor que amplía).
+  final bool full;
 
   @override
   Widget build(BuildContext context) {
@@ -500,10 +505,148 @@ class _Original extends StatelessWidget {
         },
       );
     }
-    return InteractiveViewer(
-      maxScale: 6,
-      clipBehavior: Clip.hardEdge,
-      child: child,
+    if (full) return child;
+    // Dentro de la lista no se amplía (pellizcar se pelea con el desplazamiento): al
+    // tocarla se abre a pantalla completa, y allí sí.
+    return Semantics(
+      button: true,
+      label: 'Ver la entrada a pantalla completa',
+      child: GestureDetector(
+        key: const ValueKey('ticket-original'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            fullscreenDialog: true,
+            builder: (_) => _FullScreen(file: file, pdf: pdf),
+          ),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: 48,
+            minWidth: double.infinity,
+          ),
+          child: AbsorbPointer(child: child),
+        ),
+      ),
+    );
+  }
+}
+
+/// La entrada original a pantalla completa, sobre blanco: se amplía con dos dedos o con
+/// un doble toque y se mueve con uno. Nada más se desplaza en esta pantalla, así que el
+/// zoom no compite con nadie.
+class _FullScreen extends StatefulWidget {
+  const _FullScreen({required this.file, required this.pdf});
+  final File file;
+  final bool pdf;
+
+  @override
+  State<_FullScreen> createState() => _FullScreenState();
+}
+
+class _FullScreenState extends State<_FullScreen>
+    with SingleTickerProviderStateMixin {
+  final _view = TransformationController();
+  late final _anim = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+  );
+  Animation<Matrix4>? _tween;
+  Offset _tap = Offset.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _anim.addListener(() {
+      if (_tween != null) _view.value = _tween!.value;
+    });
+  }
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    _view.dispose();
+    super.dispose();
+  }
+
+  /// Doble toque: amplía ×3 donde se ha tocado; otro, vuelve al tamaño entero.
+  void _toggle() {
+    final zoomed = _view.value.getMaxScaleOnAxis() > 1.05;
+    final Matrix4 end;
+    if (zoomed) {
+      end = Matrix4.identity();
+    } else {
+      final at = _view.toScene(_tap);
+      end = Matrix4.identity()
+        ..translateByDouble(_tap.dx - at.dx * 3, _tap.dy - at.dy * 3, 0, 1)
+        ..scaleByDouble(3, 3, 1, 1);
+    }
+    _tween = Matrix4Tween(
+      begin: _view.value,
+      end: end,
+    ).animate(CurvedAnimation(parent: _anim, curve: Curves.easeOutCubic));
+    _anim.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pad = MediaQuery.paddingOf(context);
+    final width = MediaQuery.sizeOf(context).width;
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            top: pad.top,
+            child: GestureDetector(
+              onDoubleTapDown: (d) => _tap = d.localPosition,
+              onDoubleTap: _toggle,
+              child: InteractiveViewer(
+                key: const ValueKey('ticket-zoom'),
+                transformationController: _view,
+                constrained: false,
+                minScale: 1,
+                maxScale: 8,
+                child: SizedBox(
+                  width: width,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(8, 56, 8, 24 + pad.bottom),
+                    child: _Original(
+                      file: widget.file,
+                      pdf: widget.pdf,
+                      full: true,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: pad.top + 4,
+            right: 6,
+            child: Semantics(
+              button: true,
+              label: 'Cerrar',
+              excludeSemantics: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => Navigator.of(context).maybePop(),
+                child: Container(
+                  height: 40,
+                  margin: const EdgeInsets.all(4),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  alignment: Alignment.center,
+                  decoration: const ShapeDecoration(
+                    color: Colors.black,
+                    shape: StadiumBorder(),
+                  ),
+                  child: const MonoText('Cerrar', color: Colors.white),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -630,38 +773,34 @@ class _PassState extends State<_Pass> {
     if (pass == null || code == null) return const _Missing();
     final square = pass.format == 'qr' || pass.format == 'aztec';
     final barcode = barcodeOf(pass.format);
-    return InteractiveViewer(
-      maxScale: 6,
-      clipBehavior: Clip.hardEdge,
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          children: [
-            AspectRatio(
-              aspectRatio: square ? 1 : 2.6,
-              child: BarcodeWidget(
-                barcode: barcode,
-                data: code,
-                drawText: false,
-                color: Colors.black,
-                backgroundColor: Colors.white,
-                errorBuilder: (_, _) => const _Missing(),
-              ),
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        children: [
+          AspectRatio(
+            aspectRatio: square ? 1 : 2.6,
+            child: BarcodeWidget(
+              barcode: barcode,
+              data: code,
+              drawText: false,
+              color: Colors.black,
+              backgroundColor: Colors.white,
+              errorBuilder: (_, _) => const _Missing(),
             ),
-            if (pass.altText != null && pass.altText!.trim().isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Text(
-                pass.altText!.trim(),
-                textAlign: TextAlign.center,
-                style: AppType.body(
-                  14,
-                  weight: 600,
-                  height: 1.2,
-                ).copyWith(color: Colors.black),
-              ),
-            ],
+          ),
+          if (pass.altText != null && pass.altText!.trim().isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              pass.altText!.trim(),
+              textAlign: TextAlign.center,
+              style: AppType.body(
+                14,
+                weight: 600,
+                height: 1.2,
+              ).copyWith(color: Colors.black),
+            ),
           ],
-        ),
+        ],
       ),
     );
   }

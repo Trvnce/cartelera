@@ -272,6 +272,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('ENTRADA 2 DE 2'), findsOneWidget);
     expect(find.text('LA ENTRADA, TAL COMO LLEGÓ'), findsOneWidget);
+    // El original no se amplía dentro de la lista: se abre a pantalla completa, con zoom.
+    await tester.ensureVisible(find.byKey(const ValueKey('ticket-original')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('ticket-original')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('ticket-zoom')), findsOneWidget);
+    await tester.tap(find.text('CERRAR'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('ticket-zoom')), findsNothing);
     // Deja acabar los temporizadores de la caché de carteles.
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 30));
