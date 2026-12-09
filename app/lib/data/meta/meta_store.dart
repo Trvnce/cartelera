@@ -126,6 +126,39 @@ class MetaStore extends ChangeNotifier {
     return now.difference(m.checkedAt) > (m.found ? _foundTtl : _missTtl);
   }
 
+  /// Busca películas en TMDB por título (para la entrada que se escribe a mano). Vacío
+  /// sin clave, sin red o sin resultados.
+  Future<List<TmdbHit>> searchFilms(String title) async {
+    if (!tmdbEnabled || title.trim().length < 2) return const [];
+    final client = _tmdbFactory(_key);
+    try {
+      return await client.search(title);
+    } catch (_) {
+      return const [];
+    } finally {
+      client.close();
+    }
+  }
+
+  /// De varias líneas que podrían ser el título de una entrada, las películas de la primera
+  /// que TMDB conoce con ese nombre exacto.
+  Future<List<TmdbHit>> confirmTitle(List<String> guesses) async {
+    if (!tmdbEnabled) return const [];
+    for (final g in guesses.take(4)) {
+      final exact = [for (final h in await searchFilms(g)) if (h.named(g)) h];
+      if (exact.isNotEmpty) return exact;
+    }
+    return const [];
+  }
+
+  /// La película de la cartelera que es esa de TMDB, si está.
+  String? filmKeyOfTmdb(int tmdbId) {
+    for (final e in _meta.entries) {
+      if (e.value.tmdbId == tmdbId) return e.key;
+    }
+    return null;
+  }
+
   bool _enriching = false;
 
   /// Completa las películas de la cartelera que falten: primero TMDB (ficha) y después

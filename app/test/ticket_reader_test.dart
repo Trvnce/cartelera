@@ -183,12 +183,17 @@ Pedido realizado el 9 dic 2026 a las 10:02
   test(
     'una entrada en imagen se lee con el lector de texto del móvil',
     () async {
-      final old = TicketOcr.recognize;
-      addTearDown(() => TicketOcr.recognize = old);
+      final old = TicketOcr.scan;
+      addTearDown(() => TicketOcr.scan = old);
       String? seen;
-      TicketOcr.recognize = (path) async {
+      TicketOcr.scan = (path) async {
         seen = path;
-        return 'CINE DORÉ\nPelícula\nEl verdugo\nSala\n1\nFila\n4\nButaca\n12\nHora\n20:30';
+        return ImageScan(
+          lines: [
+            for (final l in 'CINE DORÉ\nPelícula\nEl verdugo\nSala\n1\nFila\n4\nButaca\n12\nHora\n20:30'.split('\n')) ScanLine(l),
+          ],
+          codes: const [TicketCode('ABC123')],
+        );
       };
       final read = await readTicketImage(
         Uint8List.fromList([1, 2, 3]),
@@ -200,8 +205,9 @@ Pedido realizado el 9 dic 2026 a las 10:02
       expect(read?.title, 'El verdugo');
       expect(read?.seats, 'Fila 4 · 12');
       expect(read?.hour, 20);
+      expect(read?.codes.single.value, 'ABC123');
 
-      TicketOcr.recognize = (_) async => '  ';
+      TicketOcr.scan = (_) async => const ImageScan(lines: [ScanLine('  ')]);
       expect(
         await readTicketImage(Uint8List(3), 'foto.jpg', DateTime(2026, 12, 9)),
         isNull,
