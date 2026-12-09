@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Política de privacidad · Cartelera</title>
+<meta name="description" content="Qué datos usa la app Cartelera para Android e iPhone, dónde se guardan y con quién se comparten.">
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #000; color: #EEEEEA; font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 680px; margin: 0 auto; padding: 48px 22px 80px; }
+  h1 { font-size: 34px; line-height: 1.15; margin: 0 0 8px; color: #F2F2EE; }
+  h2 { font-size: 20px; margin: 40px 0 8px; color: #F2F2EE; }
+  .meta { color: #93938E; font-size: 14px; margin: 0 0 32px; }
+  .mark { display: inline-block; background: #FFE600; color: #000; font-weight: 700; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border-radius: 4px; margin-bottom: 18px; }
+  .resumen { background: #151515; border: 1px solid #272727; border-radius: 12px; padding: 4px 20px; }
+  a { color: #FFE600; }
+  ul { padding-left: 22px; }
+  li { margin: 6px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; margin: 12px 0; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 8px; border-bottom: 1px solid #272727; }
+  th { color: #93938E; font-weight: 600; }
+  footer { color: #555552; font-size: 13px; margin-top: 56px; }
+</style>
+</head>
+<body>
+<main>
+<span class="mark">Cartelera</span>
+<h1>Política de privacidad</h1>
+<p class="meta">App «Cartelera» para Android (io.github.trvnce.cartelera) e iPhone · Última actualización: 9 de diciembre de 2026</p>
+
+<div class="resumen">
+<p><strong>En pocas palabras:</strong> Cartelera no tiene cuentas, ni publicidad, ni estadísticas de uso, ni servidor propio. Todo lo que guardas (tus ajustes, tus avisos y tus entradas) se queda en tu móvil. Para enseñarte la cartelera, la app consulta desde tu móvil las webs públicas de los cines y algunos servicios de información de cine, como haría un navegador.</p>
+</div>
+
+<h2>Quién es responsable</h2>
+<p>Cartelera es una app gratuita hecha por un desarrollador independiente (Trvnce). El código es público en <a href="https://github.com/Trvnce/cartelera">github.com/Trvnce/cartelera</a>. Para cualquier duda sobre privacidad, escribe a través de <a href="https://github.com/Trvnce/cartelera/issues">la página de incidencias del proyecto</a> o al correo de contacto que figura en la ficha de la app en Google Play.</p>
+
+<h2>Qué datos guarda la app y dónde</h2>
+<p>La app guarda en el almacenamiento interno de tu móvil, y solo ahí:</p>
+<ul>
+  <li><strong>La cartelera leída</strong> (películas, horarios y precios) y los carteles descargados, para que funcione rápido y sin conexión.</li>
+  <li><strong>Tus ajustes y preferencias:</strong> filtros, cines activados, películas vigiladas y en qué cines quieres que te avise.</li>
+  <li><strong>Tus entradas</strong>, si decides guardarlas en «Mis entradas»: el archivo que tú eliges o compartes con la app (PDF, imagen o pase de Wallet) y los datos que se leen de él (película, cine, sala, fecha, hora, butacas y el código QR o de barras).</li>
+  <li><strong>Tu nombre de usuario de Letterboxd</strong>, solo si lo escribes en Ajustes.</li>
+</ul>
+<p>El desarrollador no recibe ninguno de estos datos. No hay copia en ningún servidor. Si desinstalas la app o borras sus datos desde los ajustes del móvil, se borra todo. También puedes borrar cada entrada desde la propia app y desconectar Letterboxd en Ajustes.</p>
+
+<h2>Cómo se leen tus entradas</h2>
+<p>Cuando guardas una entrada, la app lee el texto y el código QR del archivo <strong>dentro de tu propio móvil</strong>: en Android con ML Kit de Google y en iPhone con Vision de Apple, ambos funcionando en el dispositivo. <strong>La imagen o el PDF de tu entrada no se envían a ningún sitio.</strong></p>
+<p>Para reconocer la película, la app puede buscar <strong>solo el título</strong> leído de la entrada en TMDB (ver abajo). No se envía ningún otro dato de la entrada.</p>
+<p>ML Kit, la biblioteca de Google que hace la lectura en Android, puede enviar a Google datos técnicos de diagnóstico sobre su propio funcionamiento: modelo y sistema del móvil, nombre y versión de la app, un identificador de instalación, tiempos de respuesta, tipo y tamaño de imagen y códigos de error. No incluye el contenido de tus entradas. Google explica qué recoge en <a href="https://developers.google.com/ml-kit/android-data-disclosure?hl=es">su página de datos de ML Kit</a>.</p>
+
+<h2>Con qué servicios se conecta la app</h2>
+<p>La app se conecta directamente desde tu móvil a estos servicios. Como en cualquier conexión a internet, cada uno ve la dirección IP de tu móvil y datos técnicos de la petición, y los trata según su propia política de privacidad.</p>
+<table>
+  <thead><tr><th>Servicio</th><th>Para qué</th><th>Qué se envía</th></tr></thead>
+  <tbody>
+    <tr><td>Webs de los cines y de venta de entradas (Cines Embajadores, Golem, Renoir, Verdi, Cineteca, Filmoteca, Círculo de Bellas Artes, eCartelera, etc.)</td><td>Leer horarios y precios</td><td>Solo la petición de la página pública, como un navegador</td></tr>
+    <tr><td><a href="https://www.themoviedb.org/privacy-policy">TMDB</a> (The Movie Database)</td><td>Fichas, carteles y tráileres de las películas</td><td>Títulos de películas que se buscan</td></tr>
+    <tr><td><a href="https://letterboxd.com/legal/privacy-policy/">Letterboxd</a></td><td>Notas de las películas y, si lo activas, cruzar tu watchlist y tus películas vistas con la cartelera</td><td>Peticiones a páginas públicas; si lo activas, tu nombre de usuario público para leer tu perfil público. No se usa contraseña.</td></tr>
+    <tr><td>Google (ML Kit), solo Android</td><td>Leer entradas en el móvil</td><td>Datos técnicos de diagnóstico (ver arriba)</td></tr>
+  </tbody>
+</table>
+<p>Si en Android tienes instalada una versión de la app de Letterboxd compatible, Cartelera puede leer tu watchlist directamente de esa app, dentro del móvil, solo cuando tú lo pides en Ajustes.</p>
+<p>Al tocar «Comprar entradas», un tráiler o la web de un cine, se abre tu navegador o la app correspondiente (por ejemplo YouTube). A partir de ahí se aplica la política de esa web o app.</p>
+
+<h2>Notificaciones y tareas en segundo plano</h2>
+<p>Si das permiso, la app te avisa cuando una película que vigilas tiene sesión y antes de un pase para el que tienes entrada. Para eso, de vez en cuando vuelve a leer las webs de los cines en segundo plano. Los avisos se generan en tu móvil: no usamos servicios de notificaciones remotas.</p>
+
+<h2>Qué no hacemos</h2>
+<ul>
+  <li>No pedimos registro ni cuenta.</li>
+  <li>No hay publicidad ni seguimiento publicitario.</li>
+  <li>No usamos analítica, estadísticas de uso ni informes de errores propios.</li>
+  <li>No vendemos ni cedemos datos a nadie.</li>
+  <li>No accedemos a tu ubicación, contactos, cámara, micrófono ni a tus fotos: solo al archivo concreto que tú eliges o compartes con la app.</li>
+</ul>
+
+<h2>Menores</h2>
+<p>La app no está dirigida a menores de 13 años y no recoge datos personales de nadie, tampoco de menores.</p>
+
+<h2>Tus derechos</h2>
+<p>Como tus datos solo están en tu móvil, tienes control total sobre ellos: puedes verlos, cambiarlos y borrarlos desde la app o desinstalándola. Para los datos que tratan los servicios de terceros de la tabla, puedes ejercer tus derechos ante cada uno de ellos. Si tienes cualquier pregunta, contacta por los medios indicados arriba.</p>
+
+<h2>Cambios</h2>
+<p>Si la app cambia la forma de tratar los datos, actualizaremos esta página y la fecha de arriba.</p>
+
+<footer>Cartelera · io.github.trvnce.cartelera</footer>
+</main>
+</body>
+</html>
