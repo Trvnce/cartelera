@@ -254,13 +254,13 @@ void main() {
         session: mine,
         bytes: _png,
         fileName: 'entradas.pdf',
-        read: parseTicketText('Sala 3\nFila 7 Butaca 8\nFila 7 Butaca 9', DateTime.now()),
+        read: parseTicketText('Sala 3\nFila 7 Butaca 8\nFila 7 Butaca 10', DateTime.now()),
         found: true,
       )));
       await tester.pumpAndSettle();
       expect(find.text('PASE ENCONTRADO EN LA CARTELERA'), findsOneWidget);
       expect(find.text('Sala 3'), findsOneWidget);
-      expect(find.text('Fila 7 · 8 y 9'), findsOneWidget);
+      expect(find.text('Fila 7 · 8 y 10'), findsOneWidget);
       expect(find.text('2'), findsOneWidget);
       expect(find.text('LEÍDO'), findsNWidgets(3));
     });
