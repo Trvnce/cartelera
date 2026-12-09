@@ -128,7 +128,7 @@ class SourcesScreen extends StatelessWidget {
                   pending: p != null && !finished.containsKey(r.src.id),
                   onRefresh: repo.refreshing ? null : () => model.refreshSource(r.src.id),
                 ),
-              if (Updater.supported) ...[
+              if (Updater.android) ...[
                 const _Section('App'),
                 const _AppVersion(),
               ],
@@ -298,11 +298,12 @@ class _AppVersion extends StatelessWidget {
               ),
             ),
           ),
-          TextButton.icon(
-            onPressed: () => checkForUpdateNow(context),
-            icon: const Icon(Icons.system_update_outlined, size: 18),
-            label: const Text('Buscar actualizaciones'),
-          ),
+          if (Updater.supported)
+            TextButton.icon(
+              onPressed: () => checkForUpdateNow(context),
+              icon: const Icon(Icons.system_update_outlined, size: 18),
+              label: const Text('Buscar actualizaciones'),
+            ),
         ],
       ),
     );

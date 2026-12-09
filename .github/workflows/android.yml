@@ -1,5 +1,8 @@
 # Compila el APK de Android FIRMADO con la clave de Cartelera y lo publica en Releases.
 # La app instalada mira estas Releases al abrirse y ofrece actualizar (lib/data/updater.dart).
+# También adjunta Cartelera-X.Y.Z-GooglePlay.aab, el bundle para subir a mano a Play Console:
+# firmado con la misma clave (en Play hace de «clave de subida»), sin el actualizador de
+# GitHub ni el permiso de instalar APKs, que Play no admite.
 #
 # Se lanza al subir una etiqueta vX.Y.Z cuyo número coincida con `version:` de app/pubspec.yaml:
 #   git tag v1.1.0 && git push origin v1.1.0
@@ -15,6 +18,12 @@ name: Android
 on:
   push:
     tags: ['v*']
+  # En los PR que tocan la parte Android solo se compila (sin publicar) para ver que funciona;
+  # el APK y el bundle quedan como artefactos de la ejecución.
+  pull_request:
+    paths:
+      - 'app/android/**'
+      - '.github/workflows/android.yml'
 
 permissions:
   contents: write # para crear la Release con el .apk
@@ -32,8 +41,8 @@ jobs:
       - name: Comprobar la versión
         id: version
         run: |
-          TAG="${GITHUB_REF_NAME#v}"
           PUB=$(grep -E '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*([^+]+).*/\1/')
+          if [ "$GITHUB_REF_TYPE" = tag ]; then TAG="${GITHUB_REF_NAME#v}"; else TAG="$PUB"; fi
           if [ "$TAG" != "$PUB" ]; then
             echo "::error::La etiqueta v$TAG no coincide con version: $PUB de pubspec.yaml"
             exit 1
@@ -90,11 +99,43 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk "Cartelera-${{ steps.version.outputs.name }}.apk"
           ls -lh Cartelera-*.apk
 
+      - name: Compilar el bundle para Google Play
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: |
+          flutter build appbundle --release \
+            --android-project-arg=playStore=true \
+            --dart-define=PLAY_STORE=true \
+            --dart-define=TMDB_API_KEY="$TMDB_API_KEY" \
+            --build-name=${{ steps.version.outputs.name }} \
+            --build-number=${{ steps.version.outputs.code }}
+          # Play rechaza la app si pide instalar APKs: comprobar en el propio bundle que no está.
+          AAB=build/app/outputs/bundle/release/app-release.aab
+          unzip -p "$AAB" base/manifest/AndroidManifest.xml > /tmp/manifest.pb
+          grep -aq 'android.permission.INTERNET' /tmp/manifest.pb || { echo "::error::No se encuentra el manifiesto en el bundle"; exit 1; }
+          if grep -aq REQUEST_INSTALL_PACKAGES /tmp/manifest.pb; then
+            echo "::error::El bundle de Play aún pide REQUEST_INSTALL_PACKAGES"
+            exit 1
+          fi
+          cp build/app/outputs/bundle/release/app-release.aab "Cartelera-${{ steps.version.outputs.name }}-GooglePlay.aab"
+          ls -lh Cartelera-*.aab
+
+      - name: Guardar como artefactos (PR)
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cartelera-${{ steps.version.outputs.name }}
+          path: |
+            app/Cartelera-*.apk
+            app/Cartelera-*.aab
+
       - name: Publicar en Releases
+        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" "Cartelera-${{ steps.version.outputs.name }}.apk" \
+            "Cartelera-${{ steps.version.outputs.name }}-GooglePlay.aab" \
             --title "Cartelera ${{ steps.version.outputs.name }}" \
             --generate-notes \
             --latest
