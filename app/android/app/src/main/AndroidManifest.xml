@@ -6,8 +6,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <!-- Actualizaciones desde GitHub Releases (Updater.kt). Google Play no lo admite: si
-         algún día se publica allí, hay que quitarlo de esa variante. -->
+    <!-- Actualizaciones desde GitHub Releases (Updater.kt). Google Play no lo admite: la
+         compilación para Play lo quita (src/play/AndroidManifest.xml). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <application
         android:label="${appLabel}"

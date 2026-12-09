@@ -48,6 +48,12 @@ android {
         manifestPlaceholders["appLabel"] = if (iosPreview) "Cartelera iOS" else "Cartelera"
     }
 
+    // Compilación para Google Play (`--android-project-arg=playStore=true`, en android.yml):
+    // quita el permiso de instalar APKs, que Play no admite en una app como esta.
+    if (project.findProperty("playStore") == "true") {
+        sourceSets.getByName("release").manifest.srcFile("src/play/AndroidManifest.xml")
+    }
+
     signingConfigs {
         if (hasReleaseKey) {
             create("release") {

@@ -229,7 +229,7 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
           content: Text(
             watching
                 ? 'Ya no te avisaremos de ${film.title}'
-                : 'Te avisaremos de cada pase nuevo de ${film.title}, en cualquier cine',
+                : 'Te avisaremos cuando ${film.title} llegue a un cine',
           ),
           persist: false,
           action: SnackBarAction(label: 'Deshacer', onPressed: () => model.toggleFilmAlert(widget.filmKey, film.title)),

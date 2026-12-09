@@ -86,8 +86,8 @@ class _AlertsScreenState extends State<AlertsScreen> {
                         const SizedBox(height: 8),
                         const Text(
                           'El móvil vuelve a mirar las webs cada cierto tiempo, aunque la app esté cerrada, '
-                          'y te avisa de cada pase que no estaba antes. Android no deja mirar más de una vez '
-                          'cada 15 minutos y, con la batería baja o el móvil en reposo, puede tardar más.',
+                          'y te avisa de lo que no estaba antes. Mira como mucho cada 30 minutos y, con la '
+                          'batería baja o el móvil en reposo, puede tardar más.',
                           style: TextStyle(fontSize: 13.5, height: 1.35, color: AppColors.muted),
                         ),
                         const SizedBox(height: 14),
@@ -144,8 +144,8 @@ class _AlertsScreenState extends State<AlertsScreen> {
                 const Padding(
                   padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
                   child: Text(
-                    'Toca la campana en la ficha de una película para que te avise de cada pase nuevo, '
-                    'en cualquier cine. Sigue vigilando aunque ahora no esté en cartel.',
+                    'Toca la campana en la ficha de una película para que te avise cuando llegue a un cine, '
+                    'con un solo aviso por cine. Sigue vigilando aunque ahora no esté en cartel.',
                     style: TextStyle(fontSize: 13.5, height: 1.35, color: AppColors.muted),
                   ),
                 ),
