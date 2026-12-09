@@ -15,13 +15,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// - Al abrir la app se mira como mucho cada [checkEvery]; si hay una versión más nueva
 ///   que la instalada se ofrece descargarla, y Android pide confirmar la instalación.
 /// - El APK nuevo tiene que estar firmado con la misma clave que el instalado.
+/// Compilación para Google Play (`--dart-define=PLAY_STORE=true`): Play no deja que una app
+/// se actualice por su cuenta, así que ahí se actualiza solo desde Play.
+const playStore = bool.fromEnvironment('PLAY_STORE');
+
 abstract final class Updater {
   static const repo = 'Trvnce/cartelera';
   static const checkEvery = Duration(hours: 6);
   static const _kLastCheck = 'update.lastCheck.v1';
   static const _ch = MethodChannel('cartelera/updater');
 
-  static bool get supported => !kIsWeb && Platform.isAndroid;
+  static bool get android => !kIsWeb && Platform.isAndroid;
+
+  /// Si esta compilación se actualiza sola desde GitHub (no en la de Google Play).
+  static bool get supported => android && !playStore;
 
   static final _status = StreamController<({bool ok, String? message})>.broadcast();
 

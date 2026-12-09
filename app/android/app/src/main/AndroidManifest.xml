@@ -10,8 +10,8 @@
          pase se pide como «actualización en vivo»; y tras reiniciar se reprograman. -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
-    <!-- Actualizaciones desde GitHub Releases (Updater.kt). Google Play no lo admite: si
-         algún día se publica allí, hay que quitarlo de esa variante. -->
+    <!-- Actualizaciones desde GitHub Releases (Updater.kt). Google Play no lo admite: la
+         compilación para Play lo quita (src/play/AndroidManifest.xml). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <application
         android:label="${appLabel}"

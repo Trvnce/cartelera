@@ -95,6 +95,11 @@ class AlertPrefs {
 /// (primera lectura) no hay nada «nuevo». Se ignoran los que ya han empezado, los
 /// heredados de una lectura anterior y los «solo para académicos». [inWatchlist] dice si
 /// una película (por `filmKey`) está en la watchlist de Letterboxd.
+///
+/// - Cine vigilado: avisa de cada pase nuevo en él.
+/// - Película vigilada o de la watchlist: avisa solo cuando **llega** a un cine, es decir,
+///   cuando ese cine no tenía ningún pase suyo por delante. Si luego el cine añade más
+///   pases, no vuelve a avisar; si se le acaban y más tarde vuelve, sí.
 List<Session> newAlertMatches(
   Snapshot? prev,
   Snapshot fresh,
@@ -109,6 +114,11 @@ List<Session> newAlertMatches(
   final failedBefore = {for (final s in prev.sources) if (!s.ok) s.id};
   final readBefore = {for (final s in prev.sources) s.id};
   final seen = {for (final s in prev.sessions) s.key};
+  // Película + cine que ya tenían pases por delante: no es una llegada.
+  String where(Session s) => '${s.filmKey}|${s.cinema}';
+  final playing = {for (final s in prev.sessions) if (s.start.isAfter(t)) where(s)};
+  bool filmWanted(Session s) =>
+      prefs.films.containsKey(s.filmKey) || (prefs.watchlist && inWatchlist != null && inWatchlist(s.filmKey));
   return [
     for (final s in fresh.sessions)
       if (!s.stale &&
@@ -117,9 +127,7 @@ List<Session> newAlertMatches(
           readBefore.contains(s.source) &&
           !failedBefore.contains(s.source) &&
           !seen.contains(s.key) &&
-          (prefs.films.containsKey(s.filmKey) ||
-              prefs.sources.contains(s.source) ||
-              (prefs.watchlist && inWatchlist != null && inWatchlist(s.filmKey))))
+          (prefs.sources.contains(s.source) || (filmWanted(s) && !playing.contains(where(s)))))
         s,
   ];
 }
