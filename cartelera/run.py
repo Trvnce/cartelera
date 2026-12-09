@@ -35,6 +35,9 @@ SOURCES = {
     "berlanga": ("Sala Berlanga", "https://salaberlanga.com/programacion/"),
     "equis": ("Sala Equis (PDF del mes)", "https://salaequis.es/"),
     "casamerica": ("Casa de América (Sala Iberia)", "https://www.casamerica.es/cine"),
+    "pce": ("Pequeño Cine Estudio", "https://www.pcineestudio.es/en-cartel"),
+    "artistic": ("Artistic Metropol", "https://artisticmetropol.es/calendario-de-sesiones/"),
+    "callao": ("Cines Callao", "https://cinescallao.es/cartelera-de-cine/"),
     "ecartelera": ("vía eCartelera: Paz, Yelmo Ideal, Príncipe Pío, Palacio de Hielo, Rivas H2O, Toledo", "https://www.ecartelera.com/cines/0,30,1.html"),
 }
 
