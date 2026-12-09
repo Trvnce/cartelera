@@ -12,6 +12,7 @@ import 'package:cartelera/ui/app_model.dart';
 import 'package:cartelera/ui/screens/catalog_view.dart';
 import 'package:cartelera/ui/screens/film_screen.dart';
 import 'package:cartelera/ui/theme.dart';
+import 'package:cartelera/ui/tickets/ticket_choose_screen.dart';
 import 'package:cartelera/ui/tickets/ticket_edit_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -263,6 +264,54 @@ void main() {
       expect(find.text('Fila 7 · 8 y 10'), findsOneWidget);
       expect(find.text('2'), findsOneWidget);
       expect(find.text('LEÍDO'), findsNWidgets(3));
+
+      // ¿Cuál es tu película?: varios pases posibles y, al final, guardar sin enlazar.
+      TicketChoice? choice;
+      await tester.pumpWidget(app(Builder(
+        builder: (context) => Center(
+          child: TextButton(
+            onPressed: () async => choice = await Navigator.of(context).push(
+              MaterialPageRoute<TicketChoice>(
+                builder: (_) => TicketChooseScreen(
+                  candidates: sessions,
+                  now: model.now,
+                  readLine: 'MAR 15 DIC · 20:30',
+                ),
+              ),
+            ),
+            child: const Text('abrir'),
+          ),
+        ),
+      )));
+      await tester.tap(find.text('abrir'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿CUÁL ES TU PELÍCULA?'), findsOneWidget);
+      expect(find.text('ORDET'), findsOneWidget);
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('choose-unlinked')), 200);
+      await tester.tap(find.byKey(const ValueKey('choose-unlinked')));
+      await tester.pumpAndSettle();
+      expect(choice, isNotNull);
+      expect(choice!.session, isNull);
+
+      // Sin enlazar: película, cine, día y hora a mano; no se guarda sin título.
+      await tester.pumpWidget(app(TicketEditScreen(
+        model: model,
+        title: '',
+        session: Session(source: 'entrada', cinema: 'Cine Doré', title: '', start: DateTime(2027, 1, 15, 20, 30)),
+        bytes: _png,
+        fileName: 'foto.jpg',
+        manual: true,
+      )));
+      await tester.pumpAndSettle();
+      expect(find.text('SIN ENLAZAR CON LA CARTELERA'), findsOneWidget);
+      expect(find.text('20:30'), findsOneWidget);
+      await tester.tap(find.text('GUARDAR ENTRADA'));
+      await tester.pump();
+      expect(find.text('Escribe el título de la película'), findsOneWidget);
+      expect(store.all.length, 1);
+      await tester.tap(find.byKey(const ValueKey('ticket-time')));
+      await tester.pumpAndSettle();
+      expect(find.byType(TimePickerDialog), findsOneWidget);
     });
   }
 }

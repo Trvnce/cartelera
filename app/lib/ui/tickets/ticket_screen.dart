@@ -193,7 +193,7 @@ class _TicketScreenState extends State<TicketScreen> {
                           ),
                           const SizedBox(height: 9),
                           MonoText(
-                            [t.cinema, ?t.room].join(' · '),
+                            [if (t.cinema.isNotEmpty) t.cinema, ?t.room].join(' · '),
                             maxLines: 2,
                           ),
                         ],

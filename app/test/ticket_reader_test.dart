@@ -111,6 +111,24 @@ Pedido realizado el 9 dic 2026 a las 10:02
       expect(m.score, 14);
     });
 
+    test('si hay varios posibles se ofrecen para elegir, el más probable primero', () {
+      final r = parseTicketText('Golem Madrid\n09/12/2026 19:00', now);
+      final c = ticketCandidates(r, sessions);
+      // Los dos de Golem a esa hora (empatados) y después el del otro cine.
+      expect(c.take(2).map((s) => s.title).toSet(), {'Fatherland', 'Ordet'});
+      expect(c.length, 3);
+      expect(readCinema(r, sessions.map((s) => s.cinema)), 'Golem Madrid');
+      // Sin nada reconocible no se ofrece nada.
+      expect(ticketCandidates(parseTicketText('Gracias por su compra', now), sessions), isEmpty);
+    });
+
+    test('reconoce la película por su título original de TMDB', () {
+      final r = parseTicketText('Golem Madrid\nLa palabra\n09/12/2026 19:00', now);
+      expect(matchTicket(r, sessions), isNull);
+      final m = matchTicket(r, sessions, titles: (key) => key == sessions.last.filmKey ? ['La palabra'] : const []);
+      expect(m?.session.title, 'Ordet');
+    });
+
     test(
       'con el título cortado decide el cine… y si dos pases empatan no elige',
       () {

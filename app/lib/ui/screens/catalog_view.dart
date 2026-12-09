@@ -170,7 +170,7 @@ class TicketRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = ticket;
     final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15);
-    final place = [t.cinema, ?t.room].join(' · ');
+    final place = [if (t.cinema.isNotEmpty) t.cinema, ?t.room].join(' · ');
     final seats = [?t.seats, plural(t.count, 'entrada', 'entradas')].join(' · ');
     final day = past ? fmtDate(t.start) : fmtDayShort(t.start, now);
     final ink = past ? AppColors.muted : AppColors.cream;

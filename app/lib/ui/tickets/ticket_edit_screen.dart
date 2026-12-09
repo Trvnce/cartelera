@@ -21,6 +21,7 @@ class TicketEditScreen extends StatefulWidget {
     required this.fileName,
     this.read,
     this.image = false,
+    this.manual = false,
     this.found = false,
   });
 
@@ -34,6 +35,10 @@ class TicketEditScreen extends StatefulWidget {
 
   /// La entrada es una imagen: lo leído puede traer algún error, se avisa de que se repase.
   final bool image;
+
+  /// Sin enlazar: el pase no está en la cartelera y la película, el cine, el día y la hora
+  /// se escriben a mano ([title] y [session] traen lo que se haya leído).
+  final bool manual;
 
   /// El pase lo ha encontrado la app en la cartelera (no viene de una ficha).
   final bool found;
@@ -51,6 +56,9 @@ class _TicketEditScreenState extends State<TicketEditScreen> {
   );
   late final _seats = TextEditingController(text: widget.read?.seats ?? '');
   late final _count = TextEditingController(text: '${widget.read?.count ?? 1}');
+  late final _title = TextEditingController(text: widget.title);
+  late final _cinema = TextEditingController(text: widget.session.cinema);
+  late DateTime _start = widget.session.start;
   bool _saving = false;
 
   @override
@@ -58,18 +66,28 @@ class _TicketEditScreenState extends State<TicketEditScreen> {
     _room.dispose();
     _seats.dispose();
     _count.dispose();
+    _title.dispose();
+    _cinema.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     if (_saving) return;
-    setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
+    if (widget.manual && _title.text.trim().isEmpty) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Escribe el título de la película')));
+      return;
+    }
+    setState(() => _saving = true);
     final navigator = Navigator.of(context);
     try {
       final t = await widget.model.tickets.add(
-        session: widget.session,
-        title: widget.title,
+        session: widget.manual
+            ? Session(source: 'entrada', cinema: _cinema.text.trim(), title: _title.text.trim(), start: _start)
+            : widget.session,
+        title: widget.manual ? _title.text.trim() : widget.title,
         bytes: widget.bytes,
         fileName: widget.fileName,
         room: _room.text,
@@ -90,6 +108,30 @@ class _TicketEditScreenState extends State<TicketEditScreen> {
           const SnackBar(content: Text('No se ha podido guardar la entrada')),
         );
     }
+  }
+
+  Future<void> _pickDay() async {
+    final now = widget.model.now;
+    final first = DateTime(now.year - 1, now.month, now.day);
+    final d = await showDatePicker(
+      context: context,
+      initialDate: _start.isBefore(first) ? now : _start,
+      firstDate: first,
+      lastDate: DateTime(now.year + 2, now.month, now.day),
+    );
+    if (d != null && mounted) setState(() => _start = DateTime(d.year, d.month, d.day, _start.hour, _start.minute));
+  }
+
+  Future<void> _pickTime() async {
+    final t = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_start),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+    );
+    if (t != null && mounted) setState(() => _start = DateTime(_start.year, _start.month, _start.day, t.hour, t.minute));
   }
 
   @override
@@ -137,6 +179,36 @@ class _TicketEditScreenState extends State<TicketEditScreen> {
             child: ListView(
               padding: EdgeInsets.zero,
               children: [
+                if (widget.manual) ...[
+                  Container(
+                    decoration: const BoxDecoration(border: Border(bottom: hairline)),
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                    child: const Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        MonoText('Sin enlazar con la cartelera', color: AppColors.amber),
+                        SizedBox(height: 6),
+                        MonoText('Ese pase no está en la cartelera. Se guarda con estos datos.', maxLines: 3),
+                      ],
+                    ),
+                  ),
+                  _Field(label: 'Película', controller: _title, hint: 'Título', read: widget.read?.title != null),
+                  _Field(label: 'Cine', controller: _cinema, hint: 'Cine', read: widget.session.cinema.isNotEmpty),
+                  _Pick(
+                    key: const ValueKey('ticket-day'),
+                    label: 'Día',
+                    value: fmtDate(_start),
+                    read: widget.read?.date != null,
+                    onTap: _pickDay,
+                  ),
+                  _Pick(
+                    key: const ValueKey('ticket-time'),
+                    label: 'Hora',
+                    value: fmtTime(_start),
+                    read: widget.read?.hour != null,
+                    onTap: _pickTime,
+                  ),
+                ] else
                 Container(
                   decoration: const BoxDecoration(
                     border: Border(bottom: hairline),
@@ -330,6 +402,44 @@ class _Field extends StatelessWidget {
           ),
           if (read) ...[const SizedBox(width: 10), const MonoText('Leído')],
         ],
+      ),
+    );
+  }
+}
+
+/// Fila de «Revisa la entrada» que se toca para elegir (el día o la hora).
+class _Pick extends StatelessWidget {
+  const _Pick({super.key, required this.label, required this.value, required this.onTap, this.read = false});
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+  final bool read;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: '$label: $value. Cambiar',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: const Color(0x14FFFFFF),
+        child: Container(
+          decoration: const BoxDecoration(border: Border(bottom: hairline)),
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              SizedBox(width: 78, child: MonoText(label)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(value.toUpperCase(), style: AppType.tight(17, weight: 600, tracking: -0.01, height: 1.2)),
+              ),
+              MonoText(read ? 'Leído · Cambiar' : 'Cambiar'),
+            ],
+          ),
+        ),
       ),
     );
   }

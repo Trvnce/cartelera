@@ -222,15 +222,14 @@ TicketRead parseTicketText(String raw, DateTime now) {
 
 const _cinemaStop = {'cine', 'cines', 'de', 'del', 'la', 'el', 'los', 'las', 'y', 'sala', 'madrid'};
 
-/// Busca el pase de la cartelera al que pertenece la entrada. Puntúa día (4), hora (4),
-/// cine (3) y título (3) y solo devuelve un pase si gana sin empate y con lo mínimo:
-/// día y hora más cine o título. Con [sameFilm] (se añade desde la ficha) la película ya
-/// se sabe y basta con el día, o con que solo haya un pase.
-TicketMatch? matchTicket(TicketRead r, List<Session> sessions, {bool sameFilm = false}) {
-  if (sessions.isEmpty) return null;
+/// Puntos de cada pase frente a lo leído: día (4), hora (4), cine (3) y título (3). Los
+/// pases de otro día (o de otra hora, si el día se sabe) quedan fuera. [titles] da otros
+/// títulos de la película (el español y el original de TMDB) para reconocerla aunque la
+/// entrada la nombre de otra forma.
+List<TicketMatch> _score(TicketRead r, List<Session> sessions, Iterable<String> Function(String filmKey)? titles) {
   final text = ' ${normTitle(r.text)} ';
-  TicketMatch? best;
-  var tie = false;
+  final readTitle = r.title == null ? '' : normTitle(r.title!);
+  final out = <TicketMatch>[];
   for (final s in sessions) {
     var score = 0;
     if (r.date != null) {
@@ -247,21 +246,71 @@ TicketMatch? matchTicket(TicketRead r, List<Session> sessions, {bool sameFilm = 
     }
     final cinema = normTitle(s.cinema).split(' ').where((t) => t.length > 1 && !_cinemaStop.contains(t)).toList();
     if (cinema.isNotEmpty && cinema.every((t) => text.contains(' $t '))) score += 3;
-    final title = normTitle(s.title);
-    final readTitle = r.title == null ? '' : normTitle(r.title!);
-    if (title.isNotEmpty && (text.contains(' $title ') || (readTitle.isNotEmpty && (readTitle.contains(title) || title.contains(readTitle))))) {
+    final names = {normTitle(s.title), if (titles != null) ...titles(s.filmKey).map(normTitle)}..remove('');
+    if (names.any((t) => text.contains(' $t ') || (readTitle.isNotEmpty && (readTitle.contains(t) || t.contains(readTitle))))) {
       score += 3;
     }
-    if (best == null || score > best.score) {
-      best = TicketMatch(s, score);
+    out.add(TicketMatch(s, score));
+  }
+  return out;
+}
+
+/// Busca el pase de la cartelera al que pertenece la entrada. Solo devuelve un pase si gana
+/// sin empate y con lo mínimo: día y hora más cine o título. Con [sameFilm] (se añade desde
+/// la ficha) la película ya se sabe y basta con el día, o con que solo haya un pase.
+TicketMatch? matchTicket(
+  TicketRead r,
+  List<Session> sessions, {
+  bool sameFilm = false,
+  Iterable<String> Function(String filmKey)? titles,
+}) {
+  if (sessions.isEmpty) return null;
+  TicketMatch? best;
+  var tie = false;
+  for (final m in _score(r, sessions, titles)) {
+    if (best == null || m.score > best.score) {
+      best = m;
       tie = false;
-    } else if (score == best.score) {
+    } else if (m.score == best.score) {
       tie = true;
     }
   }
   if (best == null || tie) return null;
   final enough = sameFilm ? (best.score >= 4 || sessions.length == 1) : best.score >= 11;
   return enough ? best : null;
+}
+
+/// Los pases que podrían ser el de la entrada cuando [matchTicket] no se decide, del más al
+/// menos probable (y, a igualdad, por hora). Hace falta al menos el día, la hora o el
+/// título; como mucho [max].
+List<Session> ticketCandidates(
+  TicketRead r,
+  List<Session> sessions, {
+  Iterable<String> Function(String filmKey)? titles,
+  int max = 12,
+}) {
+  final scored = _score(r, sessions, titles).where((m) => m.score >= 3).toList()
+    ..sort((a, b) {
+      final c = b.score.compareTo(a.score);
+      return c != 0 ? c : a.session.start.compareTo(b.session.start);
+    });
+  return [for (final m in scored.take(max)) m.session];
+}
+
+/// El cine que nombra la entrada, entre los de la cartelera; `null` si no sale ninguno.
+String? readCinema(TicketRead r, Iterable<String> cinemas) {
+  final text = ' ${normTitle(r.text)} ';
+  String? best;
+  var bestLen = 0;
+  for (final c in cinemas) {
+    final tokens = normTitle(c).split(' ').where((t) => t.length > 1 && !_cinemaStop.contains(t)).toList();
+    if (tokens.isEmpty || !tokens.every((t) => text.contains(' $t '))) continue;
+    if (tokens.length > bestLen) {
+      best = c;
+      bestLen = tokens.length;
+    }
+  }
+  return best;
 }
 
 /// El texto de un PDF (hasta 4 páginas), página a página.
