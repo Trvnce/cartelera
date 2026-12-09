@@ -16,12 +16,26 @@ Snapshot _snap(List<Session> sessions, {List<SourceStatus>? sources}) =>
 void main() {
   final watchFilm = AlertPrefs(films: {normTitle('Perfect Days'): 'Perfect Days'});
 
-  test('avisa de un pase nuevo de una película vigilada', () {
+  test('película vigilada: avisa cuando llega a un cine, no de cada pase que se añade', () {
+    // Llega: todos sus pases van en el mismo aviso.
+    final found = newAlertMatches(_snap([]), _snap([_s('Perfect Days', hour: 18), _s('Perfect Days', hour: 22), _s('Otra', hour: 22)]), watchFilm, now: _now);
+    expect(found.map((s) => s.start.hour), [18, 22]);
+    // Ya estaba en ese cine: un pase más no avisa.
     final prev = _snap([_s('Perfect Days', hour: 18)]);
-    final fresh = _snap([_s('Perfect Days', hour: 18), _s('Perfect Days', hour: 22), _s('Otra', hour: 22)]);
-    final found = newAlertMatches(prev, fresh, watchFilm, now: _now);
+    expect(newAlertMatches(prev, _snap([_s('Perfect Days', hour: 18), _s('Perfect Days', hour: 22)]), watchFilm, now: _now), isEmpty);
+    // Llega a otro cine: sí avisa.
+    final other = _s('Perfect Days', source: 'academia', cinema: 'Academia de Cine');
+    expect(newAlertMatches(prev, _snap([_s('Perfect Days', hour: 18), other]), watchFilm, now: _now).single.cinema, 'Academia de Cine');
+    // Se le acabaron los pases (solo quedaba uno ya pasado) y vuelve: avisa otra vez.
+    final gone = _snap([_s('Perfect Days', day: 26)]);
+    expect(newAlertMatches(gone, _snap([_s('Perfect Days', day: 30)]), watchFilm, now: _now), hasLength(1));
+  });
+
+  test('un cine vigilado sigue avisando de cada pase nuevo, también de películas vigiladas', () {
+    final prefs = watchFilm.copyWith(sources: {'renoir'});
+    final prev = _snap([_s('Perfect Days', hour: 18)]);
+    final found = newAlertMatches(prev, _snap([_s('Perfect Days', hour: 18), _s('Perfect Days', hour: 22)]), prefs, now: _now);
     expect(found.map((s) => s.start.hour), [22]);
-    expect(found.single.title, 'Perfect Days');
   });
 
   test('avisa de cualquier pase nuevo en un cine vigilado', () {
@@ -79,6 +93,8 @@ void main() {
     // Sin saber qué hay en la watchlist, o con el aviso apagado, nada.
     expect(newAlertMatches(prev, fresh, prefs, now: _now), isEmpty);
     expect(newAlertMatches(prev, fresh, AlertPrefs(sources: {'golem'}), now: _now, inWatchlist: wl.contains), isEmpty);
+    // Más pases de una película de la watchlist que ya estaba en ese cine: sin aviso.
+    expect(newAlertMatches(fresh, _snap([_s('Fallen Angels'), _s('Fallen Angels', hour: 22)]), prefs, now: _now, inWatchlist: wl.contains), isEmpty);
   });
 
   test('las preferencias se guardan y se leen igual', () async {
