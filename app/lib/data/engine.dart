@@ -10,7 +10,9 @@ import 'model.dart';
 import 'net.dart';
 import 'posters.dart';
 import 'sources/academia.dart';
+import 'sources/artistic.dart';
 import 'sources/berlanga.dart';
+import 'sources/callao.dart';
 import 'sources/casamerica.dart';
 import 'sources/cba.dart';
 import 'sources/cineteca.dart';
@@ -19,6 +21,7 @@ import 'sources/embajadores.dart';
 import 'sources/equis.dart';
 import 'sources/filmoteca.dart';
 import 'sources/golem.dart';
+import 'sources/pce.dart';
 import 'sources/renoir.dart';
 import 'sources/source.dart';
 import 'sources/verdi.dart';
@@ -26,7 +29,7 @@ import 'sources/verdi.dart';
 /// Todas las fuentes, en el orden en que se enseñan.
 final allSources = <Source>[
   filmoteca, cineteca, renoir, golem, embajadores, verdi, cba, academia,
-  berlanga, equis, casamerica, ...ecarteleraSources,
+  berlanga, equis, casamerica, pce, artistic, callao, ...ecarteleraSources,
 ];
 
 /// Lee todas las fuentes desde el móvil. Cada fuente va por su lado (en paralelo) y

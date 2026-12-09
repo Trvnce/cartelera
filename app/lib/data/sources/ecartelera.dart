@@ -12,7 +12,8 @@ import 'source.dart';
 ///
 /// Medido el 17-11-2026: eCartelera NO tiene sesiones de Pequeño Cine Estudio, Berlanga,
 /// Equis, Casa de América, Casa de México, Artistic, Arapiles, Palacio de la Prensa,
-/// Callao, Capitol ni Zoco Majadahonda.
+/// Callao, Capitol ni Zoco Majadahonda. (Pequeño Cine Estudio, Artistic y Callao tienen
+/// lector propio desde el 09-12-2026.)
 const _base = 'https://www.ecartelera.com/cines/';
 const _daysAhead = 10;
 /// Cada cine es una fuente propia (se puede desactivar por separado):
