@@ -2,7 +2,11 @@
 
 import 'package:cartelera/data/model.dart';
 
+import 'dart:convert';
 import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
+import 'package:cartelera/data/ticket_pass.dart';
 
 import 'package:cartelera/data/ticket_ocr.dart';
 import 'package:cartelera/data/ticket_reader.dart';
@@ -204,4 +208,44 @@ Pedido realizado el 9 dic 2026 a las 10:02
       );
     },
   );
+
+  test('un pase de Wallet: código, campos y la fecha que declara', () {
+    final json = jsonEncode({
+      'organizationName': 'Cine Doré',
+      'relevantDate': '2026-12-15T20:30:00+01:00',
+      'barcodes': [
+        {'format': 'PKBarcodeFormatPDF417', 'message': 'ABC-123', 'altText': 'Localizador ABC-123'},
+      ],
+      'eventTicket': {
+        'primaryFields': [
+          {'key': 'film', 'label': 'Película', 'value': 'Ordet'},
+        ],
+        'secondaryFields': [
+          {'key': 'room', 'label': 'Sala', 'value': 1},
+          {'key': 'seat', 'label': 'Fila', 'value': '7'},
+          {'key': 'seat2', 'label': 'Butaca', 'value': '8'},
+        ],
+        'backFields': [
+          {'key': 'terms', 'label': 'Condiciones', 'value': 'x' * 200},
+        ],
+      },
+    });
+    final zip = Archive()..addFile(ArchiveFile.bytes('pass.json', utf8.encode(json)));
+    final bytes = Uint8List.fromList(ZipEncoder().encode(zip));
+    final pass = readWalletPass(bytes)!;
+    expect(pass.code, 'ABC-123');
+    expect(pass.format, 'pdf417');
+    expect(pass.altText, 'Localizador ABC-123');
+    expect(pass.text, isNot(contains('Condiciones')));
+    final expected = DateTime.parse('2026-12-15T20:30:00+01:00').toLocal();
+    final read = readTicketPass(bytes, DateTime(2026, 12, 9))!;
+    expect(read.title, 'Ordet');
+    expect(read.room, 'Sala 1');
+    expect(read.seats, 'Fila 7 · 8');
+    expect(read.date, DateTime(expected.year, expected.month, expected.day));
+    expect(read.hour, expected.hour);
+    expect(matchTicket(read, [Session(source: 'x', cinema: 'Cine Doré', title: 'Ordet', start: expected)])?.score, 14);
+    // Un archivo cualquiera no es un pase.
+    expect(readWalletPass(Uint8List.fromList([1, 2, 3])), isNull);
+  });
 }

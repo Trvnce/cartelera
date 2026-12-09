@@ -165,7 +165,7 @@ class TicketDrawerState extends State<TicketDrawer>
                     SheetRow(
                       'Elegir archivo',
                       on: false,
-                      count: 'PDF · imagen',
+                      count: 'PDF · imagen · Wallet',
                       onTap: () => _pick(gallery: false),
                     ),
                     SheetRow(

@@ -303,6 +303,8 @@ class _TicketEditScreenState extends State<TicketEditScreen> {
                         ? 'Escribe la sala y las butacas tal como salen en la entrada.'
                         : (widget.image
                               ? 'Leído de la imagen. Puede haber algún error: repasa los datos.'
+                              : widget.fileName.toLowerCase().endsWith('.pkpass')
+                              ? 'Leído del pase de Wallet. Revisa los datos y corrige lo que haga falta.'
                               : 'Leído del PDF. Revisa los datos y corrige lo que haga falta.'),
                     maxLines: 3,
                   ),

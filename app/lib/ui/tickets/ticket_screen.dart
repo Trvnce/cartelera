@@ -1,3 +1,6 @@
+import 'package:barcode_widget/barcode_widget.dart';
+
+import '../../data/ticket_pass.dart';
 import '../../data/ticket_reminder.dart';
 
 import 'dart:io';
@@ -215,6 +218,8 @@ class _TicketScreenState extends State<TicketScreen> {
                             padding: const EdgeInsets.all(10),
                             child: file == null || !file.existsSync()
                                 ? const _Missing()
+                                : t.isPass
+                                ? _Pass(file: file)
                                 : _Original(file: file, pdf: t.isPdf),
                           ),
                         ),
@@ -407,6 +412,71 @@ class _Original extends StatelessWidget {
       maxScale: 6,
       clipBehavior: Clip.hardEdge,
       child: child,
+    );
+  }
+}
+
+/// Un pase de Wallet: el código se pinta a partir de su contenido, en negro sobre blanco.
+class _Pass extends StatefulWidget {
+  const _Pass({required this.file});
+  final File file;
+
+  @override
+  State<_Pass> createState() => _PassState();
+}
+
+class _PassState extends State<_Pass> {
+  late final WalletPass? _pass = _read();
+
+  WalletPass? _read() {
+    try {
+      return readWalletPass(widget.file.readAsBytesSync());
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pass = _pass;
+    final code = pass?.code;
+    if (pass == null || code == null) return const _Missing();
+    final square = pass.format == 'qr' || pass.format == 'aztec';
+    final barcode = switch (pass.format) {
+      'pdf417' => Barcode.pdf417(),
+      'aztec' => Barcode.aztec(),
+      'code128' => Barcode.code128(),
+      _ => Barcode.qrCode(),
+    };
+    return InteractiveViewer(
+      maxScale: 6,
+      clipBehavior: Clip.hardEdge,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          children: [
+            AspectRatio(
+              aspectRatio: square ? 1 : 2.6,
+              child: BarcodeWidget(
+                barcode: barcode,
+                data: code,
+                drawText: false,
+                color: Colors.black,
+                backgroundColor: Colors.white,
+                errorBuilder: (_, _) => const _Missing(),
+              ),
+            ),
+            if (pass.altText != null && pass.altText!.trim().isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                pass.altText!.trim(),
+                textAlign: TextAlign.center,
+                style: AppType.body(14, weight: 600, height: 1.2).copyWith(color: Colors.black),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

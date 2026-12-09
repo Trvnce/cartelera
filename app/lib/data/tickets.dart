@@ -49,6 +49,9 @@ class Ticket {
 
   bool get isPdf => file.toLowerCase().endsWith('.pdf');
 
+  /// Pase de Wallet (.pkpass): el código se pinta a partir de su contenido.
+  bool get isPass => file.toLowerCase().endsWith('.pkpass');
+
   /// La sesión ya ha pasado (con margen: una película larga sigue «en curso»).
   bool isPast(DateTime now) => now.isAfter(start.add(const Duration(hours: 4)));
 
@@ -90,7 +93,7 @@ class Ticket {
 }
 
 /// Extensiones que se aceptan al elegir el archivo de la entrada.
-const ticketExtensions = ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'heic'];
+const ticketExtensions = ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'heic', 'pkpass'];
 
 /// Las entradas guardadas en el móvil: un índice (`tickets.json`) y, al lado, una copia
 /// del archivo original de cada una. Nada sale del dispositivo.

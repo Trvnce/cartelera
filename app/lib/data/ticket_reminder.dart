@@ -64,12 +64,28 @@ abstract final class TicketReminders {
 
   /// [onOpen] recibe el id de la entrada cuyo aviso se ha tocado. Devuelve el id con el que
   /// se abrió la app, si fue por un aviso.
-  static Future<String?> init({required ValueChanged<String> onOpen}) async {
+  ///
+  /// [onFile] recibe (ruta, nombre) de un archivo compartido con la app desde otra
+  /// («Compartir → Cartelera» o un pase de Wallet abierto con ella).
+  static Future<String?> init({
+    required ValueChanged<String> onOpen,
+    void Function(String path, String name)? onFile,
+  }) async {
     if (!supported) return null;
+    void file(Object? a) {
+      if (onFile == null || a is! Map) return;
+      final path = a['path'], name = a['name'];
+      if (path is String && name is String) onFile(path, name);
+    }
+
     _channel.setMethodCallHandler((call) async {
       final id = call.arguments;
       if (call.method == 'open' && id is String && id.isNotEmpty) onOpen(id);
+      if (call.method == 'incoming') file(call.arguments);
     });
+    try {
+      file(await _channel.invokeMethod<Object?>('initialFile'));
+    } catch (_) {}
     try {
       return await _channel.invokeMethod<String>('initial');
     } catch (_) {

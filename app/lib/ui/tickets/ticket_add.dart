@@ -1,8 +1,10 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../data/model.dart';
 import '../../data/ticket_ocr.dart';
+import '../../data/ticket_pass.dart';
 import '../../data/ticket_reader.dart';
 import '../../data/tickets.dart';
 import '../app_model.dart';
@@ -10,13 +12,8 @@ import '../format.dart';
 import 'ticket_choose_screen.dart';
 import 'ticket_edit_screen.dart';
 
-/// Elige el archivo de una entrada, lo lee (PDF o imagen) y abre «Revisa la entrada».
-///
-/// Con [film] (desde la ficha) la película ya se sabe: el pase es el que digan el día y la
-/// hora de la entrada o, si no se leen, [chosen]. Sin [film] (desde Favoritas) se busca el
-/// pase en toda la cartelera; si hay varios posibles se eligen y, si no hay ninguno, la
-/// entrada se guarda sin enlazar.
-/// Devuelve `true` si se llegó a abrir la pantalla de revisar.
+/// Elige el archivo de una entrada y sigue con [addTicketFile]. Devuelve `true` si se llegó
+/// a abrir la pantalla de revisar.
 Future<bool> pickAndAddTicket(
   BuildContext context,
   AppModel model, {
@@ -25,25 +22,62 @@ Future<bool> pickAndAddTicket(
   Session? chosen,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
+  try {
+    // Con «cualquier archivo»: no todos los móviles saben filtrar por .pkpass.
+    final f = gallery ? await FilePicker.pickFile(type: FileType.image) : await FilePicker.pickFile(type: FileType.any);
+    if (f == null) return false;
+    final bytes = await f.xFile.readAsBytes();
+    if (!context.mounted) return false;
+    return await addTicketFile(context, model, bytes: bytes, name: f.name, film: film, chosen: chosen);
+  } catch (_) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('No se ha podido abrir ese archivo')));
+    return false;
+  }
+}
+
+/// Lee el archivo de una entrada (PDF, imagen o pase de Wallet) y abre «Revisa la entrada».
+///
+/// Con [film] (desde la ficha) la película ya se sabe: el pase es el que digan el día y la
+/// hora de la entrada o, si no se leen, [chosen]. Sin [film] (desde Favoritas o compartida
+/// desde otra app) se busca el pase en toda la cartelera; si hay varios posibles se eligen
+/// y, si no hay ninguno, la entrada se guarda sin enlazar.
+/// Devuelve `true` si se llegó a abrir la pantalla de revisar.
+Future<bool> addTicketFile(
+  BuildContext context,
+  AppModel model, {
+  required Uint8List bytes,
+  required String name,
+  Film? film,
+  Session? chosen,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
   final navigator = Navigator.of(context);
   void say(String text) => messenger
     ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(content: Text(text), duration: const Duration(seconds: 5)),
-    );
+    ..showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 5)));
   try {
-    final f = gallery
-        ? await FilePicker.pickFile(type: FileType.image)
-        : await FilePicker.pickFile(
-            type: FileType.custom,
-            allowedExtensions: ticketExtensions,
-          );
-    if (f == null) return false;
-    final bytes = await f.xFile.readAsBytes();
-    final read = f.name.toLowerCase().endsWith('.pdf')
-        ? await readTicketPdf(bytes, model.now)
-        : await readTicketImage(bytes, f.name, model.now);
-    final image = !f.name.toLowerCase().endsWith('.pdf');
+    final lower = name.toLowerCase();
+    final dot = lower.lastIndexOf('.');
+    final ext = dot < 0 ? '' : lower.substring(dot + 1);
+    if (!ticketExtensions.contains(ext)) {
+      say('Ese archivo no es una entrada: elige un PDF, una imagen o un pase de Wallet.');
+      return false;
+    }
+    final TicketRead? read;
+    if (ext == 'pdf') {
+      read = await readTicketPdf(bytes, model.now);
+    } else if (ext == 'pkpass') {
+      read = readTicketPass(bytes, model.now);
+      if (read == null) {
+        say('Ese pase de Wallet no se puede abrir.');
+        return false;
+      }
+    } else {
+      read = await readTicketImage(bytes, name, model.now);
+    }
+    final image = ext != 'pdf' && ext != 'pkpass';
     Iterable<String> titles(String key) {
       final m = model.meta.of(key);
       return [?m?.title, ?m?.originalTitle];
@@ -116,7 +150,7 @@ Future<bool> pickAndAddTicket(
           title: film?.title ?? target.title,
           session: target,
           bytes: bytes,
-          fileName: f.name,
+          fileName: name,
           read: read,
           image: image,
           manual: manual,

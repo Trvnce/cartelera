@@ -3,6 +3,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:archive/archive.dart';
+import 'package:barcode_widget/barcode_widget.dart';
 import 'package:cartelera/data/model.dart';
 import 'package:cartelera/data/repository.dart';
 import 'package:cartelera/data/sources/source.dart';
@@ -15,6 +17,7 @@ import 'package:cartelera/ui/screens/film_screen.dart';
 import 'package:cartelera/ui/theme.dart';
 import 'package:cartelera/ui/tickets/ticket_choose_screen.dart';
 import 'package:cartelera/ui/tickets/ticket_edit_screen.dart';
+import 'package:cartelera/ui/tickets/ticket_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -302,6 +305,29 @@ void main() {
       expect(find.text('Fila 7 · 8 y 10'), findsOneWidget);
       expect(find.text('2'), findsOneWidget);
       expect(find.text('LEÍDO'), findsNWidgets(3));
+
+      // Un pase de Wallet se enseña pintando su código.
+      final zip = Archive()
+        ..addFile(ArchiveFile.bytes(
+          'pass.json',
+          utf8.encode(jsonEncode({
+            'barcode': {'format': 'PKBarcodeFormatQR', 'message': 'LOCALIZADOR-1', 'altText': 'LOC 1'},
+          })),
+        ));
+      late Ticket pass;
+      await tester.runAsync(() async {
+        pass = await store.add(
+          session: sessions.last,
+          title: 'Ordet',
+          bytes: ZipEncoder().encode(zip),
+          fileName: 'entrada.pkpass',
+        );
+      });
+      await tester.pumpWidget(app(TicketScreen(model: model, ticketId: pass.id)));
+      await tester.pumpAndSettle();
+      expect(find.byType(BarcodeWidget), findsOneWidget);
+      expect(find.text('LOC 1'), findsOneWidget);
+      await tester.runAsync(() => store.remove(pass.id));
 
       // ¿Cuál es tu película?: varios pases posibles y, al final, guardar sin enlazar.
       TicketChoice? choice;

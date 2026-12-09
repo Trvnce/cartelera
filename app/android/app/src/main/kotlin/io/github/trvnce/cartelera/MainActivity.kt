@@ -3,6 +3,8 @@ package io.github.trvnce.cartelera
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.OpenableColumns
+import java.io.File
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -17,18 +19,79 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Solo al abrir de verdad: al recrear la actividad no se vuelve a abrir la entrada.
-        if (savedInstanceState == null) pendingTicket = ticketOf(intent)
+        if (savedInstanceState == null) {
+            pendingTicket = ticketOf(intent)
+            incoming(intent)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        incoming(intent)
         val id = ticketOf(intent) ?: return
         val channel = tickets
         if (channel == null) pendingTicket = id else channel.invokeMethod("open", id)
     }
 
+    /** Archivo que llegó con «Compartir» o «Abrir con», hasta que Dart lo pida. */
+    private var pendingFile: Map<String, String>? = null
+
+    /**
+     * Una entrada compartida desde otra app (PDF o imagen) o un pase de Wallet abierto con
+     * Cartelera: se copia a la caché y se le pasa a Dart, que sigue como si se hubiera
+     * elegido el archivo (lib/ui/tickets/ticket_add.dart).
+     */
+    private fun incoming(intent: Intent?) {
+        if (intent == null) return
+        val uri: Uri = when (intent.action) {
+            Intent.ACTION_SEND -> sharedStream(intent)
+            Intent.ACTION_VIEW -> intent.data
+            else -> null
+        } ?: return
+        val type = intent.type ?: contentResolver.getType(uri)
+        Thread {
+            val file = try {
+                var name: String? = null
+                if (uri.scheme == "content") {
+                    contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                        if (c.moveToFirst() && !c.isNull(0)) name = c.getString(0)
+                    }
+                }
+                var safe = (name ?: uri.lastPathSegment ?: "entrada").substringAfterLast('/').ifEmpty { "entrada" }
+                // Sin extensión en el nombre: la que diga el tipo del archivo.
+                if (!safe.contains('.')) {
+                    safe += when {
+                        type == "application/pdf" -> ".pdf"
+                        type == "application/vnd.apple.pkpass" -> ".pkpass"
+                        type == "image/png" -> ".png"
+                        type == "image/webp" -> ".webp"
+                        type?.startsWith("image/") == true -> ".jpg"
+                        else -> ""
+                    }
+                }
+                val dir = File(cacheDir, "incoming").apply { mkdirs() }
+                val out = File(dir, "entrada-" + System.currentTimeMillis())
+                contentResolver.openInputStream(uri)?.use { input -> out.outputStream().use { input.copyTo(it) } }
+                if (out.length() > 0) mapOf("path" to out.absolutePath, "name" to safe) else null
+            } catch (e: Exception) {
+                null
+            }
+            runOnUiThread {
+                val channel = tickets
+                if (file == null) return@runOnUiThread
+                if (channel == null || !dartReady) pendingFile = file else channel.invokeMethod("incoming", file)
+            }
+        }.start()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun sharedStream(intent: Intent): Uri? = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+
+    /** Dart ya ha pedido lo pendiente: desde entonces se le avisa directamente. */
+    private var dartReady = false
+
     private fun ticketOf(intent: Intent?): String? =
-        if (intent?.action == TicketReminder.ACTION_OPEN) intent.getStringExtra(TicketReminder.EXTRA_TICKET) else null
+        if (intent?.action == TicketReminder.ACTION_OPEN) intent?.getStringExtra(TicketReminder.EXTRA_TICKET) else null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -42,6 +105,11 @@ class MainActivity : FlutterActivity() {
                     "initial" -> {
                         result.success(pendingTicket)
                         pendingTicket = null
+                    }
+                    "initialFile" -> {
+                        dartReady = true
+                        result.success(pendingFile)
+                        pendingFile = null
                     }
                     else -> result.notImplemented()
                 }
