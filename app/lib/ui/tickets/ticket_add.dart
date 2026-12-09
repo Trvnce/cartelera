@@ -53,18 +53,31 @@ Future<bool> pickAndAddTicket(
     var manual = false;
     var found = false;
     if (film != null) {
-      session = (read == null ? null : matchTicket(read, film.sessions, sameFilm: true)?.session) ?? chosen ?? film.sessions.first;
+      session =
+          (read == null
+              ? null
+              : matchTicket(read, film.sessions, sameFilm: true)?.session) ??
+          chosen ??
+          film.sessions.first;
     } else {
       // Desde Favoritas: 1) el pase que encaja sin dudas; 2) si hay varios posibles, se
       // eligen en «¿Cuál es tu película?»; 3) si no hay ninguno, se guarda sin enlazar.
-      session = read == null ? null : matchTicket(read, model.upcoming, titles: titles)?.session;
+      session = read == null
+          ? null
+          : matchTicket(read, model.upcoming, titles: titles)?.session;
       found = session != null;
       if (session == null) {
-        final candidates = read == null ? const <Session>[] : ticketCandidates(read, model.upcoming, titles: titles);
+        final candidates = read == null
+            ? const <Session>[]
+            : ticketCandidates(read, model.upcoming, titles: titles);
         if (candidates.isNotEmpty) {
           final choice = await navigator.push(
             MaterialPageRoute<TicketChoice>(
-              builder: (_) => TicketChooseScreen(candidates: candidates, now: model.now, readLine: _readLine(read!, model)),
+              builder: (_) => TicketChooseScreen(
+                candidates: candidates,
+                now: model.now,
+                readLine: _readLine(read!, model),
+              ),
             ),
           );
           if (choice == null) return false;
@@ -76,9 +89,21 @@ Future<bool> pickAndAddTicket(
           final d = read?.date ?? DateTime(now.year, now.month, now.day);
           session = Session(
             source: 'entrada',
-            cinema: (read == null ? null : readCinema(read, {for (final s in model.upcoming) s.cinema})) ?? '',
+            cinema:
+                (read == null
+                    ? null
+                    : readCinema(read, {
+                        for (final s in model.upcoming) s.cinema,
+                      })) ??
+                '',
             title: read?.title ?? '',
-            start: DateTime(d.year, d.month, d.day, read?.hour ?? 20, read?.minute ?? 0),
+            start: DateTime(
+              d.year,
+              d.month,
+              d.day,
+              read?.hour ?? 20,
+              read?.minute ?? 0,
+            ),
           );
         }
       }

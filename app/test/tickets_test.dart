@@ -7,6 +7,7 @@ import 'package:cartelera/data/model.dart';
 import 'package:cartelera/data/repository.dart';
 import 'package:cartelera/data/sources/source.dart';
 import 'package:cartelera/data/ticket_reader.dart';
+import 'package:cartelera/data/ticket_reminder.dart';
 import 'package:cartelera/data/tickets.dart';
 import 'package:cartelera/ui/app_model.dart';
 import 'package:cartelera/ui/screens/catalog_view.dart';
@@ -110,6 +111,43 @@ void main() {
     expect(dir.listSync().map((e) => e.uri.pathSegments.last), [
       'tickets.json',
     ]);
+  });
+
+  test('avisos: solo las entradas con aviso cuyo pase no ha terminado', () {
+    final now = DateTime(2026, 12, 9, 18);
+    Ticket t(String id, DateTime start, {bool remind = true, String cinema = 'Cine Doré'}) => Ticket(
+      id: id,
+      filmKey: 'ordet',
+      title: 'Ordet',
+      cinema: cinema,
+      start: start,
+      room: 'Sala 1',
+      seats: 'Fila 7 · 8 y 9',
+      file: '$id.pdf',
+      addedAt: now,
+      remind: remind,
+    );
+    final soon = t('a', DateTime(2026, 12, 9, 20, 5));
+    final p = TicketReminders.payload(
+      [
+        soon,
+        t('b', DateTime(2026, 12, 10, 20), remind: false),
+        t('c', DateTime(2026, 12, 9, 12)),
+        t('d', DateTime(2026, 12, 9, 16), cinema: ''),
+      ],
+      [Session(source: 'x', cinema: 'Cine Doré', title: 'Ordet', start: soon.start, durationMin: 126)],
+      now,
+    );
+    expect(p.map((e) => e['id']), ['a', 'd']);
+    expect(p.first['time'], '20:05');
+    expect(p.first['place'], 'Cine Doré · Sala 1');
+    // Acaba con la duración del pase más un cuarto de hora de margen.
+    expect(p.first['end'], soon.start.add(const Duration(minutes: 141)).millisecondsSinceEpoch);
+    // Sin enlazar (sin duración): dos horas y media más el margen; sin cine, solo la sala.
+    expect(p.last['end'], DateTime(2026, 12, 9, 18, 45).millisecondsSinceEpoch);
+    expect(p.last['place'], 'Sala 1');
+    // El aviso se guarda con la entrada.
+    expect(Ticket.fromJson(t('b', now, remind: false).toJson()).remind, isFalse);
   });
 
   test('una entrada deja de ser «próxima» cuatro horas después del pase', () {

@@ -22,6 +22,7 @@ class Ticket {
     this.count = 1,
     this.version,
     this.originalName,
+    this.remind = true,
   });
 
   final String id;
@@ -42,6 +43,9 @@ class Ticket {
   /// Nombre que tenía el archivo al elegirlo.
   final String? originalName;
   final DateTime addedAt;
+
+  /// Avisar antes del pase (ver `ticket_reminder.dart`).
+  final bool remind;
 
   bool get isPdf => file.toLowerCase().endsWith('.pdf');
 
@@ -65,6 +69,7 @@ class Ticket {
     'file': file,
     'original_name': originalName,
     'added_at': addedAt.toIso8601String(),
+    'remind': remind,
   };
 
   factory Ticket.fromJson(Map<String, dynamic> j) => Ticket(
@@ -80,6 +85,7 @@ class Ticket {
     file: j['file'] as String,
     originalName: j['original_name'] as String?,
     addedAt: DateTime.parse(j['added_at'] as String),
+    remind: j['remind'] as bool? ?? true,
   );
 }
 
@@ -193,6 +199,34 @@ class TicketStore extends ChangeNotifier {
     }
     notifyListeners();
     return t;
+  }
+
+  /// Activa o quita el aviso de una entrada.
+  Future<void> setRemind(String id, bool remind) async {
+    _all = [
+      for (final t in _all)
+        if (t.id == id)
+          Ticket(
+            id: t.id,
+            filmKey: t.filmKey,
+            title: t.title,
+            cinema: t.cinema,
+            start: t.start,
+            room: t.room,
+            seats: t.seats,
+            count: t.count,
+            version: t.version,
+            file: t.file,
+            originalName: t.originalName,
+            addedAt: t.addedAt,
+            remind: remind,
+          )
+        else
+          t,
+    ];
+    notifyListeners();
+    await _ensureFolder();
+    await _save();
   }
 
   Future<void> remove(String id) async {

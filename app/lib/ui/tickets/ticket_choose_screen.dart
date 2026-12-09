@@ -15,7 +15,12 @@ class TicketChoice {
 /// «¿Cuál es tu película?»: cuando la entrada encaja con varios pases de la cartelera, se
 /// enseñan para elegir; la última opción la guarda sin enlazar.
 class TicketChooseScreen extends StatelessWidget {
-  const TicketChooseScreen({super.key, required this.candidates, required this.now, this.readLine});
+  const TicketChooseScreen({
+    super.key,
+    required this.candidates,
+    required this.now,
+    this.readLine,
+  });
 
   final List<Session> candidates;
   final DateTime now;
@@ -41,7 +46,10 @@ class TicketChooseScreen extends StatelessWidget {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
-                    child: Text('¿CUÁL ES TU PELÍCULA?', style: AppType.tight(22, weight: 600, tracking: -0.025)),
+                    child: Text(
+                      '¿CUÁL ES TU PELÍCULA?',
+                      style: AppType.tight(22, weight: 600, tracking: -0.025),
+                    ),
                   ),
                 ),
                 Semantics(
@@ -53,7 +61,9 @@ class TicketChooseScreen extends StatelessWidget {
                       height: 48,
                       child: Padding(
                         padding: EdgeInsets.symmetric(horizontal: 10),
-                        child: Center(child: MonoText('Cancelar', color: AppColors.cream)),
+                        child: Center(
+                          child: MonoText('Cancelar', color: AppColors.cream),
+                        ),
                       ),
                     ),
                   ),
@@ -66,42 +76,68 @@ class TicketChooseScreen extends StatelessWidget {
               padding: EdgeInsets.only(bottom: pad.bottom + 16),
               children: [
                 Container(
-                  decoration: const BoxDecoration(border: Border(bottom: hairline)),
+                  decoration: const BoxDecoration(
+                    border: Border(bottom: hairline),
+                  ),
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (readLine != null) ...[
-                        MonoText('En la entrada: $readLine', color: AppColors.amber, maxLines: 2),
+                        MonoText(
+                          'En la entrada: $readLine',
+                          color: AppColors.amber,
+                          maxLines: 2,
+                        ),
                         const SizedBox(height: 6),
                       ],
-                      const MonoText('Encaja con varios pases. Elige el tuyo.', maxLines: 2),
+                      const MonoText(
+                        'Encaja con varios pases. Elige el tuyo.',
+                        maxLines: 2,
+                      ),
                     ],
                   ),
                 ),
                 for (final s in candidates)
                   _Row(
-                    key: ValueKey('choose-${s.filmKey}-${s.cinema}-${s.start.toIso8601String()}'),
+                    key: ValueKey(
+                      'choose-${s.filmKey}-${s.cinema}-${s.start.toIso8601String()}',
+                    ),
                     session: s,
                     now: now,
-                    onTap: () => Navigator.of(context).pop(TicketChoice.session(s)),
+                    onTap: () =>
+                        Navigator.of(context).pop(TicketChoice.session(s)),
                   ),
                 Semantics(
                   button: true,
                   child: InkWell(
                     key: const ValueKey('choose-unlinked'),
-                    onTap: () => Navigator.of(context).pop(const TicketChoice.unlinked()),
+                    onTap: () =>
+                        Navigator.of(context)
+                            .pop(const TicketChoice.unlinked()),
                     splashFactory: NoSplash.splashFactory,
                     highlightColor: const Color(0x14FFFFFF),
                     child: Container(
                       constraints: const BoxConstraints(minHeight: 64),
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      decoration: const BoxDecoration(border: Border(bottom: hairline)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      decoration: const BoxDecoration(
+                        border: Border(bottom: hairline),
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text('NINGUNA DE ESTAS', style: AppType.tight(15, weight: 600, tracking: -0.01)),
+                          Text(
+                            'NINGUNA DE ESTAS',
+                            style: AppType.tight(
+                              15,
+                              weight: 600,
+                              tracking: -0.01,
+                            ),
+                          ),
                           const SizedBox(height: 5),
                           const MonoText('Guardar la entrada sin enlazar'),
                         ],
@@ -119,7 +155,12 @@ class TicketChooseScreen extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({super.key, required this.session, required this.now, required this.onTap});
+  const _Row({
+    super.key,
+    required this.session,
+    required this.now,
+    required this.onTap,
+  });
   final Session session;
   final DateTime now;
   final VoidCallback onTap;
@@ -156,7 +197,12 @@ class _Row extends StatelessWidget {
                       child: Text(
                         fmtTime(s.start),
                         textScaler: scaler,
-                        style: AppType.tight(29, weight: 600, tracking: -0.035, height: 0.85),
+                        style: AppType.tight(
+                          29,
+                          weight: 600,
+                          tracking: -0.035,
+                          height: 0.85,
+                        ),
                       ),
                     ),
                   ],
@@ -171,10 +217,18 @@ class _Row extends StatelessWidget {
                       s.title.toUpperCase(),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: AppType.tight(17, weight: 600, tracking: -0.02, height: 1.0),
+                      style: AppType.tight(
+                        17,
+                        weight: 600,
+                        tracking: -0.02,
+                        height: 1.0,
+                      ),
                     ),
                     const SizedBox(height: 6),
-                    MonoText([s.cinema, ?versionLabel(s.version)].join(' · '), maxLines: 2),
+                    MonoText(
+                      [s.cinema, ?versionLabel(s.version)].join(' · '),
+                      maxLines: 2,
+                    ),
                   ],
                 ),
               ),

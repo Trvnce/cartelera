@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -77,7 +79,9 @@ class _TicketEditScreenState extends State<TicketEditScreen> {
     if (widget.manual && _title.text.trim().isEmpty) {
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Escribe el título de la película')));
+        ..showSnackBar(
+          const SnackBar(content: Text('Escribe el título de la película')),
+        );
       return;
     }
     setState(() => _saving = true);
@@ -85,7 +89,12 @@ class _TicketEditScreenState extends State<TicketEditScreen> {
     try {
       final t = await widget.model.tickets.add(
         session: widget.manual
-            ? Session(source: 'entrada', cinema: _cinema.text.trim(), title: _title.text.trim(), start: _start)
+            ? Session(
+                source: 'entrada',
+                cinema: _cinema.text.trim(),
+                title: _title.text.trim(),
+                start: _start,
+              )
             : widget.session,
         title: widget.manual ? _title.text.trim() : widget.title,
         bytes: widget.bytes,
@@ -95,6 +104,7 @@ class _TicketEditScreenState extends State<TicketEditScreen> {
         count: int.tryParse(_count.text.trim()) ?? 1,
       );
       HapticFeedback.lightImpact();
+      unawaited(widget.model.askTicketReminders());
       navigator.pushReplacement(
         MaterialPageRoute<void>(
           builder: (_) => TicketScreen(model: widget.model, ticketId: t.id),
@@ -119,7 +129,17 @@ class _TicketEditScreenState extends State<TicketEditScreen> {
       firstDate: first,
       lastDate: DateTime(now.year + 2, now.month, now.day),
     );
-    if (d != null && mounted) setState(() => _start = DateTime(d.year, d.month, d.day, _start.hour, _start.minute));
+    if (d != null && mounted) {
+      setState(
+        () => _start = DateTime(
+          d.year,
+          d.month,
+          d.day,
+          _start.hour,
+          _start.minute,
+        ),
+      );
+    }
   }
 
   Future<void> _pickTime() async {
@@ -131,7 +151,17 @@ class _TicketEditScreenState extends State<TicketEditScreen> {
         child: child!,
       ),
     );
-    if (t != null && mounted) setState(() => _start = DateTime(_start.year, _start.month, _start.day, t.hour, t.minute));
+    if (t != null && mounted) {
+      setState(
+        () => _start = DateTime(
+          _start.year,
+          _start.month,
+          _start.day,
+          t.hour,
+          t.minute,
+        ),
+      );
+    }
   }
 
   @override
@@ -181,19 +211,37 @@ class _TicketEditScreenState extends State<TicketEditScreen> {
               children: [
                 if (widget.manual) ...[
                   Container(
-                    decoration: const BoxDecoration(border: Border(bottom: hairline)),
+                    decoration: const BoxDecoration(
+                      border: Border(bottom: hairline),
+                    ),
                     padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
                     child: const Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        MonoText('Sin enlazar con la cartelera', color: AppColors.amber),
+                        MonoText(
+                          'Sin enlazar con la cartelera',
+                          color: AppColors.amber,
+                        ),
                         SizedBox(height: 6),
-                        MonoText('Ese pase no está en la cartelera. Se guarda con estos datos.', maxLines: 3),
+                        MonoText(
+                          'Ese pase no está en la cartelera. Se guarda con estos datos.',
+                          maxLines: 3,
+                        ),
                       ],
                     ),
                   ),
-                  _Field(label: 'Película', controller: _title, hint: 'Título', read: widget.read?.title != null),
-                  _Field(label: 'Cine', controller: _cinema, hint: 'Cine', read: widget.session.cinema.isNotEmpty),
+                  _Field(
+                    label: 'Película',
+                    controller: _title,
+                    hint: 'Título',
+                    read: widget.read?.title != null,
+                  ),
+                  _Field(
+                    label: 'Cine',
+                    controller: _cinema,
+                    hint: 'Cine',
+                    read: widget.session.cinema.isNotEmpty,
+                  ),
                   _Pick(
                     key: const ValueKey('ticket-day'),
                     label: 'Día',
@@ -209,42 +257,42 @@ class _TicketEditScreenState extends State<TicketEditScreen> {
                     onTap: _pickTime,
                   ),
                 ] else
-                Container(
-                  decoration: const BoxDecoration(
-                    border: Border(bottom: hairline),
-                  ),
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      MonoText(
-                        widget.found
-                            ? 'Pase encontrado en la cartelera'
-                            : 'Enlazada con este pase',
-                        color: AppColors.amber,
-                      ),
-                      const SizedBox(height: 7),
-                      Text(
-                        widget.title.toUpperCase(),
-                        style: AppType.tight(
-                          24,
-                          weight: 600,
-                          tracking: -0.025,
-                          height: 0.95,
+                  Container(
+                    decoration: const BoxDecoration(
+                      border: Border(bottom: hairline),
+                    ),
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        MonoText(
+                          widget.found
+                              ? 'Pase encontrado en la cartelera'
+                              : 'Enlazada con este pase',
+                          color: AppColors.amber,
                         ),
-                      ),
-                      const SizedBox(height: 7),
-                      MonoText(
-                        [
-                          '${fmtDayShort(s.start, now)} ${fmtTime(s.start)}',
-                          s.cinema,
-                          ?versionLabel(s.version),
-                        ].join(' · '),
-                        maxLines: 2,
-                      ),
-                    ],
+                        const SizedBox(height: 7),
+                        Text(
+                          widget.title.toUpperCase(),
+                          style: AppType.tight(
+                            24,
+                            weight: 600,
+                            tracking: -0.025,
+                            height: 0.95,
+                          ),
+                        ),
+                        const SizedBox(height: 7),
+                        MonoText(
+                          [
+                            '${fmtDayShort(s.start, now)} ${fmtTime(s.start)}',
+                            s.cinema,
+                            ?versionLabel(s.version),
+                          ].join(' · '),
+                          maxLines: 2,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
                 Container(
                   decoration: const BoxDecoration(
                     border: Border(bottom: hairline),
@@ -409,7 +457,13 @@ class _Field extends StatelessWidget {
 
 /// Fila de «Revisa la entrada» que se toca para elegir (el día o la hora).
 class _Pick extends StatelessWidget {
-  const _Pick({super.key, required this.label, required this.value, required this.onTap, this.read = false});
+  const _Pick({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onTap,
+    this.read = false,
+  });
   final String label;
   final String value;
   final VoidCallback onTap;
@@ -434,7 +488,15 @@ class _Pick extends StatelessWidget {
               SizedBox(width: 78, child: MonoText(label)),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(value.toUpperCase(), style: AppType.tight(17, weight: 600, tracking: -0.01, height: 1.2)),
+                child: Text(
+                  value.toUpperCase(),
+                  style: AppType.tight(
+                    17,
+                    weight: 600,
+                    tracking: -0.01,
+                    height: 1.2,
+                  ),
+                ),
               ),
               MonoText(read ? 'Leído · Cambiar' : 'Cambiar'),
             ],

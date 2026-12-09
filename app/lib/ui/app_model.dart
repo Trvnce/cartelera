@@ -11,6 +11,7 @@ import '../data/meta/meta_store.dart';
 import '../data/model.dart';
 import '../data/repository.dart';
 import '../data/sources/source.dart';
+import '../data/ticket_reminder.dart';
 import '../data/tickets.dart';
 import 'filters/catalog.dart';
 import 'filters/filter_state.dart';
@@ -146,6 +147,18 @@ class AppModel extends ChangeNotifier {
   // ── Avisos de pases nuevos (solo Android) ──────────────────────────────────────────
 
   /// Los avisos dependen de WorkManager y de las notificaciones de Android.
+  void _onTickets() {
+    _syncReminders();
+    notifyListeners();
+  }
+
+  void _syncReminders() => unawaited(TicketReminders.sync(tickets.all, upcoming, now));
+
+  /// Pide el permiso de notificaciones para el aviso de una entrada (Android 13+).
+  Future<void> askTicketReminders() async {
+    if (alertsSupported) await AlertNotifier.requestPermission();
+  }
+
   static final bool alertsSupported = !kIsWeb && Platform.isAndroid;
 
   AlertPrefs alerts = AlertPrefs();
@@ -260,7 +273,8 @@ class AppModel extends ChangeNotifier {
     await meta.load();
     meta.addListener(_onMeta);
     await tickets.load();
-    tickets.addListener(notifyListeners);
+    tickets.addListener(_onTickets);
+    _syncReminders();
     repo.inWatchlist = meta.inWatchlist;
     ready = true;
     _recompute();
@@ -461,7 +475,7 @@ class AppModel extends ChangeNotifier {
     _lifecycle?.dispose();
     repo.removeListener(_onRepo);
     meta.removeListener(_onMeta);
-    tickets.removeListener(notifyListeners);
+    tickets.removeListener(_onTickets);
     super.dispose();
   }
 }

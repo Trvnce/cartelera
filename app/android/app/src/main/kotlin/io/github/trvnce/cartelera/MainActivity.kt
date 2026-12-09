@@ -1,5 +1,6 @@
 package io.github.trvnce.cartelera
 
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
@@ -7,8 +8,46 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    /** Canal de los avisos de entradas (ver TicketReminder.kt). */
+    private var tickets: MethodChannel? = null
+
+    /** Entrada cuyo aviso abrió la app, hasta que Dart la pida. */
+    private var pendingTicket: String? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Solo al abrir de verdad: al recrear la actividad no se vuelve a abrir la entrada.
+        if (savedInstanceState == null) pendingTicket = ticketOf(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val id = ticketOf(intent) ?: return
+        val channel = tickets
+        if (channel == null) pendingTicket = id else channel.invokeMethod("open", id)
+    }
+
+    private fun ticketOf(intent: Intent?): String? =
+        if (intent?.action == TicketReminder.ACTION_OPEN) intent.getStringExtra(TicketReminder.EXTRA_TICKET) else null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        tickets = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "cartelera/tickets").also {
+            it.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "sync" -> {
+                        TicketReminder.sync(applicationContext, call.argument<String>("tickets") ?: "[]")
+                        result.success(null)
+                    }
+                    "initial" -> {
+                        result.success(pendingTicket)
+                        pendingTicket = null
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
+
         // Servicio en primer plano durante la actualización (ver RefreshService).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "cartelera/refresh_service").setMethodCallHandler { call, result ->
             when (call.method) {

@@ -1,6 +1,9 @@
+import '../../data/ticket_reminder.dart';
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 
@@ -193,7 +196,10 @@ class _TicketScreenState extends State<TicketScreen> {
                           ),
                           const SizedBox(height: 9),
                           MonoText(
-                            [if (t.cinema.isNotEmpty) t.cinema, ?t.room].join(' · '),
+                            [
+                              if (t.cinema.isNotEmpty) t.cinema,
+                              ?t.room,
+                            ].join(' · '),
                             maxLines: 2,
                           ),
                         ],
@@ -258,6 +264,16 @@ class _TicketScreenState extends State<TicketScreen> {
                         ],
                       ),
                     ),
+                    if (TicketReminders.supported && !t.isPast(model.now))
+                      _Row(
+                        'Avisarme antes del pase',
+                        trailing: t.remind ? 'SÍ' : 'NO',
+                        onTap: () async {
+                          HapticFeedback.selectionClick();
+                          if (!t.remind) await model.askTicketReminders();
+                          await model.tickets.setRemind(t.id, !t.remind);
+                        },
+                      ),
                     if (widget.linkToFilm && inCartelera)
                       _Row(
                         'Ver la película en la cartelera',

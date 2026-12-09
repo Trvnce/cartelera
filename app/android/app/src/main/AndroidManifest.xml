@@ -6,6 +6,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Avisos de las entradas (TicketReminder.kt): en Android 16 el aviso fijo de antes del
+         pase se pide como «actualización en vivo»; y tras reiniciar se reprograman. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <!-- Actualizaciones desde GitHub Releases (Updater.kt). Google Play no lo admite: si
          algún día se publica allí, hay que quitarlo de esa variante. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
@@ -39,6 +43,13 @@
         <receiver
             android:name=".InstallStatusReceiver"
             android:exported="false"/>
+        <receiver
+            android:name=".TicketAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+            </intent-filter>
+        </receiver>
         <service
             android:name=".RefreshService"
             android:exported="false"
