@@ -48,6 +48,16 @@ class MainActivity : FlutterActivity() {
             }.start()
         }
 
+        // Texto de una entrada en imagen (ver TicketOcr.kt y lib/data/ticket_ocr.dart).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "cartelera/ticket_ocr").setMethodCallHandler { call, result ->
+            val path = call.argument<String>("path")
+            if (call.method != "text" || path == null) {
+                result.notImplemented()
+            } else {
+                TicketOcr.text(applicationContext, path) { text -> runOnUiThread { result.success(text) } }
+            }
+        }
+
         // Actualizaciones desde GitHub Releases (ver Updater.kt y lib/data/updater.dart).
         val updater = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "cartelera/updater")
         Updater.onStatus = { ok, message ->

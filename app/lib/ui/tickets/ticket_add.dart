@@ -2,12 +2,13 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/model.dart';
+import '../../data/ticket_ocr.dart';
 import '../../data/ticket_reader.dart';
 import '../../data/tickets.dart';
 import '../app_model.dart';
 import 'ticket_edit_screen.dart';
 
-/// Elige el archivo de una entrada, lo lee si es un PDF y abre «Revisa la entrada».
+/// Elige el archivo de una entrada, lo lee (PDF o imagen) y abre «Revisa la entrada».
 ///
 /// Con [film] (desde la ficha) la película ya se sabe: el pase es el que digan el día y la
 /// hora de la entrada o, si no se leen, [chosen]. Sin [film] (desde Favoritas) se busca el
@@ -24,24 +25,38 @@ Future<bool> pickAndAddTicket(
   final navigator = Navigator.of(context);
   void say(String text) => messenger
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 5)));
+    ..showSnackBar(
+      SnackBar(content: Text(text), duration: const Duration(seconds: 5)),
+    );
   try {
     final f = gallery
         ? await FilePicker.pickFile(type: FileType.image)
-        : await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ticketExtensions);
+        : await FilePicker.pickFile(
+            type: FileType.custom,
+            allowedExtensions: ticketExtensions,
+          );
     if (f == null) return false;
     final bytes = await f.xFile.readAsBytes();
-    final read = f.name.toLowerCase().endsWith('.pdf') ? await readTicketPdf(bytes, model.now) : null;
+    final read = f.name.toLowerCase().endsWith('.pdf')
+        ? await readTicketPdf(bytes, model.now)
+        : await readTicketImage(bytes, f.name, model.now);
     final Session? session;
     if (film != null) {
-      session = (read == null ? null : matchTicket(read, film.sessions, sameFilm: true)?.session) ?? chosen ?? film.sessions.first;
+      session =
+          (read == null
+              ? null
+              : matchTicket(read, film.sessions, sameFilm: true)?.session) ??
+          chosen ??
+          film.sessions.first;
     } else {
-      session = read == null ? null : matchTicket(read, model.upcoming)?.session;
+      session = read == null
+          ? null
+          : matchTicket(read, model.upcoming)?.session;
     }
     if (session == null) {
       say(
         read == null
-            ? 'De momento solo se leen entradas en PDF. Añádela desde la ficha de la película, con el +.'
+            ? 'No consigo leer esa entrada. Añádela desde la ficha de la película, con el +.'
             : 'No encuentro ese pase en la cartelera. Añádela desde la ficha de la película, con el +.',
       );
       return false;
@@ -55,6 +70,7 @@ Future<bool> pickAndAddTicket(
           bytes: bytes,
           fileName: f.name,
           read: read,
+          image: !f.name.toLowerCase().endsWith('.pdf'),
           found: film == null,
         ),
       ),

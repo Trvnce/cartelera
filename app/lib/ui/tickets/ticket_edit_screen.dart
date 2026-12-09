@@ -10,7 +10,7 @@ import '../widgets/glyphs.dart';
 import 'ticket_screen.dart';
 
 /// «Revisa la entrada»: la película y el pase vienen de la ficha; la sala, las butacas
-/// y cuántas entradas son se escriben a mano (la lectura automática llegará después).
+/// y cuántas entradas son se escriben a mano si no se han podido leer de la entrada.
 class TicketEditScreen extends StatefulWidget {
   const TicketEditScreen({
     super.key,
@@ -20,15 +20,20 @@ class TicketEditScreen extends StatefulWidget {
     required this.bytes,
     required this.fileName,
     this.read,
+    this.image = false,
     this.found = false,
   });
 
   final AppModel model;
+
   /// Título de la película, como sale en la cartelera.
   final String title;
 
   /// Lo leído de la entrada (PDF): rellena la sala, las butacas y cuántas son.
   final TicketRead? read;
+
+  /// La entrada es una imagen: lo leído puede traer algún error, se avisa de que se repase.
+  final bool image;
 
   /// El pase lo ha encontrado la app en la cartelera (no viene de una ficha).
   final bool found;
@@ -45,9 +50,7 @@ class _TicketEditScreenState extends State<TicketEditScreen> {
     text: widget.read?.room ?? widget.session.room?.trim() ?? '',
   );
   late final _seats = TextEditingController(text: widget.read?.seats ?? '');
-  late final _count = TextEditingController(
-    text: '${widget.read?.count ?? 1}',
-  );
+  late final _count = TextEditingController(text: '${widget.read?.count ?? 1}');
   bool _saving = false;
 
   @override
@@ -178,7 +181,9 @@ class _TicketEditScreenState extends State<TicketEditScreen> {
                   child: MonoText(
                     widget.read == null || widget.read!.isEmpty
                         ? 'Escribe la sala y las butacas tal como salen en la entrada.'
-                        : 'Leído del PDF. Revisa los datos y corrige lo que haga falta.',
+                        : (widget.image
+                              ? 'Leído de la imagen. Puede haber algún error: repasa los datos.'
+                              : 'Leído del PDF. Revisa los datos y corrige lo que haga falta.'),
                     maxLines: 3,
                   ),
                 ),

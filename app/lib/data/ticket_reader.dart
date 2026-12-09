@@ -58,13 +58,30 @@ final _short = RegExp(r'\bF[:\s]?(\d{1,2})\s*[-,/ ]\s*B[:\s]?(\d{1,3})\b');
 final _count = RegExp(r'(?<!\d)(\d{1,2})\s*(?:x\s*)?(?:entradas?|localidades|tickets?)\b', caseSensitive: false);
 final _title = RegExp(r'^\s*(?:pel[ií]cula|t[ií]tulo|evento|film|espect[aá]culo)\s*[:\-]\s*(.+)$', caseSensitive: false);
 final _sessionWord = RegExp(r'sesi[oó]n|fecha|d[ií]a|pase|funci[oó]n|hora|inicio|comienzo', caseSensitive: false);
+final _loneLabel = RegExp(
+  r'^(?:sala|fila|butacas?|asientos?|localidad(?:es)?|pel[ií]cula|t[ií]tulo|evento|sesi[oó]n|fecha|d[ií]a|hora)\s*[:.\-]?$',
+  caseSensitive: false,
+);
+final _titleLabel = RegExp(r'^(?:pel[ií]cula|t[ií]tulo|evento)$', caseSensitive: false);
 final _purchaseWord = RegExp(r'compra|pedido|emisi[oó]n|emitid|operaci[oó]n|impres|factura|caduc|v[aá]lid', caseSensitive: false);
 
 /// Lee de un texto de entrada el día, la hora, la sala, las butacas y cuántas son. Sirve
 /// para formatos genéricos («Fecha: 09/12/2026», «Sala 2», «Fila 7 Butaca 8»…): cada cine
 /// maqueta a su manera, así que es una propuesta que la persona revisa antes de guardar.
 TicketRead parseTicketText(String raw, DateTime now) {
-  final lines = raw.replaceAll('\r', '\n').split('\n').map((l) => l.replaceAll(RegExp(r'\s+'), ' ').trim()).where((l) => l.isNotEmpty).toList();
+  final split = raw.replaceAll('\r', '\n').split('\n').map((l) => l.replaceAll(RegExp(r'\s+'), ' ').trim()).where((l) => l.isNotEmpty).toList();
+  // Un rótulo solo en su línea («Sala» y debajo «3», habitual al leer una imagen) se une
+  // con la línea siguiente.
+  final lines = <String>[];
+  for (var i = 0; i < split.length; i++) {
+    if (_loneLabel.hasMatch(split[i]) && i + 1 < split.length && !_loneLabel.hasMatch(split[i + 1])) {
+      final label = split[i].replaceAll(RegExp(r'[:.\-]+$'), '').trim();
+      lines.add(_titleLabel.hasMatch(label) ? '$label: ${split[i + 1]}' : '$label ${split[i + 1]}');
+      i++;
+    } else {
+      lines.add(split[i]);
+    }
+  }
   final today = DateTime(now.year, now.month, now.day);
 
   // Día: de todas las fechas, la de la sesión (no la de compra) y, a igualdad, la más tardía.

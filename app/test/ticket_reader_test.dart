@@ -1,11 +1,21 @@
 // Lectura del texto de una entrada (formatos genéricos) y enlace con la cartelera.
 
 import 'package:cartelera/data/model.dart';
+
+import 'dart:typed_data';
+
+import 'package:cartelera/data/ticket_ocr.dart';
 import 'package:cartelera/data/ticket_reader.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Session _s(String title, DateTime start, String cinema, {String? room}) =>
-    Session(source: 'test', cinema: cinema, title: title, start: start, room: room);
+    Session(
+      source: 'test',
+      cinema: cinema,
+      title: title,
+      start: start,
+      room: room,
+    );
 
 void main() {
   final now = DateTime(2026, 12, 9, 16, 30);
@@ -46,7 +56,10 @@ Pedido realizado el 9 dic 2026 a las 10:02
   });
 
   test('sin año, en enero: la fecha es del año que viene', () {
-    final r = parseTicketText('Sesión: 3 ene 20:15\nSala Azcona\nAsiento 5', now);
+    final r = parseTicketText(
+      'Sesión: 3 ene 20:15\nSala Azcona\nAsiento 5',
+      now,
+    );
     expect(r.date, DateTime(2027, 1, 3));
     expect(r.room, 'Sala Azcona');
     expect(r.seats, 'Butaca 5');
@@ -54,8 +67,14 @@ Pedido realizado el 9 dic 2026 a las 10:02
   });
 
   test('varias filas, forma corta y número de entradas sin butaca', () {
-    expect(parseTicketText('F7 B8\nF7 B9\nF8 B1', now).seats, 'Fila 7 · 8 y 9 / Fila 8 · 1');
-    final r = parseTicketText('Entrada general\n2 entradas\n10/12/2026 18:00', now);
+    expect(
+      parseTicketText('F7 B8\nF7 B9\nF8 B1', now).seats,
+      'Fila 7 · 8 y 9 / Fila 8 · 1',
+    );
+    final r = parseTicketText(
+      'Entrada general\n2 entradas\n10/12/2026 18:00',
+      now,
+    );
     expect(r.seats, isNull);
     expect(r.count, 2);
   });
@@ -66,38 +85,105 @@ Pedido realizado el 9 dic 2026 a las 10:02
 
   group('enlace con la cartelera', () {
     final sessions = [
-      _s('Fatherland', DateTime(2026, 12, 9, 19), 'Golem Madrid', room: 'Sala 2'),
+      _s(
+        'Fatherland',
+        DateTime(2026, 12, 9, 19),
+        'Golem Madrid',
+        room: 'Sala 2',
+      ),
       _s('Fatherland', DateTime(2026, 12, 9, 21, 30), 'Golem Madrid'),
       _s('Fatherland', DateTime(2026, 12, 10, 16, 45), 'Cines Embajadores'),
-      _s('Cold War', DateTime(2026, 12, 9, 19), 'Cine Estudio · Círculo de Bellas Artes'),
+      _s(
+        'Cold War',
+        DateTime(2026, 12, 9, 19),
+        'Cine Estudio · Círculo de Bellas Artes',
+      ),
       _s('Ordet', DateTime(2026, 12, 9, 19), 'Golem Madrid'),
     ];
 
     test('día, hora, cine y título: un solo pase', () {
-      final r = parseTicketText('GOLEM MADRID\nFATHERLAND\n09/12/2026 19:00\nSala 2 Fila 7 Butaca 8', now);
+      final r = parseTicketText(
+        'GOLEM MADRID\nFATHERLAND\n09/12/2026 19:00\nSala 2 Fila 7 Butaca 8',
+        now,
+      );
       final m = matchTicket(r, sessions)!;
       expect(m.session, same(sessions[0]));
       expect(m.score, 14);
     });
 
-    test('con el título cortado decide el cine… y si dos pases empatan no elige', () {
-      // Mismo cine, día y hora para Fatherland y Ordet: sin título no se puede saber.
-      expect(matchTicket(parseTicketText('Golem Madrid\n09/12/2026 19:00', now), sessions), isNull);
-      // Con el cine de Cold War sí hay uno solo.
-      final m = matchTicket(parseTicketText('Círculo de Bellas Artes - Cine Estudio\n9 dic 2026 19:00h', now), sessions);
-      expect(m?.session.title, 'Cold War');
-    });
+    test(
+      'con el título cortado decide el cine… y si dos pases empatan no elige',
+      () {
+        // Mismo cine, día y hora para Fatherland y Ordet: sin título no se puede saber.
+        expect(
+          matchTicket(
+            parseTicketText('Golem Madrid\n09/12/2026 19:00', now),
+            sessions,
+          ),
+          isNull,
+        );
+        // Con el cine de Cold War sí hay uno solo.
+        final m = matchTicket(
+          parseTicketText(
+            'Círculo de Bellas Artes - Cine Estudio\n9 dic 2026 19:00h',
+            now,
+          ),
+          sessions,
+        );
+        expect(m?.session.title, 'Cold War');
+      },
+    );
 
     test('sin cine ni título no enlaza aunque coincidan día y hora', () {
-      expect(matchTicket(parseTicketText('10/12/2026 16:45', now), sessions), isNull);
+      expect(
+        matchTicket(parseTicketText('10/12/2026 16:45', now), sessions),
+        isNull,
+      );
     });
 
     test('desde la ficha basta el día y la hora, o que solo haya un pase', () {
       final film = sessions.where((s) => s.title == 'Fatherland').toList();
       final r = parseTicketText('Fecha 09/12/2026 Hora 21:30', now);
       expect(matchTicket(r, film, sameFilm: true)?.session, same(sessions[1]));
-      expect(matchTicket(parseTicketText('sin datos', now), [sessions[3]], sameFilm: true)?.session, same(sessions[3]));
-      expect(matchTicket(parseTicketText('sin datos', now), film, sameFilm: true), isNull);
+      expect(
+        matchTicket(parseTicketText('sin datos', now), [
+          sessions[3],
+        ], sameFilm: true)?.session,
+        same(sessions[3]),
+      );
+      expect(
+        matchTicket(parseTicketText('sin datos', now), film, sameFilm: true),
+        isNull,
+      );
     });
   });
+
+  test(
+    'una entrada en imagen se lee con el lector de texto del móvil',
+    () async {
+      final old = TicketOcr.recognize;
+      addTearDown(() => TicketOcr.recognize = old);
+      String? seen;
+      TicketOcr.recognize = (path) async {
+        seen = path;
+        return 'CINE DORÉ\nPelícula\nEl verdugo\nSala\n1\nFila\n4\nButaca\n12\nHora\n20:30';
+      };
+      final read = await readTicketImage(
+        Uint8List.fromList([1, 2, 3]),
+        'captura.PNG',
+        DateTime(2026, 12, 9),
+      );
+      expect(seen, endsWith('.png'));
+      expect(read?.room, 'Sala 1');
+      expect(read?.title, 'El verdugo');
+      expect(read?.seats, 'Fila 4 · 12');
+      expect(read?.hour, 20);
+
+      TicketOcr.recognize = (_) async => '  ';
+      expect(
+        await readTicketImage(Uint8List(3), 'foto.jpg', DateTime(2026, 12, 9)),
+        isNull,
+      );
+    },
+  );
 }
