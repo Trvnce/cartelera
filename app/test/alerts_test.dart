@@ -1,6 +1,7 @@
 import 'package:cartelera/data/alerts.dart';
 import 'package:cartelera/data/model.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 final _now = DateTime(2026, 11, 27, 12);
 
@@ -63,6 +64,30 @@ void main() {
     final prev = _snap([]);
     final fresh = _snap([_s('Perfect Days', day: 27, hour: 10), _s('Perfect Days', stale: true)]);
     expect(newAlertMatches(prev, fresh, watchFilm, now: _now), isEmpty);
+  });
+
+  test('película con cines elegidos: solo avisa al llegar a uno de ellos', () {
+    final key = normTitle('Perfect Days');
+    final prefs = AlertPrefs(films: {key: 'Perfect Days'}, filmSources: {key: {'academia'}});
+    final renoir = _s('Perfect Days');
+    final academia = _s('Perfect Days', source: 'academia', cinema: 'Academia de Cine');
+    // Llega a un cine que no interesa: nada.
+    expect(newAlertMatches(_snap([]), _snap([renoir]), prefs, now: _now), isEmpty);
+    // Llega al elegido: avisa, aunque ya estuviera en otro.
+    expect(newAlertMatches(_snap([renoir]), _snap([renoir, academia]), prefs, now: _now).single.cinema, 'Academia de Cine');
+    // Solo se leen los cines elegidos.
+    expect(prefs.sourcesToRead({}).map((s) => s.id), ['academia']);
+    // Sin cines elegidos, vuelve a valer cualquiera.
+    expect(prefs.copyWith(filmSources: {}).sourcesToRead({}).length, greaterThan(1));
+  });
+
+  test('los cines elegidos se guardan y se olvidan al dejar de vigilar', () async {
+    SharedPreferences.setMockInitialValues({});
+    final p = await SharedPreferences.getInstance();
+    await AlertPrefs(films: {'x': 'X'}, filmSources: {'x': {'golem', 'renoir'}, 'y': {'cba'}}).write(p);
+    final back = AlertPrefs.read(p);
+    expect(back.cinemasOf('x'), {'golem', 'renoir'});
+    expect(back.cinemasOf('y'), isEmpty); // ya no se vigila
   });
 
   test('qué fuentes se leen en segundo plano', () {

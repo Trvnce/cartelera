@@ -176,7 +176,19 @@ class AppModel extends ChangeNotifier {
     } else {
       films.remove(filmKey);
     }
-    return _setAlerts(alerts.copyWith(films: films), asking: adding);
+    final filmSources = {...alerts.filmSources}..remove(filmKey);
+    return _setAlerts(alerts.copyWith(films: films, filmSources: filmSources), asking: adding);
+  }
+
+  /// Cines en los que avisa una película vigilada (vacío = cualquier cine).
+  Future<void> setFilmAlertSources(String filmKey, Set<String> ids) {
+    final filmSources = {...alerts.filmSources};
+    if (ids.isEmpty) {
+      filmSources.remove(filmKey);
+    } else {
+      filmSources[filmKey] = {...ids};
+    }
+    return _setAlerts(alerts.copyWith(filmSources: filmSources));
   }
 
   Future<bool> toggleSourceAlert(String id) async {
