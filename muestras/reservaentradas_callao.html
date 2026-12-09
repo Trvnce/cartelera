@@ -1,0 +1,1891 @@
+
+<!DOCTYPE html>
+<html lang="es">
+	<head>
+
+		<script>
+		window.dataLayer = window.dataLayer || [];
+		function gtag(){dataLayer.push(arguments);}
+		gtag('consent', 'default', {
+		analytics_storage: 'denied', ad_storage: 'denied',
+		ad_user_data: 'denied', ad_personalization: 'denied',
+		wait_for_update: 500
+		});
+		//dataLayer.push({ access_mode: 're_web' });
+		// Vía de acceso: 're_web' si la visita empieza en nuestra web; 're_externa' si llega desde un enlace de otra web.
+		// Se recuerda 30 min (renovables en cada página) en una cookie común a los subdominios, para que llegue a la compra.
+		(function () {
+			var DOMINIO = 'reservaentradas.com', COOKIE = 're_acceso', DURACION = 1800;
+			var PASARELAS = /(^|\.)(redsys|ceca)\.es$/;
+			var BUSCADORES = /(^|\.)(google|bing|yahoo|duckduckgo|ecosia)\./;
+			var VUELTA_PAGO = /^\/(cart\/(retornopago|finish)|fault\/payment)/;
+			var esNuestro = function (host) { return host === DOMINIO || host.slice(-DOMINIO.length - 1) === '.' + DOMINIO; };
+			var guardado = document.cookie.match(new RegExp('(?:^|; )' + COOKIE + '=([^;]*)'));
+			var modo = guardado ? guardado[1] : 're_web';
+			var origen = ((document.referrer.match(/^https?:\/\/([^\/:?#]+)/i) || [])[1] || '').toLowerCase();
+			if (origen && !esNuestro(origen) && !PASARELAS.test(origen) && !BUSCADORES.test(origen) && !VUELTA_PAGO.test(location.pathname)) {
+				modo = 're_externa';
+			}
+			document.cookie = COOKIE + '=' + modo + '; path=/; max-age=' + DURACION + '; SameSite=Lax'
+				+ (esNuestro(location.hostname) ? '; domain=' + DOMINIO : '')
+				+ (location.protocol === 'https:' ? '; Secure' : '');
+			dataLayer.push({ access_mode: modo });
+		})();
+		window.ga = window.ga || function (cmd, type, cat, action, label) { if (cmd === 'send' && type === 'event') gtag('event', action, { send_to: 'G-06MLG0LCX3', event_category: cat, event_label: label }); };
+		</script>
+
+		<!-- Google Tag Manager -->
+		<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+		new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+		j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+		'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+		})(window,document,'script','dataLayer','GTM-KP7CJJ32');</script>
+		<!-- End Google Tag Manager -->
+
+
+		<!-- Inserciones T página I -->
+		
+		<meta charset="utf-8">
+
+		<title>CINES CALLAO - ReservaEntradas</title>
+
+		 <meta content="Compra tus entradas para los CINES CALLAO rápidamente y desde tu casa. Comprar entradas Madrid" name="description" /> <meta content="CINES CALLAO, comprar entradasCINES CALLAO, entradas CINES CALLAO entradas CINES CALLAO reservar entradas CINES CALLAO" name="keywords" />		<meta content="CINES CALLAO - Comprar entradas de cine en Madrid" property="og:title" /><meta content="https://www.reservaentradas.com/cine/madrid/callao/" property="og:url" /><meta content="Compra tus entradas para los CINES CALLAO rápidamente y desde tu casa. Comprar entradas Madrid con ReservaEntradas podrás comprar todas tus entradas fácilmente, sin comisiones y sin problemas." property="og:description" /><meta content="ReservaEntradas" property="og:site_name" /><meta content="https://www.reservaentradas.com/public/www/img/share-reservaentradas.png" property="og:image" />		<meta content="summary" name="twitter:card" /><meta content="ReservaEntradas" name="twitter:site" /><meta content="ReservaEntradas" name="twitter:creator" /><meta content="https://www.reservaentradas.com/cine/madrid/callao/" name="twitter:url" /><meta content="Compra tus entradas para los CINES CALLAO rápidamente y desde tu casa. Comprar entradas Madrid" name="twitter:description" /><meta content="CINES CALLAO - Comprar entradas de cine en Madrid" name="twitter:title" /><meta content="https://www.reservaentradas.com/public/www/img/share-reservaentradas.png" name="twitter:image" />
+		<script src="//ajax.googleapis.com/ajax/libs/jquery/1.12.4/jquery.min.js"></script><script src="//ajax.googleapis.com/ajax/libs/jqueryui/1.12.1/jquery-ui.min.js"></script><script src="https://www.reservaentradas.com/public/www/js/bootstrap.min.js"></script><script src="https://www.reservaentradas.com/public/www/js/vendor/html2canvas.min.js"></script><script src="https://www.reservaentradas.com/public/www/js/vendor/canvas2image.js"></script><script src="https://www.reservaentradas.com/public/www/js/vendor/modernizr-2.6.2.min.js"></script><script src="https://www.reservaentradas.com/public/www/js/vendor/jquery-migrate-1.2.1.min.js"></script><script src="https://www.reservaentradas.com/public/www/js/vendor/hoverIntent.js"></script><script src="https://www.reservaentradas.com/public/www/js/vendor/superfish.js"></script><script src="https://www.reservaentradas.com/public/www/js/vendor/jquery.actual.min.js"></script><script src="https://www.reservaentradas.com/public/www/js/vendor/jquerypp.custom.js"></script><script src="https://www.reservaentradas.com/public/www/js/vendor/jquery.flexslider-min.js"></script><script src="https://www.reservaentradas.com/public/www/js/vendor/jquery.easing.1.3.js"></script><script src="https://www.reservaentradas.com/public/www/js/vendor/jquery.ui.totop.js"></script><script src="https://www.reservaentradas.com/public/www/js/vendor/jquery.sticky.js"></script><script src="https://www.reservaentradas.com/public/www/js/vendor/owl.carousel.min.js"></script><script src="https://www.reservaentradas.com/public/www/js/vendor/jquery.nicescroll.min.js"></script><script src="https://www.reservaentradas.com/public/www/js/vendor/jquery.fractionslider.min.js"></script><script src="https://www.reservaentradas.com/public/www/js/vendor/jquery.scrollTo-min.js"></script><script src="https://www.reservaentradas.com/public/www/js/vendor/jquery.localscroll-min.js"></script><script src="https://www.reservaentradas.com/public/www/js/vendor/jquery.bxslider.min.js"></script><script src="https://www.reservaentradas.com/public/www/js/vendor/jquery.isotope.min.js"></script><script src="https://www.reservaentradas.com/public/www/js/vendor/grid.js"></script><script src="https://www.reservaentradas.com/public/www/js/img.lazy.min.js"></script><script src="https://www.reservaentradas.com/public/www/js/vendor/jquery.foggy.min.js"></script><script src="https://www.reservaentradas.com/public/www/js/accounting.min.js"></script><script src="https://www.reservaentradas.com/public/www/js/js.cookie.js"></script><script src="https://www.reservaentradas.com/public/www/js/jquery.flexisel.js"></script><script src="https://www.reservaentradas.com/public/www/js/jquery-qrcode.min.js"></script><script src="https://www.reservaentradas.com/public/www/js/sidebar.js"></script><script src="https://www.reservaentradas.com/public/www/js/ui/jquery.ui.core.js"></script><script src="https://www.reservaentradas.com/public/www/js/ui/jquery.ui.widget.js"></script><script src="https://www.reservaentradas.com/public/www/js/ui/jquery.ui.datepicker.js"></script><script src="https://www.reservaentradas.com/public/www/js/ui/jquery.ui.datepicker.es.js"></script><script src="https://www.reservaentradas.com/public/www/js/bootstrap-confirmation.min.js"></script>		<link rel="stylesheet" href="https://www.reservaentradas.com/public/www/css/bootstrap.min.css?v=0.28"/><link rel="stylesheet" href="//ajax.googleapis.com/ajax/libs/jqueryui/1.12.1/themes/smoothness/jquery-ui.css?v=0.28"/><link rel="stylesheet" href="https://www.reservaentradas.com/public/www/css/animations.css?v=0.28"/><link rel="stylesheet" href="https://www.reservaentradas.com/public/www/css/animate.css?v=0.28"/><link rel="stylesheet" href="https://www.reservaentradas.com/public/www/css/main.min.css?v=0.28"/><link rel="stylesheet" href="https://www.reservaentradas.com/public/admin/css/font-icons/font-awesome/css/font-awesome.min.css?v=0.28"/><link rel="stylesheet" href="https://www.reservaentradas.com/public/www/js/themes/blitzer/jquery-ui-1.10.4.custom.css?v=0.28"/>
+		<meta id="vp" name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, minimal-ui" />
+
+		<!-- <link rel="shortcut icon" href="https://www.reservaentradas.com/public/www/img/favicon.png"/> -->
+		<link href="https://fonts.googleapis.com/css?family=Lato:100,100i,300,300i,400,400i,700,700i,900,900i" rel="stylesheet">
+		<link rel="icon" type="image/png" sizes="16x16" href="https://www.reservaentradas.com/public/www/img//favicons/v1_16.png">
+		<link rel="icon" type="image/png" sizes="32x32" href="https://www.reservaentradas.com/public/www/img//favicons/v1_32.png">
+		<link rel="icon" type="image/png" sizes="96x96" href="https://www.reservaentradas.com/public/www/img//favicons/v1_96.png">
+
+		<meta name='author' content='ReservaEntradas ICenter'>
+		<meta name='subject' content='ReservaEntradas, comprar entradas cine online'>
+		<meta name='Classification' content='Entradas de cine, comprar entradas de cine'>
+		<meta name='Geography' content='Spain'>
+		<meta name='Language' content='Castellano, Inglés'>
+		<meta name="country" content="España">
+		<meta name="revisit-after" content="2 days">
+		<meta name="robots" content="index,follow">
+		<meta name="distribution" content="global">
+
+		<script>
+			function getCookie(cname) {
+    var name = cname + "=";
+    var decodedCookie = decodeURIComponent(document.cookie);
+    var ca = decodedCookie.split(';');
+    for(var i = 0; i <ca.length; i++) {
+        var c = ca[i];
+        while (c.charAt(0) == ' ') {
+            c = c.substring(1);
+        }
+        if (c.indexOf(name) == 0) {
+            return c.substring(name.length, c.length);
+        }
+    }
+    return "";
+  }
+
+  function setCookie(cname, cvalue, exdays) {
+    var d = new Date();
+    d.setTime(d.getTime() + (exdays*24*60*60*1000));
+    var expires = "expires="+ d.toUTCString();
+    document.cookie = cname + "=" + cvalue + ";" + expires + ";path=/";
+  }
+
+/* MD5 CODE */
+function md5cycle(x, k) {
+var a = x[0], b = x[1], c = x[2], d = x[3];
+
+a = ff(a, b, c, d, k[0], 7, -680876936);
+d = ff(d, a, b, c, k[1], 12, -389564586);
+c = ff(c, d, a, b, k[2], 17,  606105819);
+b = ff(b, c, d, a, k[3], 22, -1044525330);
+a = ff(a, b, c, d, k[4], 7, -176418897);
+d = ff(d, a, b, c, k[5], 12,  1200080426);
+c = ff(c, d, a, b, k[6], 17, -1473231341);
+b = ff(b, c, d, a, k[7], 22, -45705983);
+a = ff(a, b, c, d, k[8], 7,  1770035416);
+d = ff(d, a, b, c, k[9], 12, -1958414417);
+c = ff(c, d, a, b, k[10], 17, -42063);
+b = ff(b, c, d, a, k[11], 22, -1990404162);
+a = ff(a, b, c, d, k[12], 7,  1804603682);
+d = ff(d, a, b, c, k[13], 12, -40341101);
+c = ff(c, d, a, b, k[14], 17, -1502002290);
+b = ff(b, c, d, a, k[15], 22,  1236535329);
+
+a = gg(a, b, c, d, k[1], 5, -165796510);
+d = gg(d, a, b, c, k[6], 9, -1069501632);
+c = gg(c, d, a, b, k[11], 14,  643717713);
+b = gg(b, c, d, a, k[0], 20, -373897302);
+a = gg(a, b, c, d, k[5], 5, -701558691);
+d = gg(d, a, b, c, k[10], 9,  38016083);
+c = gg(c, d, a, b, k[15], 14, -660478335);
+b = gg(b, c, d, a, k[4], 20, -405537848);
+a = gg(a, b, c, d, k[9], 5,  568446438);
+d = gg(d, a, b, c, k[14], 9, -1019803690);
+c = gg(c, d, a, b, k[3], 14, -187363961);
+b = gg(b, c, d, a, k[8], 20,  1163531501);
+a = gg(a, b, c, d, k[13], 5, -1444681467);
+d = gg(d, a, b, c, k[2], 9, -51403784);
+c = gg(c, d, a, b, k[7], 14,  1735328473);
+b = gg(b, c, d, a, k[12], 20, -1926607734);
+
+a = hh(a, b, c, d, k[5], 4, -378558);
+d = hh(d, a, b, c, k[8], 11, -2022574463);
+c = hh(c, d, a, b, k[11], 16,  1839030562);
+b = hh(b, c, d, a, k[14], 23, -35309556);
+a = hh(a, b, c, d, k[1], 4, -1530992060);
+d = hh(d, a, b, c, k[4], 11,  1272893353);
+c = hh(c, d, a, b, k[7], 16, -155497632);
+b = hh(b, c, d, a, k[10], 23, -1094730640);
+a = hh(a, b, c, d, k[13], 4,  681279174);
+d = hh(d, a, b, c, k[0], 11, -358537222);
+c = hh(c, d, a, b, k[3], 16, -722521979);
+b = hh(b, c, d, a, k[6], 23,  76029189);
+a = hh(a, b, c, d, k[9], 4, -640364487);
+d = hh(d, a, b, c, k[12], 11, -421815835);
+c = hh(c, d, a, b, k[15], 16,  530742520);
+b = hh(b, c, d, a, k[2], 23, -995338651);
+
+a = ii(a, b, c, d, k[0], 6, -198630844);
+d = ii(d, a, b, c, k[7], 10,  1126891415);
+c = ii(c, d, a, b, k[14], 15, -1416354905);
+b = ii(b, c, d, a, k[5], 21, -57434055);
+a = ii(a, b, c, d, k[12], 6,  1700485571);
+d = ii(d, a, b, c, k[3], 10, -1894986606);
+c = ii(c, d, a, b, k[10], 15, -1051523);
+b = ii(b, c, d, a, k[1], 21, -2054922799);
+a = ii(a, b, c, d, k[8], 6,  1873313359);
+d = ii(d, a, b, c, k[15], 10, -30611744);
+c = ii(c, d, a, b, k[6], 15, -1560198380);
+b = ii(b, c, d, a, k[13], 21,  1309151649);
+a = ii(a, b, c, d, k[4], 6, -145523070);
+d = ii(d, a, b, c, k[11], 10, -1120210379);
+c = ii(c, d, a, b, k[2], 15,  718787259);
+b = ii(b, c, d, a, k[9], 21, -343485551);
+
+x[0] = add32(a, x[0]);
+x[1] = add32(b, x[1]);
+x[2] = add32(c, x[2]);
+x[3] = add32(d, x[3]);
+
+}
+
+function cmn(q, a, b, x, s, t) {
+a = add32(add32(a, q), add32(x, t));
+return add32((a << s) | (a >>> (32 - s)), b);
+}
+
+function ff(a, b, c, d, x, s, t) {
+return cmn((b & c) | ((~b) & d), a, b, x, s, t);
+}
+
+function gg(a, b, c, d, x, s, t) {
+return cmn((b & d) | (c & (~d)), a, b, x, s, t);
+}
+
+function hh(a, b, c, d, x, s, t) {
+return cmn(b ^ c ^ d, a, b, x, s, t);
+}
+
+function ii(a, b, c, d, x, s, t) {
+return cmn(c ^ (b | (~d)), a, b, x, s, t);
+}
+
+function md51(s) {
+txt = '';
+var n = s.length,
+state = [1732584193, -271733879, -1732584194, 271733878], i;
+for (i=64; i<=s.length; i+=64) {
+md5cycle(state, md5blk(s.substring(i-64, i)));
+}
+s = s.substring(i-64);
+var tail = [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0];
+for (i=0; i<s.length; i++)
+tail[i>>2] |= s.charCodeAt(i) << ((i%4) << 3);
+tail[i>>2] |= 0x80 << ((i%4) << 3);
+if (i > 55) {
+md5cycle(state, tail);
+for (i=0; i<16; i++) tail[i] = 0;
+}
+tail[14] = n*8;
+md5cycle(state, tail);
+return state;
+}
+
+/* there needs to be support for Unicode here,
+ * unless we pretend that we can redefine the MD-5
+ * algorithm for multi-byte characters (perhaps
+ * by adding every four 16-bit characters and
+ * shortening the sum to 32 bits). Otherwise
+ * I suggest performing MD-5 as if every character
+ * was two bytes--e.g., 0040 0025 = @%--but then
+ * how will an ordinary MD-5 sum be matched?
+ * There is no way to standardize text to something
+ * like UTF-8 before transformation; speed cost is
+ * utterly prohibitive. The JavaScript standard
+ * itself needs to look at this: it should start
+ * providing access to strings as preformed UTF-8
+ * 8-bit unsigned value arrays.
+ */
+function md5blk(s) { /* I figured global was faster.   */
+var md5blks = [], i; /* Andy King said do it this way. */
+for (i=0; i<64; i+=4) {
+md5blks[i>>2] = s.charCodeAt(i)
++ (s.charCodeAt(i+1) << 8)
++ (s.charCodeAt(i+2) << 16)
++ (s.charCodeAt(i+3) << 24);
+}
+return md5blks;
+}
+
+var hex_chr = '0123456789abcdef'.split('');
+
+function rhex(n)
+{
+var s='', j=0;
+for(; j<4; j++)
+s += hex_chr[(n >> (j * 8 + 4)) & 0x0F]
++ hex_chr[(n >> (j * 8)) & 0x0F];
+return s;
+}
+
+function hex(x) {
+for (var i=0; i<x.length; i++)
+x[i] = rhex(x[i]);
+return x.join('');
+}
+
+function md5(s) {
+return hex(md51(s));
+}
+
+/* this function is much faster,
+so if possible we use it. Some IEs
+are the only ones I know of that
+need the idiotic second function,
+generated by an if clause.  */
+
+function add32(a, b) {
+return (a + b) & 0xFFFFFFFF;
+}
+
+if (md5('hello') != '5d41402abc4b2a76b9719d911017c592') {
+function add32(x, y) {
+var lsw = (x & 0xFFFF) + (y & 0xFFFF),
+msw = (x >> 16) + (y >> 16) + (lsw >> 16);
+return (msw << 16) | (lsw & 0xFFFF);
+}
+}
+		window.onload = function() {
+		    if (screen.width < 350) {
+		        var mvp = document.getElementById('vp');
+		        mvp.setAttribute('content','width=350, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, minimal-ui');
+		    }
+		}
+		</script>
+		<script async src="//pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"></script>
+		<script>
+			if(getCookie("RECookies") != ""){
+			  (adsbygoogle = window.adsbygoogle || []).push({
+			    google_ad_client: "ca-pub-5201248182772023",
+			    enable_page_level_ads: true
+			  });
+			}
+		</script>
+
+		<!-- Inserciones H página I -->
+		
+	</head>
+
+	<body class="preview" data-spy="scroll" data-target=".subnav" data-offset="50">
+	
+		<!-- Google Tag Manager (noscript) -->
+		<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KP7CJJ32"
+		height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+		<!-- End Google Tag Manager (noscript) -->
+
+		<!-- Inserciones I  página I -->
+			
+
+		<script type="text/javascript">$(document).ready(function() {
+
+});jQuery(function( $ ){
+
+	$(".lazy").lazyload({
+    	effect : "fadeIn"
+	});
+
+
+	$('#search-navbar').click(function(){
+		$("#search-reservaentradas1").animate({
+            width: "toggle",
+            opacity: "toggle"
+        });
+        $("#criteria-sidebar").focus();
+	});
+
+	$("#search-reservaentradas1").animate({
+            width: "toggle",
+            opacity: "toggle"
+        });
+
+	
+
+	
+
+});
+
+
+
+function checkCookie() {
+  var cookie = getCookie("RECookies");
+  if (cookie != "") {
+   // alert("Welcome again " + username);
+  } else {
+    // username = prompt("Please enter your name:", "");
+    // if (username != "" && username != null) {
+      setCookie("RECookies", md5("RECookies"), 365);
+    // }
+  }
+}
+
+function checkCookie2() {
+  var cookie = getCookie("RECookiesNO");
+  if (cookie != "") {
+   // alert("Welcome again " + username);
+  } else {
+    // username = prompt("Please enter your name:", "");
+    // if (username != "" && username != null) {
+      setCookie("RECookiesNO", md5("RECookiesNO"), 5);
+    // }
+  }
+}
+
+function removeCookies(){
+
+    var cookies = document.cookie.split(";");
+
+    for (var i = 0; i < cookies.length; i++) {
+        var cookie = cookies[i];
+        var eqPos = cookie.indexOf("=");
+        var name = eqPos > -1 ? cookie.substr(0, eqPos) : cookie;
+        document.cookie = name + "=;expires=Thu, 01 Jan 1970 00:00:00 GMT";
+    }
+}
+
+
+$(document).on('click', '.lang', function(){
+	var code = $(this).data('code');
+	Cookies.set('locale', code, { expires: 365 });
+	location.reload();
+});
+
+
+
+
+/* When the user clicks on the button, 
+toggle between hiding and showing the dropdown content */
+function myFunction() {
+    $('#myDropdown').toggle();
+}
+
+// Close the dropdown menu if the user clicks outside of it
+window.onclick = function(event) {
+  if (!event.target.matches('.dropbtn')) {
+  	$('#myDropdown').hide();
+  }
+};
+
+$( document ).ready(function() {
+    var lang = getCookie('locale');
+    var icon = "<i class='fa fa-icon fa-globe'></i>";
+    switch(lang) {
+        case 'es':
+            $('#dropdown-btn').html(icon+' ES');
+            break;
+        case 'ca':
+            $('#dropdown-btn').html(icon+' CA');
+            break;
+        case 'va':
+            $('#dropdown-btn').html(icon+' VA');
+            break;
+        default:
+        $('#dropdown-btn').html(icon+' ES');  
+    }
+
+    if((getCookie("RECookies") == "") && ( getCookie("RECookiesNO") == "") ){
+        removeCookies();
+    }
+
+});
+
+
+
+
+var GuarderiaActive = false;
+var MadrugadaActive = false;
+
+// Displays iframe and text in trailer modal
+function video(embed, titulo, url){
+	ga('send', 'event', 'ui', 'trailer', 'view');
+	$('.trailer-title').text(titulo);
+	$('.iframe-youtube').html(embed);
+	console.log(embed);
+	$('.iframe-url').html('<p style="font-size:11px; margin-bottom:-10px;">URL: <a href="'+url+'" target="_blank"><b>'+url+'</b></a></p>');
+	$('#trailer').modal('show');
+}
+
+function sinopsis(sinopsis, titulo){
+	ga('send', 'event', 'ui', 'sinopsis', 'view');
+	$('.sinopsis-title').text(titulo);
+	$('.sinopsis-container').html('<span>'+sinopsis+'</span>');
+	$('#sinopsis').modal('show');
+}
+
+  $(document).ready(function () {
+
+    $("img")
+         .lazyload({
+             event: "lazyload",
+             // effect: "fadeIn",
+             // effectspeed: 2000,
+             placement:"bottom",
+             threshold: 0
+           })
+         .trigger("lazyload");
+  		});
+  
+$(document).ready(function(){
+
+function is_touch_device() {
+	return 'ontouchstart' in window        // works on most browsers 
+	|| navigator.maxTouchPoints;       // works on IE10/11 and Surface
+};
+
+if (!is_touch_device()){
+	$('.tip.popoverizable').each(function() {
+	  $(this).popover({ 
+	  	html: true,
+	  	container: 'body',
+	  	placement:"bottom",
+	  	trigger: "hover",
+	    content : $(this).attr("popover-content"),
+	    title : $(this).attr("popover-title")         
+	  })          
+	});
+}		
+
+$('a').on('click touchend', function(e) {
+	if (window.dragging)
+		return;
+	
+     var el = $(this);
+     var link = el.attr('href');
+     var toggle = el.attr('data-toggle');
+    if (toggle != 'modal'){
+    	    window.location = link;
+     }
+});
+
+window.dragging = false;
+
+$('a').on('touchstart', function () {
+	window.dragging = false;
+});
+
+$('a').on('touchmove', function () {
+	window.dragging = true;
+});
+
+
+	if ($(window).width()>=992) {
+		$('#sidebar-mobile').portamento({wrapper: $('#main-row')});
+	}
+
+	if(GuarderiaActive==true){ $('.sesiones-guarderia-activas').removeClass('hide'); }
+	if(MadrugadaActive==true){ $('.sesiones-madrugada-activas').removeClass('hide'); }
+
+    $('#dateMovies').datepicker({
+    
+    dateFormat: 'dd/mm/yy',
+    onSelect: function(dateText, inst) {  window.location = 'https://www.reservaentradas.com/cine/madrid/callao/?date=' + dateText + '#fecha';  },
+		    minDate: "-0D",
+			    maxDate: "+12M",
+			    changeMonth: false,
+			    changeYear: false,
+			    firstDay: 1
+		    
+		    
+		});
+
+	$('#changeDate').click(function() {
+		window.location ="https://www.reservaentradas.com/?date=" + $("#dateMovies").val();
+		return false;
+    });
+
+	$(document).on('click touch', '.openMovie', function (){
+		var title = $(this).data('title');
+		var url = $(this).data('url');
+
+		$("#myytplayer").remove();
+		$("#contentMovie").html('<div id="ytapiplayer"><img style="padding: 20px" src="https://www.reservaentradas.com/public/www/img/loading.gif"/></div>');
+
+		$.ajaxSetup({ cache: true });
+		$.getScript('https://ajax.googleapis.com/ajax/libs/swfobject/2.2/swfobject.js', function() {
+			var params = { allowScriptAccess: "always" };
+			var atts   = { "id": "myytplayer" };
+
+			var youtubeUrl = url.match(/watch\?v=([a-zA-Z0-9\-_]+)/);
+
+	    	swfobject.embedSWF("https://www.youtube.com/v/" + youtubeUrl[1] + "?wmode=transparent&version=3&enablejsapi=1&playerapiid=ytplayer&autoplay=1", "ytapiplayer", "100%", "350", "8", null, null, params, atts);
+
+	    	$("#movieTitle").html(title);
+	    	$("#movieURL").attr('href', url);
+	    	$("#moviePop").modal('show');
+		});
+
+		return false;
+	});
+
+    $('.redirect-mobile-movie').click(function() {
+    	event.preventDefault();
+    	var url = $(this).data('url');
+    	$('.preview').hide();
+    	window.location.replace(url);
+    });
+
+	$(document).on('click touch', '.openMore', function (){		
+		var title         = $(this).data('title');
+		var IMG           = $(this).data('img');
+		var Duration      = $(this).data('duration');
+		var Recomentation = $(this).data('recomentation');
+		var Sinopsis      = $(this).data('sinopsis');
+		var url           = $(this).data('url');
+
+		$("#moreMovieTitle").html(title);
+		$("#moreMovieIMG").attr('src', IMG);
+		$("#moreMovieDuration").html(Duration);
+		$("#moreMovieRecomentation").html(Recomentation);
+		$("#moreMovieSinopsis").html(Sinopsis);
+		$("#moreMovieSearch").attr('href', "https://www.google.es/#hl=es&amp;q=" + title);
+		$("#moreMovieURL").attr('href', url);
+
+		$("#moreMovie").modal('show');
+
+		return false;
+    });
+
+
+
+	// If #registro in link, open registrarse modal
+	if(window.location.href.indexOf('#registro') != -1) {
+		$('#signinfid').trigger('click');
+	}
+
+	// If #login in link, open login modal
+	if(window.location.href.indexOf('#login') != -1) {
+		$('#loginfid').trigger('click');
+	}
+
+
+});</script>
+
+		<!-- Hotjar Tracking Code for reservaentradas.com -->
+<script>
+
+  if(getCookie("RECookies") != ""){
+    (function(h,o,t,j,a,r){
+        h.hj=h.hj||function(){(h.hj.q=h.hj.q||[]).push(arguments)};
+        h._hjSettings={hjid:1782668,hjsv:6};
+        a=o.getElementsByTagName('head')[0];
+        r=o.createElement('script');r.async=1;
+        r.src=t+h._hjSettings.hjid+j+h._hjSettings.hjsv;
+        a.appendChild(r);
+    })(window,document,'https://static.hotjar.com/c/hotjar-','.js?sv=');
+  }
+</script>
+
+<header id="header" class="color_section no-print" style="opacity: 1; z-index:9998;">
+            <div class="container"><div class="row">
+                <div class="col-sm-12 mainmenu_wrap">
+               <!-- img class="no-opacity xmas_tree visible-xs" id="xmastree" src="https://www.reservaentradas.com/public/www/img/xmas_tree.png" alt="¡Feliz Navidad!" style="height:63px;display:inline-block;position:absolute;left:4px;padding-top:5px;">
+               <img class="no-opacity xmas_tree hidden-xs" id="xmastree" src="https://www.reservaentradas.com/public/www/img/xmas_tree.png" alt="¡Feliz Navidad!" style="height:63px;display:inline-block;float:left;padding-top:5px;" -->
+               <div class="col-md-4 col-sm-4 col-xs-4 mainmenu_wrap pull-left " style="margin-top:0px !important">
+                  <a class="navbar-brand pull-left" href="https://www.reservaentradas.com/">
+                    <img class="no-opacity logoimg" src="https://www.reservaentradas.com/public/www/img/logo_re2.png" alt="Logo ReservaEntradas" style="height:65px;padding-top:3px;">
+                  </a>
+                </div>
+
+
+
+                <div class="col-md-8 col-sm-8 col-xs-8 mainmenu_wrap pull-left" id="mainmenurs" style="margin-top:0px !important;padding-right:0px !important">
+
+                  <!-- <div class="dropdown pull-left lang-selector">
+                    <button class="btn dropdown-toggle"  style="background-color:#c60000;padding: 0px !important" type="button" id="dropdownMenu2" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                        <img style="margin-right:0px;border:1px solid #672d2d;" src="https://www.reservaentradas.com/public/www/img/flags/es.png" width="25">                        <span class="hidden-xs" style="margin-left:5px !important">Español</span>
+                        <span class="caret inlineblock-xs" style="display:none;"></span>
+
+                    </button>
+                    <ul class="dropdown-menu" aria-labelledby="dropdownMenu2" style="width:80px;z-index:999999 !important">
+                      <li data-code="es" class="dropdown-item lang" type="button" style="color:#333;font-weight: 900;padding:10px;cursor:pointer;"><img style="margin-right:0px;border:1px solid #672d2d;" src="https://www.reservaentradas.com/public/www/img/flags/es.png" width="25"> Español</li>
+                      <li data-code="ca" class="dropdown-item lang" type="button" style="color:#333;font-weight: 900;padding:10px;cursor:pointer;"><img style="margin-right:0px;border:1px solid #672d2d;" src="https://www.reservaentradas.com/public/www/img/flags/ca.png" width="25"> Català</li>
+                      <li data-code="ga" class="dropdown-item lang" type="button" style="color:#333;font-weight: 900;padding:10px;cursor:pointer;"><img style="margin-right:0px;border:1px solid #672d2d;" src="https://www.reservaentradas.com/public/www/img/flags/ga.png" width="25"> Galego</li>
+                      <li data-code="va" class="dropdown-item lang" type="button" style="color:#333;font-weight: 900;padding:10px;cursor:pointer;"><img style="margin-right:0px;border:1px solid #672d2d;" src="https://www.reservaentradas.com/public/www/img/flags/va.png" width="25"> Valencià</li>
+                      <li data-code="eu" class="dropdown-item lang" type="button" style="color:#333;font-weight: 900;padding:10px;cursor:pointer;"><img style="margin-right:0px;border:1px solid #672d2d;" src="https://www.reservaentradas.com/public/www/img/flags/eu.png" width="25"> Euskera</li>
+                      <li data-code="en" class="dropdown-item lang" type="button" style="color:#333;font-weight: 900;padding:10px;cursor:pointer;"><img style="margin-right:0px;border:1px solid #672d2d;" src="https://www.reservaentradas.com/public/www/img/flags/en.png" width="25"> English (UK)</li>
+                      <li data-code="us" class="dropdown-item lang" type="button" style="color:#333;font-weight: 900;padding:10px;cursor:pointer;"><img style="margin-right:0px;border:1px solid #672d2d;" src="https://www.reservaentradas.com/public/www/img/flags/us.png" width="25"> English (USA)</li>
+                      <li data-code="fr" class="dropdown-item lang" type="button" style="color:#333;font-weight: 900;padding:10px;cursor:pointer;"><img style="margin-right:0px;border:1px solid #672d2d;" src="https://www.reservaentradas.com/public/www/img/flags/fr.png" width="25"> French</li>
+                      <li data-code="al" class="dropdown-item lang" type="button" style="color:#333;font-weight: 900;padding:10px;cursor:pointer;"><img style="margin-right:0px;border:1px solid #672d2d;" src="https://www.reservaentradas.com/public/www/img/flags/al.png" width="25"> Deutsch</li>
+                      <li data-code="it" class="dropdown-item lang" type="button" style="color:#333;font-weight: 900;padding:10px;cursor:pointer;"><img style="margin-right:0px;border:1px solid #672d2d;" src="https://www.reservaentradas.com/public/www/img/flags/it.png" width="25"> Italiano</li>
+                    </ul>
+                  </div>  -->
+
+                <nav>
+
+                    <ul id="mainmenu" class="menu sf-menu responsive-menu superfish sf-js-enabled">
+                        <!-- Christmas tree -->
+                        <!-- li id="christmas-tree-container" onclick="openModalChristmas()" -->
+                        <!-- li id="christmas-tree-container">
+                          <a class="christmas-tree-container">
+                            <img class="bell" style="cursor: pointer; max-height:30px; margin-top: 0px; object-fit: contain;" src="https://www.reservaentradas.com/public/www/img/christmas-tree.png">
+                          </a>
+                        </li -->
+                        
+                        <li class=" active" id="iniciomenurs">
+                            <a href="https://www.reservaentradas.com/">INICIO</a>
+                        </li>
+                        <li class=" ">
+                                                       <a href="https://www.reservaentradas.com/cines">RECINTOS</a>
+                                                    </li>
+                        <li class=" ">
+                                                       <a href="https://www.reservaentradas.com/masquecine">MAS QUE CINE</a>
+                                                    </li>                        
+                        <!-- <li class="hide ">
+                            <a href="https://www.reservaentradas.com/teatros">TEATROS</a>
+                        </li>  -->
+
+                         
+                        <li>
+                          <a href="javascript:;" onclick="myFunction();" class="dropbtn" id ="dropdown-btn"><i class="fa fa-icon fa-globe"></i> ES</a>
+
+                          <div id="myDropdown" class="dropdown-content">
+                              <a data-code="es" class="lang" style="border-style: solid; border-width: 0px 0px 1px 0px;">Español (ES)</a>
+                              <a data-code="ca" class="lang" style="border-style: solid; border-width: 0px 0px 1px 0px;">Català (CA)</a>
+                              <a data-code="va" class="lang" style="">Valencià (VA)</a>
+                          </div>
+                        </li>
+                    </ul>
+
+                </nav>
+            </div>
+
+        </div></div>
+
+
+    </header>
+
+<style type="text/css">
+   @media only screen and (max-width: 635px) {
+    #iniciomenurs{
+      display: none;
+    }
+
+
+  }  
+  #mainmenu > #christmas-tree-container:hover, #christmas-tree-container a:hover, #christmas-tree-container img:hover, .christmas-tree-container:hover, #christmas-tree-container:hover{
+    background-color: transparent !important;
+    opacity: 1 !important;
+  }
+
+  .is-sticky .bell {
+    max-height: 30px !important;
+    width: 100% !important;
+    padding-right: 15px !important;
+    padding-left: 10px;
+  }
+.bell{
+  display:block;
+  width: 40px;
+  height: 40px;
+  font-size: 40px;
+  margin:50px auto 0;
+  color: #9e9e9e;
+  -webkit-animation: ring 4s .7s ease-in-out infinite;
+  -webkit-transform-origin: 50% 4px;
+  -moz-animation: ring 4s .7s ease-in-out infinite;
+  -moz-transform-origin: 50% 4px;
+  animation: ring 4s .7s ease-in-out infinite;
+  transform-origin: 50% 50%;
+  }
+
+  @-webkit-keyframes ring {
+  0% { -webkit-transform: rotateZ(0); }
+  1% { -webkit-transform: rotateZ(30deg); }
+  3% { -webkit-transform: rotateZ(-28deg); }
+  5% { -webkit-transform: rotateZ(34deg); }
+  7% { -webkit-transform: rotateZ(-32deg); }
+  9% { -webkit-transform: rotateZ(30deg); }
+  11% { -webkit-transform: rotateZ(-28deg); }
+  13% { -webkit-transform: rotateZ(26deg); }
+  15% { -webkit-transform: rotateZ(-24deg); }
+  17% { -webkit-transform: rotateZ(22deg); }
+  19% { -webkit-transform: rotateZ(-20deg); }
+  21% { -webkit-transform: rotateZ(18deg); }
+  23% { -webkit-transform: rotateZ(-16deg); }
+  25% { -webkit-transform: rotateZ(14deg); }
+  27% { -webkit-transform: rotateZ(-12deg); }
+  29% { -webkit-transform: rotateZ(10deg); }
+  31% { -webkit-transform: rotateZ(-8deg); }
+  33% { -webkit-transform: rotateZ(6deg); }
+  35% { -webkit-transform: rotateZ(-4deg); }
+  37% { -webkit-transform: rotateZ(2deg); }
+  39% { -webkit-transform: rotateZ(-1deg); }
+  41% { -webkit-transform: rotateZ(1deg); }
+
+  43% { -webkit-transform: rotateZ(0); }
+  100% { -webkit-transform: rotateZ(0); }
+  }
+
+  @-moz-keyframes ring {
+  0% { -moz-transform: rotate(0); }
+  1% { -moz-transform: rotate(30deg); }
+  3% { -moz-transform: rotate(-28deg); }
+  5% { -moz-transform: rotate(34deg); }
+  7% { -moz-transform: rotate(-32deg); }
+  9% { -moz-transform: rotate(30deg); }
+  11% { -moz-transform: rotate(-28deg); }
+  13% { -moz-transform: rotate(26deg); }
+  15% { -moz-transform: rotate(-24deg); }
+  17% { -moz-transform: rotate(22deg); }
+  19% { -moz-transform: rotate(-20deg); }
+  21% { -moz-transform: rotate(18deg); }
+  23% { -moz-transform: rotate(-16deg); }
+  25% { -moz-transform: rotate(14deg); }
+  27% { -moz-transform: rotate(-12deg); }
+  29% { -moz-transform: rotate(10deg); }
+  31% { -moz-transform: rotate(-8deg); }
+  33% { -moz-transform: rotate(6deg); }
+  35% { -moz-transform: rotate(-4deg); }
+  37% { -moz-transform: rotate(2deg); }
+  39% { -moz-transform: rotate(-1deg); }
+  41% { -moz-transform: rotate(1deg); }
+
+  43% { -moz-transform: rotate(0); }
+  100% { -moz-transform: rotate(0); }
+  }
+
+  @keyframes ring {
+  0% { transform: rotate(0); }
+  1% { transform: rotate(30deg); }
+  3% { transform: rotate(-28deg); }
+  5% { transform: rotate(34deg); }
+  7% { transform: rotate(-32deg); }
+  9% { transform: rotate(30deg); }
+  11% { transform: rotate(-28deg); }
+  13% { transform: rotate(26deg); }
+  15% { transform: rotate(-24deg); }
+  17% { transform: rotate(22deg); }
+  19% { transform: rotate(-20deg); }
+  21% { transform: rotate(18deg); }
+  23% { transform: rotate(-16deg); }
+  25% { transform: rotate(14deg); }
+  27% { transform: rotate(-12deg); }
+  29% { transform: rotate(10deg); }
+  31% { transform: rotate(-8deg); }
+  33% { transform: rotate(6deg); }
+  35% { transform: rotate(-4deg); }
+  37% { transform: rotate(2deg); }
+  39% { transform: rotate(-1deg); }
+  41% { transform: rotate(1deg); }
+
+  43% { transform: rotate(0); }
+  100% { transform: rotate(0); }
+}
+
+/*** VIDEO CHRISTMAS POPUP ***/
+#video-xmas {
+  width: 100%;
+}
+
+@media only screen and (min-width: 1025px) {
+  #modal-xmas-dialog {
+  width: 60%;
+}
+}
+
+</style>
+
+<!-- Modal Christmas -->
+<div class="modal fade" id="christmas-modal" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true" style="padding-top:40px !important; z-index: 999999;">
+  <div id="modal-xmas-dialog" class="modal-dialog">
+    <div class="modal-content" style="background-color: #051322">
+      <div class="modal-header" style="background:#c60000; color:#fff;">
+            <button type="button" class="close" data-dismiss="modal">×</button>
+            <h4 class="modal-title" id="myModalLabel" style="color:#fff; font-weight:bold;">Feliz Navidad</h4>
+          </div>
+      <div class="modal-body" align="center">
+        <video id="video-xmas" src="https://www.reservaentradas.com/public/www/img/reservaentradas-christmas-LOW.mp4" controls onloadstart="this.volume=0.5" type="video/mp4" playsinline onended="setTimeout(() => {document.querySelector('button.close').click();}, 2000);" onpause="var duracion = this.duration; var actual = this.currentTime; setTimeout(() => {document.querySelector('button.close').click();}, (duracion-actual)*1000); ">Este video no es compatible con tu navegador</video>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- -->
+
+<script>
+  function openModalChristmas(){
+    $('#video-xmas').get(0).play();
+    $('#christmas-modal').modal('show');
+  }
+  $("#christmas-modal").on('hide.bs.modal', function(){
+    $('#video-xmas').get(0).pause();
+    $('#video-xmas').get(0).currentTime = 0;
+  });
+
+  /*
+  $(window).on('load', function() {
+    if(getCookie("XmasVideo") != "") {
+    } else {
+      openModalChristmas()
+      setCookie("XmasVideo", 1, (1/24)) // 1 hour cookie Pop-up
+    }
+}); */
+</script>
+
+<!-- INIT App floating buttton -->
+<a href="#" onclick="javascript:openAppModal();return false;" class="floating-button">
+<i class="fa fa-mobile fa-2x my-floating-button"></i>
+</a>
+
+
+<style type="text/css">
+  .floating-button{
+    position:fixed;
+    width:60px;
+    height:60px;
+    bottom:30px;
+    right:30px;
+    background-color:#c60000;
+    color:#FFF;
+    border-radius:50px;
+    text-align:center;
+    box-shadow: 2px 2px 3px #c60000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1;
+    cursor:  pointer;
+  }
+
+
+  #app-modal{
+    left: initial !important;
+    top: initial !important;
+
+  }
+
+  #app-modal .modal-dialog{
+    margin-bottom: 0px !important;
+  }
+
+  #app-modal .modal-body{
+    padding: 0px !important;
+  }
+
+  #app-modal .modal-header{
+    border-bottom: 0px solid white !important;
+  }
+
+  #app-modal .modal-title{
+    margin:  revert !important;
+  }
+
+  #app-modal #banner-rs-app{
+    padding-top: 0px !important;
+  }
+
+  #app-modal #banner-rs-img-qr-container{
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+  }
+
+  #app-modal button.close{
+    font-size: 30px !important;
+  }
+
+  #app-modal #banner-rs-app{
+        width: 100%;
+        background-color: #C60100;
+        padding: 50px;
+        height: 550px;
+        overflow: hidden;
+
+      }
+
+  #app-modal #banner-rs-img-container{
+        flex-basis: 230px;
+        flex-grow: 0;
+        flex-shrink: 0;
+        height: 400px;
+
+      }
+  #app-modal #banner-rs-img{
+        height: 100%;
+        width: auto;
+        object-fit: contain
+      }
+
+  #app-modal #banner-rs-text-1, #banner-rs-text-2{
+        color: white !important;
+      }
+
+  #app-modal #banner-rs-text-1{
+        font-weight: 400;
+        font-size: 32px;
+        line-height: 1;
+      }
+
+
+  #app-modal #banner-rs-qr-container{
+        display: flex;
+        flex-direction: column;
+        margin-left: 50px;
+      }
+
+  #app-modal #banner-rs-qr-iphone, #app-modal #banner-rs-qr-android{
+        display: flex;
+        flex-direction: column;
+        padding-top:  25px;
+        align-items: center;
+        justify-content: center;
+      }
+
+
+  #app-modal #banner-rs-qr-iphone, #app-modal #banner-rs-qr-android{
+        max-width: 150px;
+
+      }
+
+
+  #app-modal #banner-rs-qr-iphone-qr, #app-modal #banner-rs-qr-android-qr{
+        margin-bottom: 10px; 
+        border-radius: 7px;       
+      }
+
+  #app-modal #banner-rs-qr-android-download-img, #app-modal #banner-rs-qr-iphone-download-img{
+        width: 120px;
+        max-height:  40px;
+      }
+
+      @media only screen and (max-width: 1024px) {
+        #app-modal #banner-rs-app{
+          flex-direction: column;
+        }
+
+        #app-modal #banner-rs-text-container{
+          display: flex;
+          flex-direction: column;
+          padding: 15px !important;
+          justify-content: center;
+          align-items: center;
+        }
+
+        #app-modal #banner-rs-text-container p{
+          text-align: center;
+        }
+
+        #app-modal #banner-rs-app{
+          height: auto !important;
+          margin-bottom: 0px !important;
+          padding: 20px 0px !important;
+        }
+
+        #app-modal #banner-rs-text-1{
+          line-height: 1.2 !important;
+          font-size: 30px !important;
+        }
+
+        #app-modal #banner-rs-qr-iphone, #app-modal #banner-rs-qr-android{
+        max-width: 150px;
+
+        }
+
+
+        #app-modal #banner-rs-qr-iphone-qr, #app-modal #banner-rs-qr-android-qr{
+          margin-bottom: 10px; 
+          border-radius: 7px;       
+        }
+
+
+        #app-modal #banner-rs-app{
+          margin-bottom: 50px;
+        }
+
+        #banner-rs-img-container {
+          flex-basis: initial  !important;
+        }
+
+        #banner-rs-qr-container{
+          margin-left: 10px !important;
+        }
+
+      }
+
+</style>
+
+<div class="modal fade" id="app-modal" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true" style="padding-top:40px !important; z-index: 999999;">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header" style="background:#c60000; color:#fff;">
+            <button type="button" class="close" data-dismiss="modal">×</button>
+            <h4 class="modal-title" id="myModalLabel" style="color:#fff; font-weight:bold;"></h4>
+          </div>
+      <div class="modal-body" align="center">
+        <div id="banner-rs-app">
+
+          <div id="banner-rs-text-container">
+            <p id="banner-rs-text-1">DESCARGA NUESTRA APP</p>
+            <p id="banner-rs-text-2">y consigue tus entradas más fácil y rápido que nunca</p>
+          </div>
+
+          <div id=banner-rs-img-qr-container>
+
+            <div id=banner-rs-img-container>
+              <img id="banner-rs-img" src="https://www.reservaentradas.com/public/www/img/iphonersapp.webp">
+            </div>
+            
+            <div id="banner-rs-qr-container">
+              <div id="banner-rs-qr-iphone">
+
+                <img id="banner-rs-qr-iphone-qr" src="https://chart.googleapis.com/chart?cht=qr&chl=https%3A%2F%2Fapps.apple.com%2Fus%2Fapp%2Freservaentradas%2Fid1623900353&chs=120x120&choe=UTF-8&chld=L|2">
+                <a target="_blank" rel="noopener noreferrer" id="banner-rs-qr-iphone-download-a" href="https://apps.apple.com/us/app/reservaentradas/id1623900353">
+                  <img id="banner-rs-qr-iphone-download-img" src="https://www.reservaentradas.com/public/www/img/as-badge.webp">
+                </a>
+              </div>
+              <div id="banner-rs-qr-android">
+                <img id="banner-rs-qr-android-qr" src="https://chart.googleapis.com/chart?cht=qr&chl=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dcom.icentersl.ReservaEntradas&chs=120x120&choe=UTF-8&chld=L|2">
+                <a target="_blank" rel="noopener noreferrer" id="banner-rs-qr-android-download-a" href="https://play.google.com/store/apps/details?id=com.icentersl.ReservaEntradas">
+                  <img id="banner-rs-qr-android-download-img" src="https://www.reservaentradas.com/public/www/img/gp-badge.webp">
+                </a>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function openAppModal(){
+    $('#app-modal').modal('show');
+  }
+</script>
+<!-- End App floating buttton -->
+		<meta name="geo.placename" content="Madrid">
+<section id="abovecontent" class="light_section" style="color:#333 !important;font-weight:700">
+        <div class="container">
+            <div class="row">
+                <div class="block col-sm-8">
+                    <ul class="breadcrumb">
+                        <li><a href="https://www.reservaentradas.com/" class="pathway"><i class="rt-icon-home"></i></a></li>
+                        <li><span>ENTRADAS</span></li>
+                        <li>
+                          <!-- <a href="https://www.reservaentradas.com/search/results?query=Madrid"> -->
+                            <span>Madrid                            <!-- </a> -->
+                          </li>
+                        <li><a href="https://www.reservaentradas.com/cine/madrid/callao/">CINES CALLAO</a></li>
+                    </ul>
+                </div>
+
+      <div class="col-md-4 col-sm-4 col-xs-12" style="margin-top:0px !important;">
+
+
+              </div>
+        </div>
+        </div>
+      <div class="clearfix"></div>
+    </section>
+
+      <!-- Cabecera personalizada para Echegaray y Gomis -->
+      
+       <!-- Cabecera normal -->
+<div class="img-fondo-cine" >
+
+    <div style="display: flex; flex-direction: row; align-items: center; justify-content: space-between; height: 100%; width: 100%;">
+
+        <!-- Columna 1: RESTON CINEMA y Valdemoro, Madrid -->
+        <div style="display: flex; flex-direction: column; margin-bottom: 40px; align-items: flex-start; justify-content: center;">
+
+            <h3 class="visible-xs title-cine-mobile"><strong>CINES CALLAO</strong></h3>
+            <h1 class="hidden-xs title-cine-big"><strong>CINES CALLAO</strong></h1>
+
+            
+            <div class="visible-xs" style="margin-bottom:10px"></div>
+
+            <p style="margin-bottom:-15px; padding-left:30px;">
+                <small style="font-size:14px; color:#ff0000;font-weight:500; text-transform:uppercase;">
+                    MADRID                </small>
+            </p>
+
+        </div>
+
+        <!-- Columna 2: Logo -->
+        
+    </div>
+
+</div>
+<!-- Termina cabecera normal -->
+    
+       <section id="middle" class="grey_section">
+
+
+        <div class="container" style="margin-top:-70px; overflow:hidden; min-height:450px;">
+
+            <div class="row">
+
+                              <div class="col-sm-10 col-xs-12">
+                 <div class="col-sm-12 col-xs-12 col-md-12" style="margin-top:0px;"> 
+                        <!-- Si indexEventos, cambiar texto -->
+                                                  <!-- Es Barco -->
+                                                      <!-- Es Cine -->
+                            <h2><strong>Sesiones</strong></h2>
+                            
+                        
+                                                                                  <p style="margin-bottom:25px !important;"> Toca en el título o <b>"Ver más"</b> para ver todas las sesiones.</p>
+                                            </div>
+                </div>
+                                
+
+                <div class="col-sm-2 hidden" align="right">
+                    <p class="change-view-text">Visualización</p>
+                    <div class="btn-group change-view-cines">
+                        <a href="?view=1" class="btn no-active tip" title="Cajas">
+                            <i class="glyphicon glyphicon-th-large"></i>
+                        </a>
+                        <a href="?view=2" class="btn active tip" title="Lista">
+                            <i class="glyphicon glyphicon-th-list"></i>
+                        </a>
+                    </div>
+                </div>
+
+
+            </div>
+
+            <div class="clearfix"></div>
+            <!-- <hr style="margin-bottom:-10px;"> -->
+
+            <div id="main-row" class="row" style="margin:0 !important;">
+            <div class="col-md-12" style="margin:0px !important;">
+              <p class="sesiones-guarderia-activas hide pull-left" style="margin:10px 0px !important;">
+              <i class="fa fa-info-circle tip popoverizable" popover-content="<span style='font-size:14px;'>Deja que cuidemos de los más pequeños por ti mientras disfrutas del mejor cine.</span>" popover-title="Pase con guardería" style="color:#C865D2" aria-hidden="true"></i>
+              <span class="label2-guarderia" style="font-size:18px;">Sesiones con guardería</span></p>
+
+              <p class="sesiones-madrugada-activas hide pull-left" style="margin:10px 0px;">
+              <i class="fa fa-info-circle tip popoverizable" style="color:#f4b042" aria-hidden="true" popover-content="<span style='font-size:14px;'>Las sesiones tendrán lugar en la noche del día en que aparecen.</span>" popover-title="Pase de madrugada"></i>
+              <span class="label2-madrugada" style="font-size:18px;">Sesiones de madrugada</span></p>
+              <div class="clearfix"></div>
+            </div>
+
+            <div class="col-md-8 col-sm-12 col-xs-12" style="min-height:500px;margin-top:0px !important;">
+                            <style type="text/css">
+                  @media (max-width: 767px) {
+                    .adjusted-v2 {
+                      min-height: initial !important;
+                      max-height: initial !important;
+                      height: auto !important;
+                    }
+                  }
+                  #sesiones-tab.nav-tabs li{
+                    width: 50%;
+                    text-align: center;
+                  }
+                </style>
+            <ul id="sesiones-tab" class="nav nav-tabs">
+              <li class="active"><a data-toggle="tab" href="#sesioneshoy">Sesiones para hoy</a></li>
+              <li><a data-toggle="tab" href="#sesionesproximamente">Próximamente</a></li>
+            </ul>
+            <div class="tab-content">
+              <div id="sesioneshoy" class="tab-pane fade in active">
+    
+                              <div class="list-movies">
+                <div class="movie row" style="border-radius: 5px;">
+            <div class="col-xxs-12 visible-xxs" style="display:none;">
+                <div class="title-movie-list points-space" style="font-weight:700;text-align: center;">
+                <a style="color:#333 !important;font-weight:400;" href="https://www.reservaentradas.com/sesiones/madrid/callao/historias-del-kronen/570/" title="Ver más sesiones">
+                     HISTORIAS DEL KRONEN                     </a>
+                </div>
+            </div>
+             <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4 col-xxs-5  caratula-cine" style="padding: 0px;padding-right:10px;margin-top:-15px;margin-left:-15px;">
+                 <a href="https://www.reservaentradas.com/sesiones/madrid/callao/historias-del-kronen/570/" title="Ver más sesiones">
+                 <img data-original="https://callao.reservaentradas.com/callao/obj/LCinesD_dat/eventos/JPg000bw.jpg" alt="Caratula HISTORIAS DEL KRONEN" class="lazy" width="100%" style="min-height:100px;min-width:100px;"/>
+                 </a>
+
+                 
+                 <div class="col-xs-12 col-sm-12 col-lg-12 col-md-12 no-padding margin-top-0" style="font-size:12px;font-weight: 900;text-align:center;">
+                                                            <a href="#sinopsis" onclick="sinopsis('Sexo, drogas y peligrosos desafíos a la muerte en las calles de Madrid. Kronen es la cervecería donde se reúne un grupo de amigos con pocas expectativas vitales, jóvenes que aprovechan la noche para vivir sus aventuras de la forma más excitante posible. Cualquier placer, ya sea la velocidad, la música o las drogas les sirve para exprimir las noches de verano intentando pasárselo bien hasta el alba. El líder natural es Carlos, un joven tan seductor como amoral que de forma constante reta las convenciones hasta llevar a todos al límite.', 'HISTORIAS DEL KRONEN')" title="Sinopsis">
+                        <div class="col-xs-12 col-md-12 col-sm-12 col-lg-12 no-padding margin-top-0" style="background-color:rgba(100,100,100,0.2);color:black !important;">
+                            <div class="col-xs-12 col-md-12 col-sm-12 col-lg-12 margin-top-0" style="padding:5px 10px";>
+                                <i class="fa fa-icon fa-book visible-xs" style="display:block;"></i>
+                                 <i class="fa fa-icon fa-book hidden-xs"></i> Sinopsis
+                            </div>
+                        </div>
+
+                    </a>
+                                     </div>
+
+                
+             </div>
+             <div class="col-lg-8 col-md-8 col-sm-8 col-xs-8 col-xxs-7" style="margin-top:0px !important;">
+
+                 <div class="title-movie-list points-space">
+                     <a class="xxs-hidden-2" href="https://www.reservaentradas.com/sesiones/madrid/callao/historias-del-kronen/570/" title="Ver más sesiones" style="color:#333 !important;font-weight:700;">
+                     HISTORIAS DEL KRONEN                     </a>
+                     <div class="clearfix"></div>
+                     <div class="calificacion-list pull-left" style="margin-top:15px;font-size:16px;">
+                        <span class="pull-left" style="margin-right:10px;"><i class="glyphicon glyphicon-time"></i> 97 min.
+                        </span>
+
+                         <span class="tip pull-left" title="No recomendado para menores de 18 años."><img style="vertical-align: top" src="https://www.reservaentradas.com/public/www/img/logos/5.jpg" width="19"> </span>
+
+                     </div>
+                 </div>
+                <div class="event-description-short xxs-hidden" >
+                    <p class="margin-mobile-left0 points-space-multiline" style="margin-top:10px;margin-bottom: 0px;margin-left:10px;"><b>
+                                                </b>
+
+                    </p>
+                </div>
+                <div class="sessions-access-fast sessions-list points-space bold col-md-12 col-xs-12">
+
+                                   
+                                                                                    <!-- If es un barco -->
+                                                                                            <div class="alert alert-info alert-small-xpress alert-no-sessions-today hidden-xs">No hay sesiones disponibles para hoy.
+                                                </div>
+                                             
+
+                                            <!-- If es un barco mobile-->
+                                                                                            <div class="alert alert-info alert-small-xpress alert-no-sessions-today visible-xs">Sin sesiones hoy.
+                                                </div>
+                                             
+
+                                        
+                                        <div class="col-lg-3 col-md-3 col-sm-3 col-xs-4 col-xxs-6" style="float:left; margin-top:10px !important;padding: 5px !important;">
+                                            <div class="margin-top-0 col-md-12 col-xs-12" style="padding:0px !important;"><span class="label-cinema label-vermas">Ver más</span></div>
+                                                                                            <a class="label vtadanger sesion tip popoverizable" href="https://www.reservaentradas.com/sesiones/madrid/callao/historias-del-kronen/570/" style="text-decoration:none;" id="info-sesion1" popover-content="Haz click para ver todas las sesiones del evento." popover-title="Ver todas las sesiones"><i class="fa fa-plus" aria-hidden="true"></i></a>
+                                                                                    </div>
+
+                                        <div class="clearfix"></div>
+
+                                        
+             </div>
+
+             </div>
+             <div class="clearfix"></div>
+
+             
+            </div>
+    
+  </div>
+                                    </div>
+                  <div id="sesionesproximamente" class="tab-pane fade">
+                    <section id="middle" class="light_section" style="padding-top: 0px !important;">
+                      <a name="proximamente" id="proximamente-tab"></a>
+                          <div class="" style="margin-bottom:-20px;">
+                                  <div class="row to_animate_child_blocks">
+
+                                  <div id="top-movies" class="row-fluid">
+
+                                  
+                                      <div class="col-sm-6 col-xs-12" style="margin-bottom:10px;">
+                                           <h5 class="points-space bold" style="background:#f5f5f5; padding:7px; color:#999; margin-bottom:-0px; border-bottom:5px solid #c60000">
+                                                      <a href="https://www.reservaentradas.com/sesiones/madrid/callao/vengadores-doomsday/567?proximamente=true&">
+                                                         VENGADORES: DOOMSDAY                                                      </a>
+                                                  </h5>
+                                          <a href="https://www.reservaentradas.com/sesiones/madrid/callao/vengadores-doomsday/567?proximamente=true&">
+                                              <img class="lazy img-movie-top adjusted adjusted-v2" data-original="https://callao.reservaentradas.com/callao/obj/LCinesD_dat/eventos/JPg000bt.jpg" >
+                                          </a>
+                                          <div class="clearfix"></div>
+                                      </div>
+                <!--                    -->
+                          
+
+
+                                  </div>
+
+
+                                  </div>
+                              </div>
+
+                      </section>
+                  </div>
+                </div>
+                          </div>
+
+
+                <div class="col-sm-12 col-md-4 col-xs-12 hidden-xs hidden-sm" style="padding:20px;">
+                <a name="info-cinema"></a>
+
+                <div id="sidebar-mobile" style="float:right;max-width: 300px;margin-left:20px !important;">
+                    <div class="info-cinema" style="padding:20px; background:#fff;  margin-top:30px; border-radius:5px">
+
+                    <div class="row">
+
+
+                    <div class="col-md-12 col-xs-12" style="padding-left: 20px;">
+
+                        <h4>CINES CALLAO</h4>
+                                                    <p style="margin-bottom:-0px; margin-top:20px;"><b>Plaza del Callao</b></p>
+                            <p>28018, Madrid</p>
+                            <p style="margin-top:-10px;"><b style="color:#ff0000">Madrid</b></p>
+                          
+                    </div>
+                    </div>
+
+                                        <div id="map-cinema" style="margin-left:-10px; margin-right:-10px; margin-bottom:-15px;">
+                        <iframe src="https://www.google.com/maps/embed/v1/place?key=AIzaSyBZcKepaMuG-uzPyinNQAAZPwvjKLaSoOE&amp;q=Plaza del Callao, 3, 28013 Madrid" width="100%" height="180" frameborder="0" style="border:0"></iframe>
+                    </div>
+                    
+                    
+                 <div class="row" style="margin-top:20px !important;margin:0px;">
+
+                                     
+                                                <div class="col-xs-6 col-md-12">
+                                <p style="font-size:11px; margin-bottom:-4px; margin-top:0px;">TELÉFONO DE INFORMACIÓN</p>
+                                <p><b style="color:#333; font-size:20px;">91 522 58 01</b></p>
+                                </div>
+                                <div class="clearfix"></div>
+                 
+
+
+                 <!-- Set web link -->
+                 
+                 <!-- Set Email link -->
+                                    <div class="col-xs-12">
+                      <p style="font-size:11px; margin-bottom: 0px;">EMAIL:</p>
+                      <a style="font-size:11px;" href='mailto:Info@cinescallao.es'><strong>Info@cinescallao.es</strong></a>
+                   </div>
+                  <div class="clearfix"></div>
+                 
+
+                  
+                 
+                <div id="fidelize-access-logged" class="login-fidelize hide" style="padding: 10px;
+background: #CFF9A9;
+border-radius: 5px;
+color: #34A328;
+ margin-top: 20px;
+font-size: 15px;
+line-height: 20px;">
+                       Has accedido como socio. Tus compras se asignarán a tu cuenta <b>.</b>
+                    </div>
+
+
+                    <div class="clearfix"></div>
+            </div>
+
+            
+          </div>
+
+        </div>
+
+       </div>
+
+            </div>
+
+        </div>
+    </section>
+
+
+      <section id="middle" class="light_section" style="margin-top:-20px;">
+      <a name="proximamente" id="proximamente"></a>
+          <div class="container" style="margin-bottom:-20px;">
+                  <div class="row to_animate_child_blocks">
+
+                  <div class="col-sm-12 col-xs-12 col-md-12" style="margin-top:-50px;">
+                          <h2><strong>Próximamente</strong></h2>
+                          <p style="margin-bottom:35px;">Próximas sesiones de los <b>CINES CALLAO</b> en <b>Madrid</b></p>
+                  </div>
+
+                  <div id="top-movies" class="row-fluid">
+
+                  
+                      <div class="col-lg-3 col-xs-4 col-xxs-6" style="margin-bottom:10px;">
+                           <h5 class="points-space bold" style="background:#f5f5f5; padding:7px; color:#999; margin-bottom:-0px; border-bottom:5px solid #c60000">
+                                      <a href="https://www.reservaentradas.com/sesiones/madrid/callao/vengadores-doomsday/567?proximamente=true&">
+                                         VENGADORES: DOOMSDAY                                      </a>
+                                  </h5>
+                          <a href="https://www.reservaentradas.com/sesiones/madrid/callao/vengadores-doomsday/567?proximamente=true&">
+                              <img class="lazy img-movie-top adjusted" data-original="https://callao.reservaentradas.com/callao/obj/LCinesD_dat/eventos/JPg000bt.jpg" >
+                          </a>
+                          <div class="clearfix"></div>
+                      </div>
+<!--                    -->
+          
+
+
+                  </div>
+
+
+                  </div>
+              </div>
+
+      </section>
+
+<section style="background-color:#f0f0f0;padding-top:20px;" class="visible-xs visible-sm">
+
+              <div id="" class="container">
+                <div class="info-cinema" style="padding:10px; background:#fff; border-radius:5px; margin-top:30px;">
+
+               <div class="row">
+                    <div class="col-md-12" style="margin-top:-10px;">
+
+                        <h4 >CINES CALLAO</h4>
+
+                                                <p style="margin-bottom:-0px; margin-top:20px;"><b>Plaza del Callao</b></p>
+                        <p>28018, Madrid</p>
+                        <p style="margin-top:-10px;"><b style="color:#ff0000">Madrid</b></p>
+                                            </div>
+
+                </div>
+                                        <div id="map-cinema" style="margin-left:-10px; margin-right:-10px; margin-bottom:-10px;">
+                        <iframe src="https://www.google.com/maps/embed/v1/place?key=AIzaSyBZcKepaMuG-uzPyinNQAAZPwvjKLaSoOE&amp;q=Plaza del Callao, 3, 28013 Madrid" width="100%" height="180" frameborder="0" style="border:0"></iframe>
+                    </div>
+                    
+                    <div class="clearfix"></div>
+
+               <div class="row">
+                  
+                                                <div class="col-xs-6">
+                                <p style="font-size:11px; margin-bottom:-4px; margin-top:15px;">TELÉFONO DE INFORMACIÓN</p>
+                                <p><b style="color:#333; font-size:20px;">91 522 58 01</b></p>
+                                </div>
+                 
+
+                 <!-- Set web link -->
+                 
+                 <!-- Set Email -->
+                                    <div class="col-xs-12">
+                      <p style="font-size:11px; margin-bottom: 0px;">EMAIL:</p>
+                      <a style="font-size:11px;" href='mailto:Info@cinescallao.es'><strong>Info@cinescallao.es</strong></a>
+                   </div>
+                 
+
+                </div>
+
+               </div>
+
+                
+                 
+                <div id="fidelize-access-logged" class="login-fidelize hide" style="padding: 10px;
+background: #CFF9A9;
+border-radius: 5px;
+color: #34A328;
+ margin-top: 20px;
+font-size: 15px;
+line-height: 20px;">
+                       Has accedido como socio. Tus compras se asignarán a tu cuenta <b></b>
+                    </div>
+                
+            </div>
+
+
+
+</section>
+<!-- modals-->
+<div class="modal hide fade" id="moviePop">
+  <div class="modal-header">
+    <button type="button" class="close" data-dismiss="modal">×</button>
+    <h3>Trailer de <strong id="movieTitle"></strong></h3>
+  </div>
+  <div class="modal-body">
+    <p>
+      <div id="contentMovie" align="center" style="margin-left:-10px; margin-right:-10px; margin-top:-20px; margin-bottom:-20px;">
+        <div id="ytapiplayer">
+          <img style="padding: 20px" src="https://www.reservaentradas.com/public/www/img/loading.gif"/>
+        </div>
+      </div>
+    </p>
+  </div>
+  <div class="modal-footer" style="padding-top:50xp;">
+    <i class="icon-film"></i> Puedes ver el video en <a id="movieURL" href="http://www.youtube.com/watch?v=DxbsXlECYds" target="_blank"><strong>Youtube</strong></a>
+  </div>
+</div>
+
+  <!-- Modal trailer -->
+    <div class="modal" id="trailer" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true" style="z-index:999999;">
+      <div class="modal-dialog">
+        <div class="modal-content">
+          <div class="modal-header" style="background:#c60000; color:#fff;">
+          <h4 class="modal-title points-space" id="myModalLabel" style="color:#fff; font-weight:bold;max-width:85%;display:inline-block !important;"></h4>
+
+          <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span></button>
+
+          Trailer. <span class="trailer-title" style="max-width:80%;"></span>.
+        </div>
+          <div class="modal-body">
+            <div class="title-iframe-youtube-movie"></div>
+            <div class="iframe-youtube"></div>
+            <div class="iframe-url"></div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+
+<!-- Modal Ver Video-->
+<div class="modal fade" id="moreMovie" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span></button>
+        <h4 class="modal-title" id="myModalLabel">Más información</h4>
+      </div>
+      <div class="modal-body">
+        <div class="span1">
+      <img class="img-rounded" style="border:1px #CCCCCC solid;" id="moreMovieIMG"/>
+    </div>
+    <div class="span5">
+      <p style="color:#999999; font-size:14px; margin-top:-8px;line-height:20px; ">
+        Duración: <strong id="moreMovieDuration"></strong>
+      </p>
+      <p style="color:#999999; font-size:14px; margin-top:-8px;line-height:20px; ">
+        <strong id="moreMovieRecomentation"></strong>
+      </p>
+      <p style="color:#999999; font-size:14px; margin-top:-8px;line-height:20px; ">
+        <a id="moreMovieSearch" target="_blank" href="">
+          <strong>Buscar información en Google</strong>
+        </a>
+      </p>
+    </div>
+    <div class="clearfix"></div>
+    <legend>Sinopsis</legend>
+    <p id="moreMovieSinopsis" style="line-height:20px; text-align: justify; margin-top: 15px; width: 90%; color: #999999; font-size: 12px"></p>
+      </div>
+      <div class="modal-footer">
+        <button aria-hidden="true" data-dismiss="modal" class="btn">Cerrar</button>
+    <a title="Más días" id="moreMovieURL" href="" class="btn btn-danger"><i class="icon-shopping-cart icon-white"></i> <b>Comprar entradas</b></a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Fidelize Login-->
+<div class="modal fade" id="fidelize" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true" style="margin-top:80px !important">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header" style="background:#c60000; color:#fff;">
+            <h4 class="modal-title" id="myModalLabel" style="color:#fff; font-weight:bold;">Accede a fidelize</h4>
+          </div>
+      <div class="modal-body" align="center">
+        Cargando...
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Fidelize Registro-->
+<div class="modal fade" id="fidelize-registro" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header" style="background:#c60000; color:#fff;">
+            <h4 class="modal-title" id="myModalLabel" style="color:#fff; font-weight:bold;">Accede a fidelize</h4>
+          </div>
+      <div class="modal-body" align="center">
+        Cargando...
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Ver sinopsis-->
+<div class="modal fade" id="sinopsis" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true" style="margin-top:60px;">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header" style="background:#c60000; color:#fff;">
+          <h4 class="modal-title points-space" id="myModalLabel" style="color:#fff; font-weight:bold;max-width:85%;display:inline-block !important;"></h4>
+
+          <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span></button>
+
+          Sinopsis <span class="sinopsis-title" style="max-width:80%;"></span>.
+        </div>
+      <div class="modal-body sinopsis-container" align="center">
+        Cargando...
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<script>
+
+/*$('a').on('click', function(e){
+    if ($(this).attr('data-toggle') == 'modal') {
+      e.preventDefault();
+      $($(this).attr('data-target')).modal('show').find('.modal-body').load($(this).attr('href'));
+    }
+});*/
+
+</script>
+
+
+
+
+        <script src="https://www.reservaentradas.com/public/www/js/vendor/grid.js"></script>
+        <script src="https://www.reservaentradas.com/public/www/js/plugins.js"></script>
+        <script src="https://www.reservaentradas.com/public/www/js/main.js"></script>
+
+<script type="text/javascript">
+  // When hiding modal and user is logged in, reload page
+  $("#fidelize").on("hidden.bs.modal", function () {
+    var cookies = document.cookie;
+    if(cookies.indexOf("fidelize-user") !== -1){
+        location.reload();
+    }
+  });
+
+</script>
+
+		<footer id="footer" class="darkgrey_section bg_image no-print">
+        <div class="container">
+            <div class="row to_animate_child_blocks">
+              
+
+                 <div class="block widget_tweet col-md-3 col-sm-3 animated fadeInRight">
+
+                    <h3>ReservaEntradas</h3>
+                   <ul class="footer-links">
+                        <li><a href="https://www.reservaentradas.com/empresa">¿Qué es ReservaEntradas?</a></li>
+                        <!--
+                            Supresión indicada por FM de AUDIDAT
+                            27/03/2024 Lo volvemos a poner por petición de BUSINESSADAPTER       
+                        -->                            
+                            <li><a href="https://www.reservaentradas.com/empresa/legal">Aviso Legal</a></li>
+
+                        <li><a href="https://www.reservaentradas.com/empresa/privacidad">Política de privacidad</a></li>
+                        <li><a href="https://www.reservaentradas.com/empresa/seguridad">Política de Seguridad</a></li>
+                        <li><a href="https://www.reservaentradas.com/empresa/terminos">Términos y condiciones</a></li>
+                        <li><a href="https://www.reservaentradas.com/empresa/cookies">Cookies</a></li>
+                        <!--<li><a href="https://www.reservaentradas.com/empresa/compromisocorporativo">Compromiso corporativo</a></li>-->
+                        <!--<li><a href="https://www.reservaentradas.com/empresa/ayuda">Ayuda</a></li>-->
+                    </ul>
+
+                </div>
+
+
+                <div class="block widget_tweet col-md-3 col-sm-3 animated fadeInRight">
+
+                    <h3>Sobre nosotros</h3>
+                    <ul class="footer-links">
+                        <li><a href="https://www.icentersl.es/" target="_blank">Quiénes somos</a></li>
+                        <!-- <li><a href="https://www.reservaentradas.com/empresa/faq">Preguntas frecuentes</a></li> -->
+                        <li><a href="https://www.reservaentradas.com/empresa/contacto">Contacto</a></li>
+                    </ul>
+
+                </div>
+
+                <div class="block widget_tweet col-md-6 col-sm-6 animated fadeInRight" style="text-align:center; position: relative;">
+                     <!-- <h3 style="text-align:left !important;">Nuestros partners</h3> -->
+                        <div class="row">
+                            <div class="col-md-4 col-sm-12" style="padding-top: 5px;">
+                                                                <a href="http://www.mecd.gob.es/cultura-mecd/areas-cultura/cine/el-icaa.html"> <img src="https://www.reservaentradas.com/public/www/img/ICAA.png" style="max-width:175px;min-width:100px;"></a>
+                            </div>
+
+                            <div class="col-md-4 col-sm-12" style="padding-top: 5px;">
+                                <a href="http://icec.gencat.cat/ca/inici"> <img src="https://www.reservaentradas.com/public/www/img/ICEC.png" style="max-width:125px;min-width:100px;"></a>
+                            </div>
+
+                            <div class="col-md-4 col-sm-12 col-xs-12" style="padding-top: 5px;">
+                                <a href="https://www.comscore.com/"><img src="https://www.reservaentradas.com/public/www/img/comscore-logo.png" style="max-width:125px;min-width:100px; margin: 10px; margin-top: 15px;"></a>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <!--
+                            <div class="col-md-4 col-sm-12 col-xs-12" style="padding-top: 5px;">
+                                <a href="https://showtimeanalytics.com/"><img src="https://www.reservaentradas.com/public/www/img/showtimeAnalytics.png" style="max-width:125px;min-width:100px;"></a>
+                            </div>
+                            -->
+
+                            <div class="col-md-4 col-sm-12 col-xs-12" style="padding-top: 5px;">
+                                <a href="https://businessadapter.es/certificaciones/web-reserva-entradas/"> <img src="https://www.reservaentradas.com/public/www/img/b-a2025.jpg" style="max-width:125px;max-height:125px;border-radius: 12.5px;"></a>
+                            </div>
+
+                            <div class="col-md-4 col-sm-12 col-xs-12" style="padding-top: 5px;">
+                                <a href="https://www.reservaentradas.com/empresa/seguridad"> <img src="https://www.reservaentradas.com/public/www/img/ENS_BASICA_RD311-2022.png" style="max-width:125px;max-height:125px;border-radius: 12.5px;"></a>
+                            </div>
+                            
+                            
+                                                       
+                        </div>
+                                                 
+
+                            
+                </div>
+                
+            </div>
+        </div>
+    </footer>
+
+    <section id="copyright" class="light_section">
+        <div class="container">
+            <div class="row">
+
+                <div class="col-sm-6" style="font-size:15px;">
+                    © Copyright - ICenter S.L 2026, ReservaEntradas
+                </div>
+                                    
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <div class="preloader">
+        <div class="preloaderimg"></div>
+    </div>
+
+    
+
+    <!-- Modal Provincias -->
+   <!-- && $web->localhost() != true -->
+
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orestbida/cookieconsent@3.0.1/dist/cookieconsent.css">
+<!-- Inclusión directa del script -->
+<script type="module">
+    import 'https://cdn.jsdelivr.net/gh/orestbida/cookieconsent@3.0.1/dist/cookieconsent.umd.js';
+    
+    function syncConsent() {
+        var a = CookieConsent.acceptedCategory('analytics') ? 'granted' : 'denied';
+        var m = CookieConsent.acceptedCategory('marketing') ? 'granted' : 'denied';
+        gtag('consent', 'update', {
+            analytics_storage: a, ad_storage: m, ad_user_data: m, ad_personalization: m
+        });
+        dataLayer.push({ event: 'consent_updated' });
+    }
+
+    CookieConsent.run({
+        guiOptions: {
+            consentModal: {
+                layout: "bar inline",
+                position: "bottom",
+                equalWeightButtons: true,
+                flipButtons: false
+            },
+            preferencesModal: {
+                layout: "box",
+                position: "right",
+                equalWeightButtons: true,
+                flipButtons: false
+            }
+        },
+        categories: {
+            necessary: {
+                readOnly: true
+            },
+            analytics: {},
+            marketing: {}
+        },
+        language: {
+            default: "es",
+            translations: {
+                es: {
+                    consentModal: {
+                        title: "Información básica sobre Cookies",
+                        description: "Utilizamos cookies propias y de terceros que nos ofrecen datos estadísticos y hábitos de navegación de los usuarios; esto nos ayuda a mejorar nuestros contenidos y servicios, incluso mostrar publicidad relacionada con las preferencias de los usuarios. Puede activar estas cookies pulsando el botón “Aceptar cookies”. Si prefiere mantener desactivadas estas cookies, pulse el botón “Rechazar cookies”. Incluso puede activar y desactivar las que prefiera pulsando el botón “Personalizar cookies”. Más información en nuestra <a href=\"/empresa/cookies\">Política de Cookies</a>",
+                        closeIconLabel: "",
+                        acceptAllBtn: "Aceptar cookies",
+                        acceptNecessaryBtn: "Rechazar cookies",
+                        showPreferencesBtn: "Gestionar preferencias",
+                        footer: ""
+                    },
+                    preferencesModal: {
+                        title: "Preferencias de Consentimiento",
+                        closeIconLabel: "Cerrar modal",
+                        acceptAllBtn: "Aceptar todo",
+                        acceptNecessaryBtn: "Rechazar todo",
+                        savePreferencesBtn: "Guardar preferencias",
+                        serviceCounterLabel: "Servicios",
+                        sections: [
+                            {
+                                title: "Uso de Cookies",
+                                description: "Utilizamos cookies propias y de terceros que nos ofrecen datos estadísticos y hábitos de navegación de los usuarios; esto nos ayuda a mejorar nuestros contenidos y servicios, incluso mostrar publicidad relacionada con las preferencias de los usuarios."
+                            },
+                            {
+                                title: "Cookies Técnicas Necesarias <span class=\"pm__badge\">Siempre Habilitado</span>",
+                                description: "Las cookies técnicas son estrictamente necesarias para que nuestra página web funcione y puedas navegar por la misma. Este tipo de cookies son las que, por ejemplo, nos permiten identificarte, darte acceso a determinadas partes restringidas de la página si fuese necesario, o recordar diferentes opciones o servicios ya seleccionados por ti, como tus preferencias de privacidad. Por ello, <strong>están activadas por defecto, no siendo necesaria tu autorización al respecto</strong>.\n</br></br>\nA través de la configuración de tu navegador, puedes bloquear o alertar de la presencia de este tipo de cookies, si bien dicho bloqueo afectará al correcto funcionamiento de las distintas funcionalidades de nuestra página web.",
+                                linkedCategory: "necessary"
+                            },
+                            {
+                                title: "Cookies de Análisis",
+                                description: "Son aquellas que, tratadas por nuestra entidad o por terceros, nos permiten cuantificar el número de usuarios y así realizar la medición y análisis estadístico de la utilización que hacen los usuarios del servicio ofertado. Para ello se analiza su navegación en nuestra página web con el fin de mejorar la oferta de productos o servicios que le ofrecemos.",
+                                linkedCategory: "analytics"
+                            },
+                            {
+                                title: "Cookies Publicitarias",
+                                description: "Son aquellas que, tratadas por nosotros o por terceros, nos permiten analizar los hábitos de navegación del usuario en Internet para que podamos mostrarle publicidad relacionada con su perfil de navegación.",
+                                linkedCategory: "marketing"
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        onFirstConsent: ({cookie}) => {
+            //console.log(cookie);
+            if(cookie.categories.length > 1){
+                //console.log("también otras cookies");
+                removeCookies();
+                checkCookie();
+            }else{
+                //console.log("solo técnicas");
+                removeCookies();
+                checkCookie2();
+            }
+        },
+        onChange: ({cookie, changedCategories, changedServices}) => {
+            //console.log(cookie);
+            if(cookie.categories.length > 1){
+                //console.log("también otras cookies");
+                checkCookie();
+            }else{
+                //console.log("solo técnicas");
+                removeCookies();
+                checkCookie2();
+            }
+        },
+        onConsent: syncConsent,
+        onChange: syncConsent
+    });
+</script>
+    
+
+<!-- Global site tag (gtag.js) - Google Analytics -->
+<!-- script async src="https://www.googletagmanager.com/gtag/js?id=UA-31966-1"></script -->
+<script>
+    /*if(getCookie("RECookies") != ""){
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+
+        gtag('config', 'UA-31966-1');
+
+        // Crea objeto de seguimiento independiente
+        gtag('create', 'UA-31966-1', 'auto', 'reservaentradas');
+        gtag('reservaentradas.send', 'event', 'ReservaEntradas', 'Llega a la página', 'pageview');
+    }*/
+</script>
+
+
+
+<!-- Inserciones B  página I -->
+
+
+	</body>
+</html>

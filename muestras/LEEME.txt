@@ -1,0 +1,16 @@
+Muestras de páginas de cines (temporal), descargadas con curl.exe -L --compressed y UA de Chrome 130, bytes sin tocar.
+Fecha: 2026-12-09 (hora de Madrid, +0100).
+
+archivo | estado HTTP | tamaño | URL | hora
+callao_cartelera.html | HTTP 200 | 295302 bytes | https://cinescallao.es/cartelera-de-cine/ | 2026-12-09 02:55:37 +0100
+callao_home.html | HTTP 200 | 334960 bytes | https://cinescallao.es/ | 2026-12-09 02:55:40 +0100
+reservaentradas_callao.html | HTTP 200 | 83356 bytes | https://www.reservaentradas.com/cine/madrid/callao | 2026-12-09 02:55:41 +0100
+pce_encartel.html | HTTP 200 | 1044845 bytes | https://www.pcineestudio.es/en-cartel | 2026-12-09 02:55:45 +0100
+sensacine_E0566.html | HTTP 200 | 256330 bytes | https://www.sensacine.com/cines/cine/E0566/ | 2026-12-09 02:55:46 +0100
+sensacine_E0146.html | HTTP 200 | 247787 bytes | https://www.sensacine.com/cines/cine/E0146/ | 2026-12-09 02:55:47 +0100
+sensacine_E0792.html | HTTP 200 | 245076 bytes | https://www.sensacine.com/cines/cine/E0792/ | 2026-12-09 02:55:49 +0100
+artistic_events.json | HTTP 200 | 127834 bytes | https://artisticmetropol.es/wp-json/tribe/events/v1/events?per_page=50 | 2026-12-09 02:55:52 +0100
+artistic_calendario.html | HTTP 200 | 615778 bytes | https://artisticmetropol.es/calendario-de-sesiones/ | 2026-12-09 02:55:56 +0100
+callao_pelicula.html | HTTP 200 | 248868 bytes | https://cinescallao.es/club-kid/ (primer enlace de película de la cartelera) | 2026-12-09 02:56:22 +0100
+
+sensacine_E0566_dia2.html: NO descargado. La tira de días de SensaCine usa enlaces ofuscados en la clase (base64 de /cines/cine/E0566/) con un fragmento #shwt_date=AAAA-MM-DD (p. ej. #shwt_date=2026-12-10); el fragmento no llega al servidor y los horarios del otro día se cargan por JavaScript (XHR, bajo /_/), así que no hay URL de página normal para otro día.
