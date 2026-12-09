@@ -5,6 +5,7 @@ import '../format.dart';
 import '../home/film_cell.dart';
 import '../../data/tickets.dart';
 import '../theme.dart';
+import '../tickets/ticket_add.dart';
 import '../tickets/ticket_screen.dart';
 import '../widgets/glyphs.dart';
 import '../widgets/poster.dart';
@@ -51,9 +52,16 @@ class FavoritesView extends StatelessWidget {
       key: const PageStorageKey('favorites'),
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
-        // Mis entradas: solo aparece cuando hay alguna guardada (se añaden desde la ficha).
+        // Mis entradas: «+ Añadir» lee un PDF y busca su pase; también se añaden desde la ficha.
+        SliverToBoxAdapter(
+          child: _SectionBar(
+            'Mis entradas',
+            tickets.isEmpty ? '' : '${tickets.length}',
+            action: '+ Añadir',
+            onAction: () => pickAndAddTicket(context, model, gallery: false),
+          ),
+        ),
         if (tickets.isNotEmpty) ...[
-          SliverToBoxAdapter(child: _SectionBar('Mis entradas', '${tickets.length}')),
           SliverList.builder(
             itemCount: tickets.length,
             itemBuilder: (context, i) => TicketRow(ticket: tickets[i], now: now, onTap: () => openTicket(tickets[i])),
@@ -105,20 +113,43 @@ class FavoritesView extends StatelessWidget {
 
 /// Rótulo de sección de la pestaña: nombre a la izquierda y cuántas hay a la derecha.
 class _SectionBar extends StatelessWidget {
-  const _SectionBar(this.label, this.count);
+  const _SectionBar(this.label, this.count, {this.action, this.onAction});
   final String label;
   final String count;
+
+  /// Botón de texto a la derecha («+ Añadir»).
+  final String? action;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       height: 40,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.only(left: 16, right: action == null ? 16 : 0),
       decoration: const BoxDecoration(border: Border(bottom: hairline)),
       child: Row(
         children: [
-          Expanded(child: MonoText(label, color: AppColors.cream)),
-          MonoText(count),
+          Expanded(child: MonoText(count.isEmpty || action == null ? label : '$label · $count', color: AppColors.cream)),
+          if (action == null)
+            MonoText(count)
+          else
+            Semantics(
+              button: true,
+              label: 'Añadir una entrada desde un archivo',
+              excludeSemantics: true,
+              child: GestureDetector(
+                key: const ValueKey('ticket-add-file'),
+                behavior: HitTestBehavior.opaque,
+                onTap: onAction,
+                child: SizedBox(
+                  height: 40,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Center(child: MonoText(action!, color: AppColors.amber)),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

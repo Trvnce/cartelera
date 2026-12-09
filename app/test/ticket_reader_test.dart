@@ -1,0 +1,103 @@
+// Lectura del texto de una entrada (formatos genéricos) y enlace con la cartelera.
+
+import 'package:cartelera/data/model.dart';
+import 'package:cartelera/data/ticket_reader.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Session _s(String title, DateTime start, String cinema, {String? room}) =>
+    Session(source: 'test', cinema: cinema, title: title, start: start, room: room);
+
+void main() {
+  final now = DateTime(2026, 12, 9, 16, 30);
+
+  test('entrada con rótulos: fecha, hora, sala, fila y butacas', () {
+    final r = parseTicketText('''
+GOLEM MADRID
+Película: Fatherland (VOSE)
+Fecha de compra: 08/12/2026 21:14
+Fecha: 09/12/2026   Hora: 19:00
+Sala 2
+Fila 7 Butaca 8
+Fila 7 Butaca 9
+Localizador: K7Q2-4418
+''', now);
+    expect(r.title, 'Fatherland (VOSE)');
+    expect(r.date, DateTime(2026, 12, 9));
+    expect((r.hour, r.minute), (19, 0));
+    expect(r.room, 'Sala 2');
+    expect(r.seats, 'Fila 7 · 8 y 9');
+    expect(r.count, 2);
+  });
+
+  test('fecha escrita con el mes, sin año, y hora con «h»', () {
+    final r = parseTicketText('''
+Cines Embajadores
+FALLEN ANGELS
+Sábado 12 de diciembre · 22.30 h
+SALA 1 · FILA 4 · BUTACAS 11, 12 y 13
+3 entradas
+Pedido realizado el 9 dic 2026 a las 10:02
+''', now);
+    expect(r.date, DateTime(2026, 12, 12));
+    expect((r.hour, r.minute), (22, 30));
+    expect(r.room, 'Sala 1');
+    expect(r.seats, 'Fila 4 · 11, 12 y 13');
+    expect(r.count, 3);
+  });
+
+  test('sin año, en enero: la fecha es del año que viene', () {
+    final r = parseTicketText('Sesión: 3 ene 20:15\nSala Azcona\nAsiento 5', now);
+    expect(r.date, DateTime(2027, 1, 3));
+    expect(r.room, 'Sala Azcona');
+    expect(r.seats, 'Butaca 5');
+    expect(r.count, 1);
+  });
+
+  test('varias filas, forma corta y número de entradas sin butaca', () {
+    expect(parseTicketText('F7 B8\nF7 B9\nF8 B1', now).seats, 'Fila 7 · 8 y 9 / Fila 8 · 1');
+    final r = parseTicketText('Entrada general\n2 entradas\n10/12/2026 18:00', now);
+    expect(r.seats, isNull);
+    expect(r.count, 2);
+  });
+
+  test('texto sin nada reconocible', () {
+    expect(parseTicketText('Gracias por su visita', now).isEmpty, isTrue);
+  });
+
+  group('enlace con la cartelera', () {
+    final sessions = [
+      _s('Fatherland', DateTime(2026, 12, 9, 19), 'Golem Madrid', room: 'Sala 2'),
+      _s('Fatherland', DateTime(2026, 12, 9, 21, 30), 'Golem Madrid'),
+      _s('Fatherland', DateTime(2026, 12, 10, 16, 45), 'Cines Embajadores'),
+      _s('Cold War', DateTime(2026, 12, 9, 19), 'Cine Estudio · Círculo de Bellas Artes'),
+      _s('Ordet', DateTime(2026, 12, 9, 19), 'Golem Madrid'),
+    ];
+
+    test('día, hora, cine y título: un solo pase', () {
+      final r = parseTicketText('GOLEM MADRID\nFATHERLAND\n09/12/2026 19:00\nSala 2 Fila 7 Butaca 8', now);
+      final m = matchTicket(r, sessions)!;
+      expect(m.session, same(sessions[0]));
+      expect(m.score, 14);
+    });
+
+    test('con el título cortado decide el cine… y si dos pases empatan no elige', () {
+      // Mismo cine, día y hora para Fatherland y Ordet: sin título no se puede saber.
+      expect(matchTicket(parseTicketText('Golem Madrid\n09/12/2026 19:00', now), sessions), isNull);
+      // Con el cine de Cold War sí hay uno solo.
+      final m = matchTicket(parseTicketText('Círculo de Bellas Artes - Cine Estudio\n9 dic 2026 19:00h', now), sessions);
+      expect(m?.session.title, 'Cold War');
+    });
+
+    test('sin cine ni título no enlaza aunque coincidan día y hora', () {
+      expect(matchTicket(parseTicketText('10/12/2026 16:45', now), sessions), isNull);
+    });
+
+    test('desde la ficha basta el día y la hora, o que solo haya un pase', () {
+      final film = sessions.where((s) => s.title == 'Fatherland').toList();
+      final r = parseTicketText('Fecha 09/12/2026 Hora 21:30', now);
+      expect(matchTicket(r, film, sameFilm: true)?.session, same(sessions[1]));
+      expect(matchTicket(parseTicketText('sin datos', now), [sessions[3]], sameFilm: true)?.session, same(sessions[3]));
+      expect(matchTicket(parseTicketText('sin datos', now), film, sameFilm: true), isNull);
+    });
+  });
+}

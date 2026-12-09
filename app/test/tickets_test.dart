@@ -6,11 +6,13 @@ import 'dart:io';
 import 'package:cartelera/data/model.dart';
 import 'package:cartelera/data/repository.dart';
 import 'package:cartelera/data/sources/source.dart';
+import 'package:cartelera/data/ticket_reader.dart';
 import 'package:cartelera/data/tickets.dart';
 import 'package:cartelera/ui/app_model.dart';
 import 'package:cartelera/ui/screens/catalog_view.dart';
 import 'package:cartelera/ui/screens/film_screen.dart';
 import 'package:cartelera/ui/theme.dart';
+import 'package:cartelera/ui/tickets/ticket_edit_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -194,7 +196,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('MIS ENTRADAS'), findsOneWidget);
+      expect(find.text('MIS ENTRADAS · 1'), findsOneWidget);
+      expect(find.text('+ AÑADIR'), findsOneWidget);
       expect(find.textContaining('2 ENTRADAS'), findsOneWidget);
       await tester.tap(find.byType(TicketRow));
       await tester.pumpAndSettle();
@@ -243,6 +246,23 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('ELEGIR ARCHIVO').hitTestable(), findsOneWidget);
+
+      // Revisar: lo leído del PDF llega ya escrito y marcado.
+      await tester.pumpWidget(app(TicketEditScreen(
+        model: model,
+        title: mine.title,
+        session: mine,
+        bytes: _png,
+        fileName: 'entradas.pdf',
+        read: parseTicketText('Sala 3\nFila 7 Butaca 8\nFila 7 Butaca 9', DateTime.now()),
+        found: true,
+      )));
+      await tester.pumpAndSettle();
+      expect(find.text('PASE ENCONTRADO EN LA CARTELERA'), findsOneWidget);
+      expect(find.text('Sala 3'), findsOneWidget);
+      expect(find.text('Fila 7 · 8 y 9'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+      expect(find.text('LEÍDO'), findsNWidgets(3));
     });
   }
 }

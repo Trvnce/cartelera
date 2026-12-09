@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/model.dart';
+import '../../data/ticket_reader.dart';
 import '../app_model.dart';
 import '../format.dart';
 import '../theme.dart';
@@ -14,14 +15,23 @@ class TicketEditScreen extends StatefulWidget {
   const TicketEditScreen({
     super.key,
     required this.model,
-    required this.film,
+    required this.title,
     required this.session,
     required this.bytes,
     required this.fileName,
+    this.read,
+    this.found = false,
   });
 
   final AppModel model;
-  final Film film;
+  /// Título de la película, como sale en la cartelera.
+  final String title;
+
+  /// Lo leído de la entrada (PDF): rellena la sala, las butacas y cuántas son.
+  final TicketRead? read;
+
+  /// El pase lo ha encontrado la app en la cartelera (no viene de una ficha).
+  final bool found;
   final Session session;
   final Uint8List bytes;
   final String fileName;
@@ -32,10 +42,12 @@ class TicketEditScreen extends StatefulWidget {
 
 class _TicketEditScreenState extends State<TicketEditScreen> {
   late final _room = TextEditingController(
-    text: widget.session.room?.trim() ?? '',
+    text: widget.read?.room ?? widget.session.room?.trim() ?? '',
   );
-  final _seats = TextEditingController();
-  final _count = TextEditingController(text: '1');
+  late final _seats = TextEditingController(text: widget.read?.seats ?? '');
+  late final _count = TextEditingController(
+    text: '${widget.read?.count ?? 1}',
+  );
   bool _saving = false;
 
   @override
@@ -54,7 +66,7 @@ class _TicketEditScreenState extends State<TicketEditScreen> {
     try {
       final t = await widget.model.tickets.add(
         session: widget.session,
-        title: widget.film.title,
+        title: widget.title,
         bytes: widget.bytes,
         fileName: widget.fileName,
         room: _room.text,
@@ -130,13 +142,15 @@ class _TicketEditScreenState extends State<TicketEditScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const MonoText(
-                        'Enlazada con este pase',
+                      MonoText(
+                        widget.found
+                            ? 'Pase encontrado en la cartelera'
+                            : 'Enlazada con este pase',
                         color: AppColors.amber,
                       ),
                       const SizedBox(height: 7),
                       Text(
-                        widget.film.title.toUpperCase(),
+                        widget.title.toUpperCase(),
                         style: AppType.tight(
                           24,
                           weight: 600,
@@ -161,22 +175,31 @@ class _TicketEditScreenState extends State<TicketEditScreen> {
                     border: Border(bottom: hairline),
                   ),
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-                  child: const MonoText(
-                    'Escribe la sala y las butacas tal como salen en la entrada.',
+                  child: MonoText(
+                    widget.read == null || widget.read!.isEmpty
+                        ? 'Escribe la sala y las butacas tal como salen en la entrada.'
+                        : 'Leído del PDF. Revisa los datos y corrige lo que haga falta.',
                     maxLines: 3,
                   ),
                 ),
-                _Field(label: 'Sala', controller: _room, hint: 'Sala 2'),
+                _Field(
+                  label: 'Sala',
+                  controller: _room,
+                  hint: 'Sala 2',
+                  read: widget.read?.room != null,
+                ),
                 _Field(
                   label: 'Butacas',
                   controller: _seats,
                   hint: 'Fila 7 · 8 y 9',
+                  read: widget.read?.seats != null,
                 ),
                 _Field(
                   label: 'Entradas',
                   controller: _count,
                   hint: '1',
                   number: true,
+                  read: widget.read?.count != null,
                 ),
                 Container(
                   decoration: const BoxDecoration(
@@ -247,11 +270,15 @@ class _Field extends StatelessWidget {
     required this.controller,
     required this.hint,
     this.number = false,
+    this.read = false,
   });
   final String label;
   final TextEditingController controller;
   final String hint;
   final bool number;
+
+  /// El valor viene leído de la entrada.
+  final bool read;
 
   @override
   Widget build(BuildContext context) {
@@ -296,6 +323,7 @@ class _Field extends StatelessWidget {
               ),
             ),
           ),
+          if (read) ...[const SizedBox(width: 10), const MonoText('Leído')],
         ],
       ),
     );

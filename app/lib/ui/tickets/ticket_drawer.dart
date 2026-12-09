@@ -1,15 +1,13 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/model.dart';
-import '../../data/tickets.dart';
 import '../app_model.dart';
 import '../flight.dart';
 import '../format.dart';
 import '../theme.dart';
 import '../widgets/glyphs.dart';
-import 'ticket_edit_screen.dart';
+import 'ticket_add.dart';
 
 /// Hoja «Entrada» de la ficha: un asa blanca sobre el pie que, al arrastrarla hacia
 /// arriba (o al pulsar el + de la barra), destapa las secciones para añadir la entrada
@@ -101,38 +99,15 @@ class TicketDrawerState extends State<TicketDrawer>
   Future<void> _pick({required bool gallery}) async {
     if (_busy) return;
     _busy = true;
-    final session = _session;
-    final film = widget.film;
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     try {
-      final f = gallery
-          ? await FilePicker.pickFile(type: FileType.image)
-          : await FilePicker.pickFile(
-              type: FileType.custom,
-              allowedExtensions: ticketExtensions,
-            );
-      if (f == null || !mounted) return;
-      final bytes = await f.xFile.readAsBytes();
-      if (!mounted) return;
-      close();
-      await navigator.push(
-        MaterialPageRoute<void>(
-          builder: (_) => TicketEditScreen(
-            model: widget.model,
-            film: film,
-            session: session,
-            bytes: bytes,
-            fileName: f.name,
-          ),
-        ),
+      final opened = await pickAndAddTicket(
+        context,
+        widget.model,
+        gallery: gallery,
+        film: widget.film,
+        chosen: _session,
       );
-    } catch (_) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('No se ha podido abrir ese archivo')),
-        );
+      if (opened && mounted) _c.value = 0;
     } finally {
       _busy = false;
     }
