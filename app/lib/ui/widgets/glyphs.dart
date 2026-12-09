@@ -6,7 +6,7 @@ import '../theme.dart';
 
 /// Iconos del rediseño, dibujados con el mismo trazo fino (1,6 sobre 20) que el prototipo,
 /// para que no dependan de ninguna familia de iconos.
-enum Glyph { search, refresh, bell, sources, settings, heart, heartFilled, chevronLeft, play, check, close }
+enum Glyph { search, refresh, bell, sources, settings, heart, heartFilled, chevronLeft, play, check, close, plus }
 
 class GlyphIcon extends StatelessWidget {
   const GlyphIcon(this.glyph, {super.key, this.size = 20, this.color, this.stroke = 1.6});
@@ -133,6 +133,9 @@ class _GlyphPainter extends CustomPainter {
       case Glyph.close:
         canvas.drawLine(const Offset(5, 5), const Offset(15, 15), p);
         canvas.drawLine(const Offset(15, 5), const Offset(5, 15), p);
+      case Glyph.plus:
+        canvas.drawLine(const Offset(10, 3.5), const Offset(10, 16.5), p);
+        canvas.drawLine(const Offset(3.5, 10), const Offset(16.5, 10), p);
     }
   }
 

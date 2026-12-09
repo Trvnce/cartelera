@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cupertino_native_better/cupertino_native_better.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -5,10 +7,13 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'data/alerts.dart';
 import 'data/repository.dart';
+import 'data/ticket_reminder.dart';
 import 'ui/app_model.dart';
 import 'ui/screens/film_screen.dart';
 import 'ui/screens/home_screen.dart';
 import 'ui/theme.dart';
+import 'ui/tickets/ticket_add.dart';
+import 'ui/tickets/ticket_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,6 +23,7 @@ void main() {
   model.init(); // carga lo guardado y, si está viejo, actualiza sola
   runApp(CarteleraApp(model: model));
   if (AppModel.alertsSupported) _initAlerts(model);
+  _initTicketReminders(model);
 }
 
 final _navigator = GlobalKey<NavigatorState>();
@@ -26,6 +32,55 @@ final _navigator = GlobalKey<NavigatorState>();
 Future<void> _initAlerts(AppModel model) async {
   final launchedWith = await AlertNotifier.init(onOpen: (k) => _openFilm(model, k));
   if (launchedWith != null) _openFilm(model, launchedWith);
+}
+
+/// Aviso de una entrada: al tocarlo se abre la entrada, para enseñarla en la puerta.
+Future<void> _initTicketReminders(AppModel model) async {
+  final launchedWith = await TicketReminders.init(
+    onOpen: (id) => _openTicket(model, id),
+    onFile: (path, name) => _addSharedTicket(model, path, name),
+  );
+  if (launchedWith != null) _openTicket(model, launchedWith);
+}
+
+/// Entrada compartida desde otra app: sigue como si se hubiera elegido el archivo.
+Future<void> _addSharedTicket(AppModel model, String path, String name) async {
+  if (!model.ready) {
+    void wait() {
+      if (!model.ready) return;
+      model.removeListener(wait);
+      _addSharedTicket(model, path, name);
+    }
+    model.addListener(wait);
+    return;
+  }
+  final file = File(path);
+  try {
+    final bytes = await file.readAsBytes();
+    final context = _navigator.currentContext;
+    if (context == null || !context.mounted) return;
+    await addTicketFile(context, model, bytes: bytes, name: name);
+  } catch (_) {
+    // Archivo ilegible: no se añade nada.
+  } finally {
+    try {
+      await file.delete();
+    } catch (_) {}
+  }
+}
+
+void _openTicket(AppModel model, String id) {
+  if (!model.ready) {
+    void wait() {
+      if (!model.ready) return;
+      model.removeListener(wait);
+      _openTicket(model, id);
+    }
+    model.addListener(wait);
+    return;
+  }
+  if (model.tickets.byId(id) == null) return;
+  _navigator.currentState?.push(MaterialPageRoute<void>(builder: (_) => TicketScreen(model: model, ticketId: id)));
 }
 
 void _openFilm(AppModel model, String filmKey) {
