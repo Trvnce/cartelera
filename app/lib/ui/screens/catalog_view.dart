@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../app_model.dart';
 import '../format.dart';
 import '../home/film_cell.dart';
+import '../../data/tickets.dart';
 import '../theme.dart';
+import '../tickets/ticket_screen.dart';
 import '../widgets/glyphs.dart';
 import '../widgets/poster.dart';
 
@@ -40,23 +42,24 @@ class FavoritesView extends StatelessWidget {
   Widget build(BuildContext context) {
     final films = model.favoriteFilms;
     final now = model.now;
+    final tickets = [for (final t in model.tickets.all) if (!t.isPast(now)) t];
+    final past = [for (final t in model.tickets.all.reversed) if (t.isPast(now)) t];
+    void openTicket(Ticket t) => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => TicketScreen(model: model, ticketId: t.id)),
+        );
     return CustomScrollView(
       key: const PageStorageKey('favorites'),
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
-        SliverToBoxAdapter(
-          child: Container(
-            height: 40,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: const BoxDecoration(border: Border(bottom: hairline)),
-            child: Row(
-              children: [
-                const Expanded(child: MonoText('Favoritas · por próximo pase', color: AppColors.cream)),
-                MonoText('${films.length}'),
-              ],
-            ),
+        // Mis entradas: solo aparece cuando hay alguna guardada (se añaden desde la ficha).
+        if (tickets.isNotEmpty) ...[
+          SliverToBoxAdapter(child: _SectionBar('Mis entradas', '${tickets.length}')),
+          SliverList.builder(
+            itemCount: tickets.length,
+            itemBuilder: (context, i) => TicketRow(ticket: tickets[i], now: now, onTap: () => openTicket(tickets[i])),
           ),
-        ),
+        ],
+        SliverToBoxAdapter(child: _SectionBar('Favoritas · por próximo pase', '${films.length}')),
         if (films.isEmpty)
           SliverToBoxAdapter(
             child: Padding(
@@ -87,8 +90,117 @@ class FavoritesView extends StatelessWidget {
             onLongPress: () => toggleFavoriteWithFeedback(context, model, films[i].key, films[i].title),
           ),
         ),
+        if (past.isNotEmpty) ...[
+          SliverToBoxAdapter(child: _SectionBar('Entradas pasadas', '${past.length}')),
+          SliverList.builder(
+            itemCount: past.length,
+            itemBuilder: (context, i) => TicketRow(ticket: past[i], now: now, past: true, onTap: () => openTicket(past[i])),
+          ),
+        ],
         SliverToBoxAdapter(child: SizedBox(height: bottomPadding)),
       ],
+    );
+  }
+}
+
+/// Rótulo de sección de la pestaña: nombre a la izquierda y cuántas hay a la derecha.
+class _SectionBar extends StatelessWidget {
+  const _SectionBar(this.label, this.count);
+  final String label;
+  final String count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: const BoxDecoration(border: Border(bottom: hairline)),
+      child: Row(
+        children: [
+          Expanded(child: MonoText(label, color: AppColors.cream)),
+          MonoText(count),
+        ],
+      ),
+    );
+  }
+}
+
+/// Fila de una entrada: día y hora a la izquierda, película, cine y sala, y las butacas.
+class TicketRow extends StatelessWidget {
+  const TicketRow({super.key, required this.ticket, required this.now, required this.onTap, this.past = false});
+  final Ticket ticket;
+  final DateTime now;
+  final VoidCallback onTap;
+
+  /// Sesión ya pasada: apagada y con la fecha completa.
+  final bool past;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ticket;
+    final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15);
+    final place = [t.cinema, ?t.room].join(' · ');
+    final seats = [?t.seats, plural(t.count, 'entrada', 'entradas')].join(' · ');
+    final day = past ? fmtDate(t.start) : fmtDayShort(t.start, now);
+    final ink = past ? AppColors.muted : AppColors.cream;
+    return Semantics(
+      button: true,
+      label: 'Entrada. ${t.title}. $day ${fmtTime(t.start)}. $place. $seats',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: const Color(0x14FFFFFF),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 72),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: const BoxDecoration(border: Border(bottom: hairline)),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 84,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    MonoText(day, color: past ? AppColors.muted : AppColors.amber),
+                    const SizedBox(height: 6),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        fmtTime(t.start),
+                        textScaler: scaler,
+                        style: AppType.tight(29, weight: 600, tracking: -0.035, height: 0.85, color: ink),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t.title.toUpperCase(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textScaler: scaler,
+                      style: AppType.tight(19, weight: 600, tracking: -0.025, height: 0.95, color: ink),
+                    ),
+                    const SizedBox(height: 5),
+                    MonoText(place, maxLines: 2),
+                    const SizedBox(height: 3),
+                    MonoText(seats, color: ink, maxLines: 2),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              MonoText('→', color: past ? AppColors.muted : AppColors.amber),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

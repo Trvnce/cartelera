@@ -11,6 +11,7 @@ import '../data/meta/meta_store.dart';
 import '../data/model.dart';
 import '../data/repository.dart';
 import '../data/sources/source.dart';
+import '../data/tickets.dart';
 import 'filters/catalog.dart';
 import 'filters/filter_state.dart';
 
@@ -19,7 +20,12 @@ export 'filters/catalog.dart' show Film;
 /// Estado de la interfaz: une el repositorio con los filtros y guarda ya
 /// calculado lo que pintan las pantallas (pases visibles, películas, días).
 class AppModel extends ChangeNotifier {
-  AppModel(this.repo, {MetaStore? meta}) : meta = meta ?? MetaStore();
+  AppModel(this.repo, {MetaStore? meta, TicketStore? tickets})
+      : meta = meta ?? MetaStore(),
+        tickets = tickets ?? TicketStore();
+
+  /// Entradas compradas, guardadas en el móvil.
+  final TicketStore tickets;
 
   /// Fichas de TMDB, notas y watchlist de Letterboxd (opcionales).
   final MetaStore meta;
@@ -253,6 +259,8 @@ class AppModel extends ChangeNotifier {
     await repo.load();
     await meta.load();
     meta.addListener(_onMeta);
+    await tickets.load();
+    tickets.addListener(notifyListeners);
     repo.inWatchlist = meta.inWatchlist;
     ready = true;
     _recompute();
@@ -453,6 +461,7 @@ class AppModel extends ChangeNotifier {
     _lifecycle?.dispose();
     repo.removeListener(_onRepo);
     meta.removeListener(_onMeta);
+    tickets.removeListener(notifyListeners);
     super.dispose();
   }
 }

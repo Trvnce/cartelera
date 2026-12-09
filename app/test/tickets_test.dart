@@ -1,0 +1,248 @@
+// Entradas guardadas: el almacén en disco y las pantallas que las enseñan.
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:cartelera/data/model.dart';
+import 'package:cartelera/data/repository.dart';
+import 'package:cartelera/data/sources/source.dart';
+import 'package:cartelera/data/tickets.dart';
+import 'package:cartelera/ui/app_model.dart';
+import 'package:cartelera/ui/screens/catalog_view.dart';
+import 'package:cartelera/ui/screens/film_screen.dart';
+import 'package:cartelera/ui/theme.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// PNG de 1 × 1.
+final _png = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+);
+
+class _FakeRepo extends CarteleraRepository {
+  _FakeRepo(this._sessions);
+  final List<Session> _sessions;
+
+  @override
+  bool get isStale => false;
+
+  @override
+  Future<void> load() async {
+    snapshot = Snapshot(
+      generatedAt: DateTime.now(),
+      sources: const [],
+      sessions: _sessions,
+    );
+    notifyListeners();
+  }
+
+  @override
+  Future<void> refresh({List<Source>? sources, bool partial = false}) async {}
+}
+
+Session _s(
+  String title,
+  Duration from, {
+  String cinema = 'Golem Madrid',
+  String? room,
+}) => Session(
+  source: 'test',
+  cinema: cinema,
+  title: title,
+  room: room,
+  version: 'VOSE',
+  start: DateTime.now().add(from),
+);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('guarda la entrada con su archivo, la recupera al volver a abrir y la borra sin residuos', () async {
+    final dir = Directory.systemTemp.createTempSync('tickets');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final session = _s('Fatherland', const Duration(hours: 3), room: 'Sala 2');
+    final store = TicketStore(dir: () async => dir);
+    await store.load();
+    expect(store.isEmpty, isTrue);
+
+    final t = await store.add(
+      session: session,
+      title: 'Fatherland',
+      bytes: _png,
+      fileName: 'Captura.PNG',
+      seats: ' Fila 7 · 8 y 9 ',
+      count: 2,
+    );
+    expect(t.file, endsWith('.png'));
+    expect(t.seats, 'Fila 7 · 8 y 9');
+    expect(store.fileOf(t)!.readAsBytesSync(), _png);
+    expect(store.forSession(session)?.id, t.id);
+    expect(
+      store.forSession(_s('Fatherland', const Duration(hours: 5))),
+      isNull,
+    );
+
+    // Otra instancia (la app al reabrirse) lee lo mismo del disco.
+    final again = TicketStore(dir: () async => dir);
+    await again.load();
+    expect(again.all.single.title, 'Fatherland');
+    expect(again.all.single.count, 2);
+    expect(again.all.single.matches(session), isTrue);
+
+    // Una segunda entrada para el mismo pase sustituye a la primera y borra su archivo.
+    final t2 = await again.add(
+      session: session,
+      title: 'Fatherland',
+      bytes: _png,
+      fileName: 'entradas.pdf',
+      now: DateTime.now().add(const Duration(seconds: 1)),
+    );
+    expect(again.all.single.id, t2.id);
+    expect(t2.isPdf, isTrue);
+    expect(File('${dir.path}/${t.file}').existsSync(), isFalse);
+
+    await again.remove(t2.id);
+    expect(again.isEmpty, isTrue);
+    expect(dir.listSync().map((e) => e.uri.pathSegments.last), [
+      'tickets.json',
+    ]);
+  });
+
+  test('una entrada deja de ser «próxima» cuatro horas después del pase', () {
+    final now = DateTime(2026, 12, 9, 20);
+    Ticket at(DateTime start) => Ticket(
+      id: 'x',
+      filmKey: 'a',
+      title: 'A',
+      cinema: 'C',
+      start: start,
+      file: 'x.pdf',
+      addedAt: now,
+    );
+    expect(at(DateTime(2026, 12, 9, 19)).isPast(now), isFalse);
+    expect(at(DateTime(2026, 12, 9, 15, 59)).isPast(now), isTrue);
+  });
+
+  for (final (name, size, scale) in [
+    ('móvil', const Size(392, 850), 1.0),
+    ('móvil estrecho con letra grande', const Size(340, 700), 1.3),
+  ]) {
+    testWidgets('entradas en Favoritas, en la ficha y hoja de añadir ($name)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      final dir = Directory.systemTemp.createTempSync('tickets');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final mine = _s(
+        'Una película con un título larguísimo de verdad',
+        const Duration(hours: 3),
+        room: 'Sala 2',
+      );
+      final sessions = [
+        mine,
+        _s(
+          'Una película con un título larguísimo de verdad',
+          const Duration(hours: 6),
+        ),
+        _s(
+          'Una película con un título larguísimo de verdad',
+          const Duration(days: 1),
+          cinema: 'Cine Estudio · Círculo de Bellas Artes',
+        ),
+        _s('Ordet', const Duration(hours: 4)),
+      ];
+      final store = TicketStore(dir: () async => dir);
+      final model = AppModel(_FakeRepo(sessions), tickets: store);
+      await tester.runAsync(() async {
+        await model.init();
+        await store.add(
+          session: mine,
+          title: mine.title,
+          bytes: _png,
+          fileName: 'captura.png',
+          room: 'Sala 2',
+          seats: 'Fila 7 · butacas 8 y 9',
+          count: 2,
+        );
+      });
+      addTearDown(model.dispose);
+      Widget app(Widget home) => MaterialApp(
+        key: UniqueKey(),
+        theme: buildTheme(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(scale)),
+          child: child!,
+        ),
+        home: home,
+      );
+
+      // Favoritas: la sección aparece con la entrada y abre su pantalla.
+      await tester.pumpWidget(
+        app(
+          Scaffold(
+            body: FavoritesView(
+              model: model,
+              onOpenFilm: (_) {},
+              bottomPadding: 0,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('MIS ENTRADAS'), findsOneWidget);
+      expect(find.textContaining('2 ENTRADAS'), findsOneWidget);
+      await tester.tap(find.byType(TicketRow));
+      await tester.pumpAndSettle();
+      expect(find.text('MI ENTRADA'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Borrar entrada'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.text('Borrar entrada'), findsOneWidget);
+      expect(find.text('Ver la película en la cartelera'), findsOneWidget);
+
+      // Ficha: el pase lleva su marca, el + abre la hoja y el pase con entrada la enseña.
+      await tester.pumpWidget(
+        app(
+          Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () => Navigator.of(
+                    context,
+                  ).push(FilmScreen.route(model: model, filmKey: mine.filmKey)),
+                  child: const Text('abrir'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('abrir'));
+      await tester.pumpAndSettle();
+      expect(find.text('TIENES ENTRADA'), findsOneWidget);
+      expect(find.text('ELEGIR ARCHIVO').hitTestable(), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('ticket-add')));
+      await tester.pumpAndSettle();
+      expect(find.text('ELEGIR ARCHIVO').hitTestable(), findsOneWidget);
+      expect(find.text('CON ENTRADA'), findsOneWidget);
+      // El asa la cierra.
+      await tester.tap(find.byKey(const ValueKey('ticket-handle')));
+      await tester.pumpAndSettle();
+      expect(find.text('ELEGIR ARCHIVO').hitTestable(), findsNothing);
+      // Arrastrar el asa hacia arriba la abre.
+      await tester.drag(
+        find.byKey(const ValueKey('ticket-handle')),
+        const Offset(0, -220),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('ELEGIR ARCHIVO').hitTestable(), findsOneWidget);
+    });
+  }
+}

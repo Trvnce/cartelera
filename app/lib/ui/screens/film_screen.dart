@@ -9,6 +9,8 @@ import '../app_model.dart';
 import '../flight.dart';
 import '../format.dart';
 import '../theme.dart';
+import '../tickets/ticket_drawer.dart';
+import '../tickets/ticket_screen.dart';
 import '../widgets/glyphs.dart';
 import '../widgets/open_url.dart';
 import '../widgets/poster.dart';
@@ -105,6 +107,7 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
   final _scroll = ScrollController();
   final _slotKey = GlobalKey();
   final _sessionsKey = GlobalKey();
+  final _drawerKey = GlobalKey<TicketDrawerState>();
 
   Film? _film;
   int? _sel;
@@ -345,10 +348,12 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
         });
       }
     }
-    final ctaH = 12 + 64 + 16 + pad.bottom;
+    final ctaH = 12 + 64 + 16 + pad.bottom + TicketDrawer.handleH;
     final fav = model.isFavorite(widget.filmKey);
     // El pase elegido; sin elegir, la píldora lleva a las sesiones en lugar de proponer uno.
     final picked = _sel != null && _sel! < film.sessions.length ? film.sessions[_sel!] : null;
+    // Si el pase elegido ya tiene entrada guardada, la píldora la enseña en vez de vender.
+    final pickedTicket = picked == null ? null : model.tickets.forSession(picked);
 
     final blocks = <Widget>[
       Text(
@@ -376,6 +381,7 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
           film: film,
           now: now,
           selected: _sel,
+          hasTicket: (s) => model.tickets.forSession(s) != null,
           onSelect: (i) => setState(() => _sel = _sel == i ? null : i),
         ),
     ];
@@ -525,6 +531,21 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
                       const Spacer(),
                       Semantics(
                         button: true,
+                        label: 'Añadir mi entrada de esta película',
+                        excludeSemantics: true,
+                        child: GestureDetector(
+                          key: const ValueKey('ticket-add'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _drawerKey.currentState?.toggle(),
+                          child: const SizedBox(
+                            width: 48,
+                            height: 48,
+                            child: Center(child: GlyphIcon(Glyph.plus, size: 22)),
+                          ),
+                        ),
+                      ),
+                      Semantics(
+                        button: true,
                         selected: fav,
                         label: fav ? 'Quitar de favoritas' : 'Guardar en favoritas',
                         excludeSemantics: true,
@@ -580,7 +601,18 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
                 final c = math.min(1.0, Curves2.spring.transform(phase(_openMs, 220, 600)));
                 return Transform.translate(offset: Offset(0, 110 * (1 - c) + _pullK * 0.6), child: child);
               },
-              child: Container(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TicketDrawer(
+                    key: _drawerKey,
+                    model: model,
+                    film: film,
+                    preselected: picked,
+                    maxHeight: size.height * 0.5,
+                  ),
+                  Container(
                 decoration: const BoxDecoration(
                   color: AppColors.bg,
                   border: Border(top: hairline),
@@ -593,10 +625,18 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
                         button: true,
                         label: picked == null
                             ? 'Elegir pase: ir a las sesiones'
+                            : pickedTicket != null
+                            ? 'Ver mi entrada: ${fmtDayShort(picked.start, now)} ${fmtTime(picked.start)}, ${picked.cinema}'
                             : 'Comprar entradas: ${fmtDayShort(picked.start, now)} ${fmtTime(picked.start)}, ${picked.cinema}',
                         excludeSemantics: true,
                         child: GestureDetector(
-                          onTap: () => _tickets(film),
+                          onTap: pickedTicket == null
+                              ? () => _tickets(film)
+                              : () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => TicketScreen(model: model, ticketId: pickedTicket.id, linkToFilm: false),
+                                  ),
+                                ),
                           child: Container(
                             height: 64,
                             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -616,7 +656,7 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
                                   Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
                               child: Column(
                                 // Cambia de contenido con el pase elegido (o al quitarlo).
-                                key: ValueKey(picked == null ? -1 : _sel),
+                                key: ValueKey(picked == null ? -1 : (pickedTicket != null ? -2 - _sel! : _sel)),
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -625,7 +665,11 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
                                     fit: BoxFit.scaleDown,
                                     alignment: Alignment.centerLeft,
                                     child: Text(
-                                      picked == null ? 'ELIGE UN PASE ↓' : 'COMPRAR ENTRADAS →',
+                                      picked == null
+                                          ? 'ELIGE UN PASE ↓'
+                                          : pickedTicket != null
+                                          ? 'VER MI ENTRADA →'
+                                          : 'COMPRAR ENTRADAS →',
                                       textScaler: TextScaler.noScaling,
                                       maxLines: 1,
                                       style: AppType.tight(19, weight: 700, tracking: -0.02, color: AppColors.onAmber),
@@ -656,6 +700,8 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
                     ],
                   ],
                 ),
+              ),
+                ],
               ),
             ),
           ),
@@ -1070,8 +1116,11 @@ class _CinemaGroup extends StatelessWidget {
     required this.now,
     required this.selected,
     required this.onSelect,
+    required this.hasTicket,
   });
 
+  /// ¿Hay entrada guardada para este pase?
+  final bool Function(Session) hasTicket;
   final String name;
   final List<int> sessions;
   final Film film;
@@ -1133,6 +1182,7 @@ class _CinemaGroup extends StatelessWidget {
                               now: now,
                               on: selected == sessions[r * cols + c],
                               last: c == cols - 1,
+                              ticket: hasTicket(film.sessions[sessions[r * cols + c]]),
                               onTap: () => onSelect(sessions[r * cols + c]),
                             )
                           : DecoratedBox(
@@ -1168,7 +1218,11 @@ class _SessionTile extends StatelessWidget {
     required this.on,
     required this.last,
     required this.onTap,
+    this.ticket = false,
   });
+
+  /// Pase con entrada guardada: lleva una línea «Tienes entrada».
+  final bool ticket;
   final Session session;
   final DateTime now;
   final bool on;
@@ -1185,7 +1239,7 @@ class _SessionTile extends StatelessWidget {
     return Semantics(
       button: true,
       selected: on,
-      label: '${fmtDayShort(s.start, now)} ${fmtTime(s.start)}. ${sub.isEmpty ? '' : '$sub. '}$tag',
+      label: '${fmtDayShort(s.start, now)} ${fmtTime(s.start)}. ${sub.isEmpty ? '' : '$sub. '}$tag${ticket ? '. Tienes entrada' : ''}',
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -1222,6 +1276,10 @@ class _SessionTile extends StatelessWidget {
               if (tag.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 MonoText(tag, color: on ? AppColors.onAmber : AppColors.amber),
+              ],
+              if (ticket) ...[
+                const SizedBox(height: 4),
+                MonoText('Tienes entrada', color: on ? AppColors.onAmber : AppColors.amber, maxLines: 2),
               ],
             ],
           ),
