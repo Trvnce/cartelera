@@ -1,16 +1,12 @@
 # Compila la app de iPhone en un Mac de GitHub y publica el .ipa SIN FIRMAR como
 # descarga (Releases). SideStore/AltStore lo firma con el Apple ID de quien lo instala.
-# Se lanza a mano (Actions › iOS › Run workflow), al subir cambios de la app (Release
-# «ios-N») o al subir una etiqueta vX.Y.Z: entonces el .ipa se añade a la Release de esa
-# versión (Cartelera-X.Y.Z.ipa), junto al APK de Android.
+# Solo se lanza a mano, cuando Daniel lo pide (Actions › iOS › Run workflow). Lanzado
+# desde una etiqueta vX.Y.Z («Use workflow from» › la etiqueta), el .ipa se añade a la
+# Release de esa versión (Cartelera-X.Y.Z.ipa); desde main, sale una Release «ios-N».
 name: iOS
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['app/**', '.github/workflows/ios.yml']
-    tags: ['v*']
 
 permissions:
   contents: write # para crear la Release con el .ipa
