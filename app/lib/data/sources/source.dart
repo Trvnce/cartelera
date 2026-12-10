@@ -6,7 +6,14 @@ import '../net.dart';
 
 /// Un lector: lee la web de un cine (o varios) y devuelve sus pases.
 class Source {
-  const Source({required this.id, required this.name, required this.url, required this.fetch, this.emptyIsOk = false});
+  const Source({
+    required this.id,
+    required this.name,
+    required this.url,
+    required this.fetch,
+    this.emptyIsOk = false,
+    this.timeout = const Duration(minutes: 3),
+  });
   final String id;
   final String name; // nombre visible en la pantalla de fuentes
   final String url; // web del cine
@@ -16,6 +23,21 @@ class Source {
   /// publica las sesiones de hoy que aún no han empezado, y de noche no queda ninguna. El
   /// propio lector lanza un error si la página no tiene la forma esperada.
   final bool emptyIsOk;
+
+  /// Tiempo máximo de la lectura. Cuenta también la espera en la fila de su web: los cines
+  /// de eCartelera comparten web y esperan unos a otros, así que necesitan más.
+  final Duration timeout;
+}
+
+/// Lectura a medias: el lector trae [sessions], pero algo ha fallado por el camino (p. ej.
+/// la mitad de los días no cargó). La app enseña [message] como aviso, se queda con estos
+/// pases y conserva además los pases futuros de la lectura anterior que no hayan salido.
+class PartialRead implements Exception {
+  PartialRead(this.sessions, this.message);
+  final List<Session> sessions;
+  final String message;
+  @override
+  String toString() => message;
 }
 
 Document parseHtml(String s) => hp.parse(s);

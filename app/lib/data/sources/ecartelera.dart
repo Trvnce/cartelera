@@ -53,13 +53,40 @@ DateTime? _dateFromDay(int day, DateTime t) {
   return null;
 }
 
-(double?, Map<int, double>) _prices(Document doc) {
+/// Países de habla hispana: sus películas, en una sala de versión original, van en «ES».
+const _spanishSpeaking = {
+  'españa', 'argentina', 'méxico', 'mexico', 'chile', 'colombia', 'perú', 'peru', 'uruguay', 'venezuela', 'cuba',
+  'bolivia', 'ecuador', 'paraguay', 'guatemala', 'honduras', 'el salvador', 'nicaragua', 'costa rica', 'panamá',
+  'panama', 'república dominicana', 'republica dominicana', 'puerto rico',
+};
+
+/// País de la película en `p.data` («122 min. · EE.UU. · Comedia · +16»): el dato que va
+/// justo después de la duración. Sin duración no se adivina (podría ser el género).
+String? ecarteleraCountry(List<String> data) {
+  final i = data.indexWhere((x) => RegExp(r'^\d+ min').hasMatch(x));
+  if (i < 0 || i + 1 >= data.length) return null;
+  final c = data[i + 1];
+  return RegExp(r'^[\d+]').hasMatch(c) ? null : c;
+}
+
+/// Versión por país cuando el pase no la trae, en salas de versión original.
+String ecarteleraVoVersion(String country) =>
+    country.split(RegExp(r'\s*[,/]\s*')).any((c) => _spanishSpeaking.contains(c.trim().toLowerCase())) ? 'ES' : 'VOSE';
+
+(double?, Map<int, double>, double?) _prices(Document doc) {
   double? general;
+  double? extra3d;
   final reduced = <int, double>{};
   for (final p in doc.querySelectorAll('p.crow')) {
     final s = txt(p).toLowerCase();
     final nums = RegExp(r'(\d+[,.]\d{1,2})\s*(?:euros|€)').allMatches(s).map((m) => double.parse(m.group(1)!.replaceAll(',', '.'))).toList();
     if (nums.isEmpty) continue;
+    // «+2,50 euros Proyecciones 3D»: recargo sobre la tarifa del día.
+    final plus = RegExp(r'\+\s*(\d+[,.]\d{1,2})\s*(?:euros|€)[^.]*3d').firstMatch(s);
+    if (plus != null) {
+      extra3d ??= double.parse(plus.group(1)!.replaceAll(',', '.'));
+      continue;
+    }
     if (s.startsWith('precios') && general == null) {
       general = nums.first;
     } else if (s.startsWith('reducidos')) {
@@ -68,11 +95,11 @@ DateTime? _dateFromDay(int day, DateTime t) {
       });
     }
   }
-  return (general, reduced);
+  return (general, reduced, extra3d);
 }
 
-List<Session> _parse(Document doc, String sourceId, String name, bool vo, DateTime d, (double?, Map<int, double>) prices) {
-  final (general, reduced) = prices;
+List<Session> _parse(Document doc, String sourceId, String name, bool vo, DateTime d, (double?, Map<int, double>, double?) prices) {
+  final (general, reduced, extra3d) = prices;
   final out = <Session>[];
   for (final it in doc.querySelectorAll('div.titem')) {
     final a = it.querySelector('.tit a');
@@ -81,7 +108,7 @@ List<Session> _parse(Document doc, String sourceId, String name, bool vo, DateTi
     final (title, cycle) = splitCycle(stripVersion(raw));
     final data = it.querySelectorAll('p.data span').map(txt).toList();
     final dur = data.where((x) => RegExp(r'^\d+ min').hasMatch(x)).map(firstInt).firstOrNull;
-    final country = data.where((x) => !RegExp(r'^\d').hasMatch(x)).firstOrNull;
+    final country = ecarteleraCountry(data);
     final director = it.querySelectorAll('p.dir a').map(txt).join(', ');
     final img = it.querySelector('.tposter img')?.attributes['src'];
     for (final s in it.querySelectorAll('.sessions [data-session-time]')) {
@@ -89,9 +116,16 @@ List<Session> _parse(Document doc, String sourceId, String name, bool vo, DateTi
       if (time == null) continue;
       final fmt = clean(s.attributes['data-session-format']);
       var version = detectVersion([fmt, raw]);
-      if (version == null && vo && country != null) version = country.toLowerCase() == 'españa' ? 'ES' : 'VOSE';
-      final start = at(d, time);
-      final price = reduced[start.weekday] ?? general;
+      if (version == null && vo && country != null) version = ecarteleraVoVersion(country);
+      final DateTime start;
+      try {
+        start = at(d, time);
+      } on FormatException {
+        continue;
+      }
+      final is3d = RegExp(r'\b3d\b', caseSensitive: false).hasMatch(fmt);
+      final base = reduced[start.weekday] ?? general;
+      final price = base == null ? null : base + (is3d ? extra3d ?? 0 : 0);
       out.add(Session(
         source: sourceId,
         cinema: name,
@@ -104,7 +138,10 @@ List<Session> _parse(Document doc, String sourceId, String name, bool vo, DateTi
         cycle: cycle,
         tags: fmt.isNotEmpty && detectVersion([fmt]) == null && !const ['2d', 'digital'].contains(fmt.toLowerCase()) ? [fmt] : [],
         priceEur: price,
-        priceNote: price == null ? null : 'Tarifa publicada en eCartelera${reduced.containsKey(start.weekday) ? ' (día reducido)' : ''}',
+        priceNote: price == null
+            ? null
+            : 'Tarifa publicada en eCartelera${reduced.containsKey(start.weekday) ? ' (día reducido)' : ''}'
+                '${is3d && extra3d != null ? ' + recargo 3D' : is3d ? '; 3D puede llevar recargo' : ''}',
         ticketUrl: s.attributes['href'],
         infoUrl: a.attributes['href'],
         poster: img,
@@ -127,12 +164,18 @@ Source _cinemaSource(String id, String path, String name, bool vo) {
     name: '$name (vía eCartelera)',
     url: url,
     emptyIsOk: true,
+    timeout: const Duration(minutes: 6),
     fetch: (Net net) async {
       final t = today();
       final doc = parseHtml(await net.getText(url));
       // Sin pases es normal a última hora; sin la lista de días, la página ha cambiado.
       if (doc.querySelector('ul.days') == null && doc.querySelector('div.titem') == null) {
         throw Exception('La página de eCartelera ya no tiene la forma esperada');
+      }
+      // Sin películas ni días: eCartelera ha dejado de publicar este cine (pasó con todos los
+      // Kinépolis en dic. 2026). Se avisa en vez de dar por buena una cartelera vacía.
+      if (doc.querySelector('div.titem') == null && doc.querySelector('ul.days a') == null) {
+        throw Exception('eCartelera no publica ahora sesiones de este cine');
       }
       final prices = _prices(doc);
       final days = <(DateTime, String)>[];
@@ -144,6 +187,7 @@ Source _cinemaSource(String id, String path, String name, bool vo) {
       }
       if (days.isEmpty) days.add((t, url));
       final out = <Session>[];
+      var failed = 0;
       for (final (d, href) in days) {
         // Un día que no carga (eCartelera a veces enlaza páginas que dan error) se salta:
         // no tumba el resto de la cartelera del cine.
@@ -152,9 +196,13 @@ Source _cinemaSource(String id, String path, String name, bool vo) {
           page = href.replaceAll(RegExp(r'/$'), '') == url.replaceAll(RegExp(r'/$'), '') ? doc : parseHtml(await net.getText(href));
         } catch (_) {
           if (d == t) rethrow;
+          failed++;
           continue;
         }
         out.addAll(_parse(page, sourceId, name, vo, d, prices));
+      }
+      if (days.length >= 4 && failed * 2 > days.length) {
+        throw PartialRead(out, 'eCartelera no cargó $failed de ${days.length} días de este cine');
       }
       return out;
     },

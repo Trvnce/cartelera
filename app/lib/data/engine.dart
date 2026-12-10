@@ -58,10 +58,16 @@ Future<Snapshot> refreshAll({
 
   // Una lectura de una fuente. `transient`: el fallo es de red o de tiempo (no de la web),
   // y merece un segundo intento.
+  final before = {for (final f in previous?.sources ?? const <SourceStatus>[]) f.id: f};
   Future<({List<Session> got, String? error, bool transient})> read(Source src) async {
     try {
-      final got = (await src.fetch(net).timeout(const Duration(minutes: 3))).map(classify).toList();
-      return (got: got, error: got.isEmpty && !src.emptyIsOk ? 'La web respondió pero no se leyó ningún pase (¿ha cambiado?)' : null, transient: false);
+      final got = cleanSessions(await src.fetch(net).timeout(src.timeout)).map(classify).toList();
+      if (got.isEmpty && !src.emptyIsOk) {
+        return (got: got, error: 'La web respondió pero no se leyó ningún pase (¿ha cambiado?)', transient: false);
+      }
+      return (got: got, error: dropWarning(before[src.id], got.length), transient: false);
+    } on PartialRead catch (e) {
+      return (got: cleanSessions(e.sessions).map(classify).toList(), error: e.message, transient: false);
     } catch (e) {
       return (got: <Session>[], error: _short(e), transient: _isTransient(e));
     }
@@ -104,11 +110,13 @@ Future<Snapshot> refreshAll({
     net.close();
   }
 
-  // De las fuentes que fallaron hoy, lo último que se supo (solo pases futuros).
+  // De las fuentes que fallaron o avisaron hoy, lo último que se supo (solo pases futuros
+  // que no hayan vuelto a salir).
   final failed = {for (final f in finished) if (!f.ok) f.id};
   if (previous != null && failed.isNotEmpty) {
+    final have = {for (final s in sessions) s.key};
     for (final s in previous.sessions) {
-      if (failed.contains(s.source) && s.start.isAfter(now)) {
+      if (failed.contains(s.source) && s.start.isAfter(now) && have.add(s.key)) {
         s.stale = true;
         sessions.add(s);
       }
@@ -122,6 +130,21 @@ Future<Snapshot> refreshAll({
   final order = {for (var i = 0; i < list.length; i++) list[i].id: i};
   finished.sort((a, b) => (order[a.id] ?? 99).compareTo(order[b.id] ?? 99));
   return Snapshot(generatedAt: now, sources: finished, sessions: sessions);
+}
+
+/// Quita pases sin título y repetidos (misma sala, hora y título) de una lectura.
+List<Session> cleanSessions(List<Session> got) {
+  final seen = <String>{};
+  return [for (final s in got) if (s.title.trim().isNotEmpty && seen.add(s.key)) s];
+}
+
+/// Aviso si una fuente trae muchos menos pases que la vez anterior (menos de un tercio,
+/// cuando antes traía 10 o más): suele ser que la web ha cambiado o ha cargado a medias.
+/// Como cuenta como aviso, se conservan también los pases que ya se conocían. La vez
+/// siguiente se compara con esta lectura, así que el aviso no se arrastra para siempre.
+String? dropWarning(SourceStatus? prev, int count) {
+  if (prev == null || !prev.ok || prev.count < 10 || count * 3 >= prev.count) return null;
+  return 'Solo $count pases (la última vez, ${prev.count}): puede que la web haya cambiado o cargado a medias';
 }
 
 bool _isTransient(Object e) {

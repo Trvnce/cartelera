@@ -22,7 +22,7 @@ Después, abre `web/index.html` en el navegador (no hace falta servidor).
 
 | id | Cine | De dónde | Sala | Precio |
 |---|---|---|---|---|
-| `filmoteca` | Cine Doré | tienda sacatuentrada (HTML, ~3 días vista) | sí | 3 € general |
+| `filmoteca` | Cine Doré | tienda sacatuentrada (HTML, todas sus páginas: hasta final de mes) | sí | 3 € general |
 | `cineteca` | Cineteca Madrid | /programacion + ficha de cada título | sí | — |
 | `renoir` | Princesa, Retiro, Plaza de España | /cine/<cine>/cartelera/?fecha= | sí | tarifa online por día |
 | `golem` | Golem Madrid | /golem/golem-madrid/AAAAMMDD | no | tarifa por día y hora |
@@ -35,7 +35,7 @@ Después, abre `web/index.html` en el navegador (no hace falta servidor).
 | `casamerica` | Casa de América (Sala Iberia) | /cine + ficha | Iberia | gratis si es entrada libre |
 | `pce` | Pequeño Cine Estudio | /en-cartel (Wix, la semana entera); todo en V.O. | única | — |
 | `artistic` | Artistic Metropol | API de su calendario WordPress (un evento por pase, sin los privados) | sí | — |
-| `callao` | Cines Callao | /cartelera-de-cine/ + ficha de cada película (origen, director) | no | tarifa por día |
+| `callao` | Cines Callao | horarios de ReservaEntradas (sala, butacas, 3D, compra directa) + /cartelera-de-cine/ y ficha (ciclo, versión, director) | sí | tarifa por día |
 | `mk2palacio` | mk2 Palacio de Hielo | /es/cartelera (una página, ~8 días + eventos sueltos; VOSE marcada) | no | — |
 | `ecartelera` | mk2 Cine Paz, Yelmo Ideal, Cinesa Príncipe Pío, Kinépolis Ciudad de la Imagen, Yelmo Rivas H2O, mk2 Cinesur Luz del Tajo (Toledo) | eCartelera, una página por cine y día | no | tarifa publicada en eCartelera |
 

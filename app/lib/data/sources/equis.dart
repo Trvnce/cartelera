@@ -19,27 +19,31 @@ final _creditsRe = RegExp(r'(.*?),?\s*(\d{4})\s*-+\s*(VOSE|VO/VOSE|VO|VE|V\.O\.S
 final _prefixRe = RegExp(r'^F*FESTIVAL [A-ZÁÉÍÓÚÑ]+$|^CINE POR MUJERES$|^AETERNA$|^PASE ESPECIAL$|^EQUIS [A-Z]+$');
 final _cycleRe = RegExp(r'^(FESTIVAL [^-:]+|CINE POR MUJERES|AETERNA|PASE ESPECIAL|EQUIS [A-Z]+|FESTIVAL ANFIBIA)\s*[-:]\s*(.+)$');
 
-/// Texto de la página 1 repartido en 8 columnas, con saltos de línea.
+/// Texto de cada página repartido en 8 columnas, con saltos de línea (página tras página:
+/// si un mes no cabe en una, sigue en la siguiente).
 Future<List<String>> _columns(List<int> bytes) async {
   await pdfrxFlutterInitialize();
   final doc = await PdfDocument.openData(Uint8List.fromList(bytes));
   try {
-    final page = doc.pages.first;
-    final text = await page.loadStructuredText();
-    final w = page.width;
-    final buf = List.generate(_cols, (_) => StringBuffer());
-    final lastTop = List<double?>.filled(_cols, null);
-    for (var i = 0; i < text.fullText.length && i < text.charRects.length; i++) {
-      final ch = text.fullText[i];
-      if (ch == '\n' || ch == '\r') continue;
-      final r = text.charRects[i];
-      final c = (r.left / (w / _cols)).floor().clamp(0, _cols - 1);
-      final prev = lastTop[c];
-      if (prev != null && (prev - r.top).abs() > 3) buf[c].write('\n');
-      lastTop[c] = r.top;
-      buf[c].write(ch);
+    final all = <String>[];
+    for (final page in doc.pages) {
+      final text = await page.loadStructuredText();
+      final w = page.width;
+      final buf = List.generate(_cols, (_) => StringBuffer());
+      final lastTop = List<double?>.filled(_cols, null);
+      for (var i = 0; i < text.fullText.length && i < text.charRects.length; i++) {
+        final ch = text.fullText[i];
+        if (ch == '\n' || ch == '\r') continue;
+        final r = text.charRects[i];
+        final c = (r.left / (w / _cols)).floor().clamp(0, _cols - 1);
+        final prev = lastTop[c];
+        if (prev != null && (prev - r.top).abs() > 3) buf[c].write('\n');
+        lastTop[c] = r.top;
+        buf[c].write(ch);
+      }
+      all.addAll(buf.map((b) => b.toString()));
     }
-    return buf.map((b) => b.toString()).toList();
+    return all;
   } finally {
     await doc.dispose();
   }

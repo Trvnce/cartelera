@@ -11,6 +11,17 @@ const _base = 'https://www.cinetecamadrid.com';
 String _ymd(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
+/// Versión según el campo «Idioma» de la ficha.
+/// «Versión original en español y japonés con subtítulos en español» → VOSE;
+/// «Versión original en español» → ES; «Sin diálogos» → nada.
+String? cinetecaVersion(String lang) {
+  final l = lang.toLowerCase();
+  if (l.isEmpty || l.contains('sin di')) return null;
+  if (RegExp(r'subt[ií]tul').hasMatch(l)) return 'VOSE';
+  if (RegExp(r'(original|idioma:)\s*(en\s+)?(espa[ñn]ol|castellano)\s*$').hasMatch(l.replaceAll('.', ''))) return 'ES';
+  return detectVersion([lang]);
+}
+
 final cineteca = Source(
   id: 'cineteca',
   name: 'Cineteca Madrid',
@@ -54,12 +65,21 @@ final cineteca = Source(
       String? director;
       int? year;
       final pt = poster?.attributes['title'];
-      if (pt != null) {
+      // Ficha: director, año e idioma en sus campos («Idioma: V.O.S.E.», «Formato: 16mm»).
+      final dirField = txt(doc.querySelector('.field--name-field-director'));
+      if (dirField.isNotEmpty && !RegExp(r'^varios', caseSensitive: false).hasMatch(dirField)) director = dirField;
+      year = firstInt(txt(doc.querySelector('.field--name-field-ano-filmacion')));
+      final lang = txt(doc.querySelector('.field-name-field-language'));
+      final version = cinetecaVersion(lang);
+      final fmt = txt(doc.querySelector('.field-name-field-format')).replaceFirst(RegExp(r'^Formato:\s*', caseSensitive: false), '');
+      final fmtTag = RegExp(r'^(16|35|70)\s*mm$', caseSensitive: false).firstMatch(fmt);
+      if (pt != null && (director == null || year == null)) {
         final pm = RegExp(r'\(([^()]*)\)\s*$').firstMatch(pt);
         if (pm != null) {
           final parts = pm.group(1)!.split(',').map(clean).toList();
-          if (parts.isNotEmpty && RegExp(r'^\d{4}$').hasMatch(parts.last)) year = int.parse(parts.last);
-          if (parts.length >= 3) director = parts.first;
+          if (year == null && parts.isNotEmpty && RegExp(r'^\d{4}$').hasMatch(parts.last)) year = int.parse(parts.last);
+          // «(Sébastien Laudenbach | Francia, Luxemburgo, 2026)» o «(Director, País, 2026)».
+          if (director == null && parts.length >= 3) director = clean(parts.first.split('|').first);
         }
       }
       int? month;
@@ -84,6 +104,8 @@ final cineteca = Source(
               room: i < rooms.length ? txt(rooms[i]) : null,
               year: year,
               director: director,
+              version: version,
+              tags: fmtTag != null ? ['${fmtTag.group(1)} mm'] : [],
               durationMin: e.value['duration'] as int?,
               cycle: e.value['cycle'] as String?,
               section: e.value['section'] as String?,

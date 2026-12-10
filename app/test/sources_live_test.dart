@@ -23,7 +23,7 @@ void main() {
           // ignore: avoid_print
           print('   ${s.start} | ${s.cinema} | ${s.room} | ${s.title} (${s.year}, ${s.director}) | ${s.version} | ${s.cycle} | ${s.tags} | ${s.priceEur}');
         }
-        expect(got, isNotEmpty);
+        if (!src.emptyIsOk) expect(got, isNotEmpty);
       } finally {
         net.close();
       }
