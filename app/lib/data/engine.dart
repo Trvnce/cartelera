@@ -21,6 +21,7 @@ import 'sources/embajadores.dart';
 import 'sources/equis.dart';
 import 'sources/filmoteca.dart';
 import 'sources/golem.dart';
+import 'sources/mk2_palacio.dart';
 import 'sources/pce.dart';
 import 'sources/renoir.dart';
 import 'sources/source.dart';
@@ -29,7 +30,7 @@ import 'sources/verdi.dart';
 /// Todas las fuentes, en el orden en que se enseñan.
 final allSources = <Source>[
   filmoteca, cineteca, renoir, golem, embajadores, verdi, cba, academia,
-  berlanga, equis, casamerica, pce, artistic, callao, ...ecarteleraSources,
+  berlanga, equis, casamerica, pce, artistic, callao, mk2Palacio, ...ecarteleraSources,
 ];
 
 /// Lee todas las fuentes desde el móvil. Cada fuente va por su lado (en paralelo) y

@@ -25,12 +25,12 @@ DAYS_AHEAD = 10   # días de cartelera que se leen por cine
 # Medido el 17-11-2026: eCartelera NO tiene sesiones de Pequeño Cine Estudio, Sala Berlanga,
 # Sala Equis, Cine Iberia (Casa de América), Casa de México, Artistic Metropol y La Morada,
 # Cine Arapiles, Palacio de la Prensa, Callao, Capitol ni Zoco Majadahonda («Este cine no
-# tiene sesiones ahora mismo»). Esas salas necesitan lector propio.
+# tiene sesiones ahora mismo»). Esas salas necesitan lector propio. mk2 Palacio de Hielo
+# también lo tiene (09-12-2026): aquí solo salían 2 días sueltos y su web trae 8.
 CINEMAS = {
     "40,0,1.html": ("mk2 Cine Paz", True),
     "54,0,1.html": ("Yelmo Cines Ideal", True),
     "53,0,1.html": ("Cinesa Príncipe Pío", False),
-    "dreams-cinema-palacio-hielo/": ("mk2 Palacio de Hielo", False),
     "56,0,1.html": ("Kinépolis Ciudad de la Imagen", False),
     # eCartelera lo llama «Yelmo Cines Rivas Futura» (barrio del C. C. H2O); comprobado el
     # 08-12-2026: mismos títulos y horas que la web del cine. Es el único cine de Rivas.

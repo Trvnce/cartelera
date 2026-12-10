@@ -36,12 +36,14 @@ Después, abre `web/index.html` en el navegador (no hace falta servidor).
 | `pce` | Pequeño Cine Estudio | /en-cartel (Wix, la semana entera); todo en V.O. | única | — |
 | `artistic` | Artistic Metropol | API de su calendario WordPress (un evento por pase, sin los privados) | sí | — |
 | `callao` | Cines Callao | /cartelera-de-cine/ + ficha de cada película (origen, director) | no | tarifa por día |
-| `ecartelera` | mk2 Cine Paz, Yelmo Ideal, Cinesa Príncipe Pío, mk2 Palacio de Hielo, Kinépolis Ciudad de la Imagen, Yelmo Rivas H2O, mk2 Cinesur Luz del Tajo (Toledo) | eCartelera, una página por cine y día | no | tarifa publicada en eCartelera |
+| `mk2palacio` | mk2 Palacio de Hielo | /es/cartelera (una página, ~8 días + eventos sueltos; VOSE marcada) | no | — |
+| `ecartelera` | mk2 Cine Paz, Yelmo Ideal, Cinesa Príncipe Pío, Kinépolis Ciudad de la Imagen, Yelmo Rivas H2O, mk2 Cinesur Luz del Tajo (Toledo) | eCartelera, una página por cine y día | no | tarifa publicada en eCartelera |
 
 Las tarifas calculadas (Renoir, Golem, Círculo, Callao, eCartelera) no conocen festivos ni descuentos personales.
 eCartelera no tiene sesiones (medido el 17-11-2026) de Pequeño Cine Estudio, Callao, Capitol,
 Palacio de la Prensa, Zoco Majadahonda, Artistic, Arapiles ni Casa de México: esas salas
 necesitan lector propio. Pequeño Cine Estudio, Artistic y Callao ya lo tienen (09-12-2026).
+mk2 Palacio de Hielo también (09-12-2026): eCartelera solo daba 2 días sueltos y su web trae 8.
 SensaCine sí las lista, pero en su HTML solo trae el día de hoy (el resto lo carga por
 JavaScript desde /_/, que su robots.txt prohíbe) y marca «doblada» pases que son VOSE.
 

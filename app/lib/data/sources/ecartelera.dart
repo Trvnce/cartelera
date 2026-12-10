@@ -13,7 +13,8 @@ import 'source.dart';
 /// Medido el 17-11-2026: eCartelera NO tiene sesiones de Pequeño Cine Estudio, Berlanga,
 /// Equis, Casa de América, Casa de México, Artistic, Arapiles, Palacio de la Prensa,
 /// Callao, Capitol ni Zoco Majadahonda. (Pequeño Cine Estudio, Artistic y Callao tienen
-/// lector propio desde el 09-12-2026.)
+/// lector propio desde el 09-12-2026; mk2 Palacio de Hielo, desde el 09-12-2026 por la tarde:
+/// aquí solo salían 2 días sueltos y su web trae 8.)
 const _base = 'https://www.ecartelera.com/cines/';
 const _daysAhead = 10;
 /// Cada cine es una fuente propia (se puede desactivar por separado):
@@ -22,7 +23,6 @@ const _cinemas = <String, (String, String, bool)>{
   'paz': ('40,0,1.html', 'mk2 Cine Paz', true),
   'ideal': ('54,0,1.html', 'Yelmo Cines Ideal', true),
   'principepio': ('53,0,1.html', 'Cinesa Príncipe Pío', false),
-  'palaciohielo': ('dreams-cinema-palacio-hielo/', 'mk2 Palacio de Hielo', false),
   'kinepolis': ('56,0,1.html', 'Kinépolis Ciudad de la Imagen', false),
   // eCartelera aún lo llama «Yelmo Cines Rivas Futura» (barrio del C. C. H2O); comprobado el
   // 08-12-2026 contra la cartelera del cine: mismos títulos y horas. Es el único cine de Rivas.
