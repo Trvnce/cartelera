@@ -253,8 +253,13 @@ void main() {
       for (var i = 0; i < 20 && store.all.isEmpty; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       }
-      await Future<void>.delayed(const Duration(milliseconds: 100));
     });
+    // Tras guardar quedan varios pasos de disco antes de abrir la entrada: en un equipo
+    // lento no basta un tiempo fijo, así que se espera a que aparezca.
+    for (var i = 0; i < 60 && find.byType(TicketScreen).evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+      await tester.pump();
+    }
     await tester.pumpAndSettle();
     final t = store.all.single;
     expect(t.title, 'Sentido y sensibilidad');
