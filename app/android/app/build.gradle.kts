@@ -91,6 +91,8 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // enableEdgeToEdge() en MainActivity (vista de borde a borde de Android 15).
+    implementation("androidx.activity:activity-ktx:1.10.1")
     // Lectura del texto de las entradas en imagen, en el propio móvil (TicketOcr.kt).
     implementation("com.google.mlkit:text-recognition:16.0.1")
     // Lectura del QR (o del código de barras) de las entradas, también en el móvil.

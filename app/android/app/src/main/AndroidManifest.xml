@@ -2,9 +2,11 @@
     <!-- La app lee las webs de los cines desde el propio móvil. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Servicio en primer plano mientras se actualiza (RefreshService): que Android no
-         congele la app si el usuario sale a mitad de lectura. -->
+         congele la app si el usuario sale a mitad de lectura. Es de tipo «corto» (shortService):
+         no es de los tipos que Android 15 prohíbe arrancar al encender el móvil, y Play no
+         pide declararlo (antes era dataSync, y Play avisaba por el receptor de BOOT_COMPLETED). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SHORT_SERVICE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Avisos de las entradas (TicketReminder.kt): en Android 16 el aviso fijo de antes del
          pase se pide como «actualización en vivo»; y tras reiniciar se reprograman. -->
@@ -70,7 +72,7 @@
         <service
             android:name=".RefreshService"
             android:exported="false"
-            android:foregroundServiceType="dataSync"/>
+            android:foregroundServiceType="shortService"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
