@@ -8,6 +8,7 @@ import 'package:barcode_widget/barcode_widget.dart';
 import 'package:cartelera/data/model.dart';
 import 'package:cartelera/data/repository.dart';
 import 'package:cartelera/data/sources/source.dart';
+import 'package:cartelera/data/ticket_calendar.dart';
 import 'package:cartelera/data/ticket_reader.dart';
 import 'package:cartelera/data/ticket_reminder.dart';
 import 'package:cartelera/data/tickets.dart';
@@ -151,6 +152,35 @@ void main() {
     expect(p.last['place'], 'Sala 1');
     // El aviso se guarda con la entrada.
     expect(Ticket.fromJson(t('b', now, remind: false).toJson()).remind, isFalse);
+  });
+
+  test('el evento del calendario: película, cine, duración del pase y la sala en la nota', () {
+    final now = DateTime(2026, 12, 9, 18);
+    Ticket t(String filmKey, {String? room, String? seats, int count = 1}) => Ticket(
+      id: filmKey,
+      filmKey: filmKey,
+      title: 'Ordet',
+      cinema: 'Cine Doré',
+      start: DateTime(2026, 12, 9, 20, 5),
+      room: room,
+      seats: seats,
+      count: count,
+      file: '$filmKey.pdf',
+      addedAt: now,
+    );
+    final sessions = [
+      Session(source: 'x', cinema: 'Cine Doré', title: 'Ordet', start: DateTime(2026, 12, 9, 20, 5), durationMin: 126),
+    ];
+    final linked = TicketCalendar.event(t(sessions.first.filmKey, room: 'Sala 1', seats: 'Fila 7 · 8 y 9', count: 2), sessions);
+    expect(linked['title'], 'Ordet');
+    expect(linked['location'], 'Cine Doré');
+    expect(linked['start'], DateTime(2026, 12, 9, 20, 5).millisecondsSinceEpoch);
+    expect(linked['end'], DateTime(2026, 12, 9, 22, 11).millisecondsSinceEpoch);
+    expect(linked['notes'], 'Sala 1 · Fila 7 · 8 y 9 · 2 entradas\nEntrada guardada en Cartelera');
+    // Sin pase en la cartelera: dos horas.
+    final loose = TicketCalendar.event(t('otra'), sessions);
+    expect(loose['end'], DateTime(2026, 12, 9, 22, 5).millisecondsSinceEpoch);
+    expect(loose['notes'], 'Entrada guardada en Cartelera');
   });
 
   test('una entrada deja de ser «próxima» cuatro horas después del pase', () {

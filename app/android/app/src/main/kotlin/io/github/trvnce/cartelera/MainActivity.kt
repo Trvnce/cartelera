@@ -1,8 +1,10 @@
 package io.github.trvnce.cartelera
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.CalendarContract
 import android.provider.OpenableColumns
 import java.io.File
 import io.flutter.embedding.android.FlutterActivity
@@ -114,6 +116,32 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        }
+
+        // Añadir el pase de una entrada al calendario (lib/data/ticket_calendar.dart): se abre
+        // «nuevo evento» del calendario ya relleno y la persona lo guarda. Sin permisos.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "cartelera/calendar").setMethodCallHandler { call, result ->
+            if (call.method != "add") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            val insert = Intent(Intent.ACTION_INSERT).apply {
+                data = CalendarContract.Events.CONTENT_URI
+                putExtra(CalendarContract.Events.TITLE, call.argument<String>("title") ?: "")
+                putExtra(CalendarContract.Events.EVENT_LOCATION, call.argument<String>("location") ?: "")
+                putExtra(CalendarContract.Events.DESCRIPTION, call.argument<String>("notes") ?: "")
+                call.argument<Number>("start")?.let { putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, it.toLong()) }
+                call.argument<Number>("end")?.let { putExtra(CalendarContract.EXTRA_EVENT_END_TIME, it.toLong()) }
+                putExtra(CalendarContract.Events.AVAILABILITY, CalendarContract.Events.AVAILABILITY_BUSY)
+            }
+            result.success(
+                try {
+                    startActivity(insert)
+                    true
+                } catch (_: ActivityNotFoundException) {
+                    false
+                }
+            )
         }
 
         // Servicio en primer plano durante la actualización (ver RefreshService).
