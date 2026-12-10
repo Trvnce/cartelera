@@ -64,7 +64,7 @@ final cba = Source(
           cycle: namedCycle ?? (estreno ? null : 'Ciclo'),
           tags: estreno ? ['estreno'] : [],
           note: info.isEmpty ? null : info,
-          priceEur: free ? 0.0 : (estreno ? 8.0 : 5.5),
+          priceEur: free ? 0.0 : (info.toLowerCase().contains('reducido') ? null : (estreno ? 8.0 : 5.5)),
           priceNote: pnote,
           ticketUrl: _tickets,
           infoUrl: r['url'],

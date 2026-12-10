@@ -49,8 +49,10 @@ final berlanga = Source(
         final mon = monthOf(m.group(2)!);
         if (mon == null) continue;
         final day = int.parse(m.group(1)!);
-        final d = DateTime(inferYear(mon, day), mon, day);
-        if (d.isBefore(t)) continue;
+        // La ficha no da el año: un pase de octubre visto en diciembre ya pasó (la API
+        // también devuelve actividades antiguas), no es del año que viene.
+        final d = DateTime(inferYear(mon, day, t), mon, day);
+        if (d.isBefore(t) || d.difference(t).inDays > 150) continue;
         final note = [kind, if (talk != null) clean(talk), if (soldOut) 'Entradas agotadas en web'].whereType<String>().join(' · ');
         out.add(Session(
           source: 'berlanga',
