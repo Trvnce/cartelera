@@ -11,7 +11,7 @@ void main() {
   testWidgets('con lo guardado ya cargado, la hoja se va sola y deja tocar la app', (tester) async {
     await tester.pumpWidget(app(ValueNotifier(true)));
     expect(find.byType(AbsorbPointer), findsWidgets);
-    await tester.pump(const Duration(milliseconds: 160)); // instante quieto
+    await tester.pump(const Duration(milliseconds: 460)); // entra el logo
     await tester.pump(const Duration(milliseconds: 800)); // tirón
     await tester.pumpAndSettle();
     expect(find.descendant(of: find.byType(SplashGate), matching: find.byType(CustomPaint)), findsNothing);
@@ -21,7 +21,7 @@ void main() {
   testWidgets('si la carga tarda, espera con tironcitos y suelta al llegar', (tester) async {
     final ready = ValueNotifier(false);
     await tester.pumpWidget(app(ready));
-    await tester.pump(const Duration(milliseconds: 160));
+    await tester.pump(const Duration(milliseconds: 460));
     await tester.pump(const Duration(seconds: 2));
     expect(find.descendant(of: find.byType(SplashGate), matching: find.byType(CustomPaint)), findsOneWidget);
     ready.value = true;
@@ -33,7 +33,7 @@ void main() {
 
   testWidgets('aunque la carga no llegue nunca, la hoja no se queda puesta', (tester) async {
     await tester.pumpWidget(app(ValueNotifier(false)));
-    await tester.pump(const Duration(milliseconds: 160));
+    await tester.pump(const Duration(milliseconds: 460));
     await tester.pump(const Duration(seconds: 5));
     await tester.pump(const Duration(milliseconds: 800));
     await tester.pumpAndSettle();

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pantalla fija de arranque (Android 11 y anteriores): la hoja amarilla con el logo,
-     igual que el primer fotograma del splash animado (lib/ui/splash.dart). -->
+<!-- Pantalla fija de arranque (Android 11 y anteriores): solo el amarillo. El logo lo pone
+     ya el splash animado (lib/ui/splash.dart), así no hay dos logos que tengan que casar. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/ic_launcher_background" />
-    <item android:drawable="@drawable/splash_logo" android:gravity="center" />
 </layer-list>

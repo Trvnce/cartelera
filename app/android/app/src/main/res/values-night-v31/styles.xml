@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Android 12+: el sistema pinta su propia pantalla de arranque. Amarillo y el logo del
-         icono (288 dp), igual que el primer fotograma del splash animado (lib/ui/splash.dart). -->
+    <!-- Android 12+: el sistema pinta su propia pantalla de arranque. Solo amarillo, sin icono:
+         el logo lo pone ya el splash animado (lib/ui/splash.dart). Con el icono del sistema el
+         logo daba un salto al pasar de una a otra, porque cada teléfono lo pinta a su manera. -->
     <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
         <item name="android:windowSplashScreenBackground">@color/ic_launcher_background</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
         <item name="android:windowBackground">@drawable/launch_background</item>
     </style>
     <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
