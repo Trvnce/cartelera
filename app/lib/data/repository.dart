@@ -48,7 +48,7 @@ class CarteleraRepository extends ChangeNotifier {
     try {
       final f = await _file();
       if (await f.exists()) {
-        snapshot = await readSnapshotFile(f.path);
+        snapshot = _withoutRetired(await readSnapshotFile(f.path));
         _fileStamp = await f.lastModified();
       } else {
         // Primera vez: datos de ejemplo del paquete hasta la primera actualización.
@@ -60,6 +60,22 @@ class CarteleraRepository extends ChangeNotifier {
       lastError = 'No se pudo leer la cartelera guardada: $e';
     }
     notifyListeners();
+  }
+
+  /// Fuentes que la app ya no lee. Lo que quedara de ellas en la cartelera guardada se quita
+  /// al abrir, sin esperar a la próxima actualización.
+  static const retiredSources = {'ecartelera:toledo'};
+
+  static Snapshot _withoutRetired(Snapshot s) {
+    if (!s.sources.any((f) => retiredSources.contains(f.id)) &&
+        !s.sessions.any((x) => retiredSources.contains(x.source))) {
+      return s;
+    }
+    return Snapshot(
+      generatedAt: s.generatedAt,
+      sources: [for (final f in s.sources) if (!retiredSources.contains(f.id)) f],
+      sessions: [for (final x in s.sessions) if (!retiredSources.contains(x.source)) x],
+    );
   }
 
   Future<void> save(Snapshot s) async {
@@ -77,7 +93,7 @@ class CarteleraRepository extends ChangeNotifier {
       if (!await f.exists()) return;
       final m = await f.lastModified();
       if (_fileStamp != null && !m.isAfter(_fileStamp!)) return;
-      snapshot = await readSnapshotFile(f.path);
+      snapshot = _withoutRetired(await readSnapshotFile(f.path));
       _fileStamp = m;
       notifyListeners();
     } catch (_) {}

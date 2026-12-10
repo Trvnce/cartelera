@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cartelera/data/meta/film_meta.dart';
 import 'package:cartelera/data/model.dart';
 import 'package:cartelera/data/repository.dart';
 import 'package:cartelera/data/sources/source.dart';
@@ -102,6 +103,43 @@ void main() {
       expect(model.alerts.films.length, 1);
       await tester.drag(find.byType(ListView), const Offset(0, -2000));
       await tester.pumpAndSettle();
+    });
+  }
+
+  // Con Letterboxd conectado, watchlist, vistas y académicos van encima de los cines;
+  // sin él, los académicos siguen debajo, en «Más».
+  for (final lb in [true, false]) {
+    testWidgets('orden de la hoja de filtros (Letterboxd ${lb ? 'conectado' : 'sin conectar'})', (tester) async {
+      tester.view.physicalSize = const Size(392, 850);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      final model = AppModel(_FakeRepo());
+      await tester.runAsync(model.init);
+      addTearDown(model.dispose);
+      if (lb) model.meta.letterboxd = const LetterboxdState(username: 'prueba');
+      await tester.pumpWidget(MaterialApp(theme: buildTheme(), home: HomeScreen(model: model)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(FiltersRow));
+      await tester.pumpAndSettle();
+      final sheet = find.byType(FilterSheet);
+      Finder t(String s) => find.descendant(of: sheet, matching: find.text(s), skipOffstage: false);
+      double y(String s) => tester.getTopLeft(t(s)).dy;
+      expect(t('SOLO MI WATCHLIST DE LETTERBOXD'), lb ? findsOneWidget : findsNothing);
+      expect(t('QUÉ MOSTRAR'), lb ? findsOneWidget : findsNothing);
+      final academics = y('PASES SOLO PARA ACADÉMICOS');
+      final cinemas = y('CINES');
+      if (lb) {
+        expect(y('SOLO MI WATCHLIST DE LETTERBOXD'), lessThan(cinemas));
+        expect(y('OCULTAR LAS QUE YA HE VISTO'), lessThan(cinemas));
+        expect(academics, lessThan(cinemas));
+      } else {
+        expect(academics, greaterThan(cinemas));
+      }
+      expect(y('PRECIO MÁXIMO'), greaterThan(cinemas));
+      // Deja correr los temporizadores del arranque (pósters, comprobaciones) antes de acabar.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(minutes: 1));
     });
   }
 

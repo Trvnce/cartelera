@@ -35,7 +35,6 @@ CINEMAS = {
     # eCartelera lo llama «Yelmo Cines Rivas Futura» (barrio del C. C. H2O); comprobado el
     # 08-12-2026: mismos títulos y horas que la web del cine. Es el único cine de Rivas.
     "519,0,1.html": ("Yelmo Cines Rivas H2O", False),
-    "471,0,1.html": ("mk2 Cinesur Luz del Tajo (Toledo)", False),
 }
 
 WEEKDAYS = {"lunes": 0, "martes": 1, "miercoles": 2, "miércoles": 2, "jueves": 3,
