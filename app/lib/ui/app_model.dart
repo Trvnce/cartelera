@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/alerts.dart';
 import '../data/engine.dart' show allSources;
+import '../data/meta/film_meta.dart' show LetterboxdState;
 import '../data/meta/meta_store.dart';
 import '../data/model.dart';
 import '../data/repository.dart';
@@ -304,6 +305,8 @@ class AppModel extends ChangeNotifier {
   }
 
   void _onRepo() {
+    // Lo cargado del disco al abrir se calcula una sola vez, en [init], al estar todo listo.
+    if (!ready) return;
     final snap = repo.snapshot;
     if (!identical(snap, _lastSnapshot)) {
       // Cartelera nueva salida de una actualización (no la cargada del disco al abrir).
@@ -336,8 +339,18 @@ class AppModel extends ChangeNotifier {
     _readPendingSources();
   }
 
+  /// Lo que se usó de [meta] en el último recálculo: si no ha cambiado, un aviso de [meta]
+  /// (empieza o acaba de buscar) no rehace la cartelera entera, solo avisa a la pantalla.
+  int _metaRevision = -1;
+  LetterboxdState? _metaLetterboxd;
+
   void _onMeta() {
-    if (ready) _recompute();
+    if (!ready) return;
+    if (meta.revision != _metaRevision || !identical(meta.letterboxd, _metaLetterboxd)) {
+      _recompute();
+    } else {
+      notifyListeners();
+    }
   }
 
   /// Busca en TMDB y Letterboxd lo que falte de las películas en cartelera.
@@ -411,6 +424,8 @@ class AppModel extends ChangeNotifier {
   void _recompute() {
     final snap = repo.snapshot;
     _lastSnapshot = snap;
+    _metaRevision = meta.revision;
+    _metaLetterboxd = meta.letterboxd;
     final n = now;
     upcoming = upcomingSessions(
       [for (final s in snap?.sessions ?? const <Session>[]) if (!disabledSources.contains(s.source)) s],
