@@ -263,15 +263,16 @@ void main() {
     expect(t.cinema, 'Cines Princesa');
     expect(t.codes!.length, 2);
 
-    // La entrada: el código en grande, de uno en uno, y debajo el archivo original.
+    // La entrada: el código en grande, de uno en uno; el archivo original, en una fila.
     expect(find.byType(TicketScreen), findsOneWidget);
     expect(find.byType(BarcodeWidget), findsOneWidget);
-    expect(find.text('ENTRADA 1 DE 2'), findsOneWidget);
+    expect(find.text('ENTRADA 1 DE 2 · DESLIZA PARA VER LA SIGUIENTE'), findsOneWidget);
     expect(find.byKey(const ValueKey('ticket-poster')), findsOneWidget);
     await tester.drag(find.byKey(const ValueKey('ticket-codes')), const Offset(-300, 0));
     await tester.pumpAndSettle();
-    expect(find.text('ENTRADA 2 DE 2'), findsOneWidget);
-    expect(find.text('LA ENTRADA, TAL COMO LLEGÓ'), findsOneWidget);
+    expect(find.text('ENTRADA 2 DE 2 · DESLIZA PARA VER LA SIGUIENTE'), findsOneWidget);
+    expect(find.text('LA ENTRADA, TAL COMO LLEGÓ'), findsNothing);
+    expect(find.text('Ver documento original'), findsOneWidget);
     // El original no se amplía dentro de la lista: se abre a pantalla completa, con zoom.
     await tester.ensureVisible(find.byKey(const ValueKey('ticket-original')));
     await tester.pumpAndSettle();

@@ -264,39 +264,10 @@ class _TicketScreenState extends State<TicketScreen> {
                       ),
                     ),
                     // El código, solo y en grande: es lo que hay que enseñar en la puerta.
-                    if (codes.isNotEmpty) ...[
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(18),
-                          child: ColoredBox(
-                            color: Colors.white,
-                            child: _Codes(
-                              key: const ValueKey('ticket-codes'),
-                              codes: codes,
-                            ),
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-                        child: MonoText(
-                          codes.length > 1
-                              ? 'Enseña el código en la puerta · desliza para ver el siguiente'
-                              : 'Enseña el código en la puerta',
-                          maxLines: 2,
-                        ),
-                      ),
-                      if (hasFile)
-                        const Padding(
-                          padding: EdgeInsets.fromLTRB(16, 4, 16, 10),
-                          child: MonoText(
-                            'La entrada, tal como llegó',
-                            color: AppColors.cream,
-                          ),
-                        ),
-                    ],
-                    if (codes.isEmpty || hasFile) ...[
+                    if (codes.isNotEmpty)
+                      _Codes(key: const ValueKey('ticket-codes'), codes: codes)
+                    else ...[
+                      // Sin código leído, lo que se enseña es la entrada tal cual.
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: ClipRRect(
@@ -317,11 +288,9 @@ class _TicketScreenState extends State<TicketScreen> {
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
                         child: MonoText(
-                          codes.isEmpty
-                              ? (t.isPass
-                                    ? 'Enseña el código en la puerta'
-                                    : 'Enseña el código en la puerta · toca la entrada para ampliarla')
-                              : 'Toca la entrada para verla entera y ampliarla',
+                          t.isPass
+                              ? 'Enseña el código en la puerta'
+                              : 'Enseña el código en la puerta · toca la entrada para ampliarla',
                           maxLines: 2,
                         ),
                       ),
@@ -363,6 +332,19 @@ class _TicketScreenState extends State<TicketScreen> {
                         ],
                       ),
                     ),
+                    // Con el código ya en grande, el archivo tal como llegó queda a un toque.
+                    if (codes.isNotEmpty && hasFile)
+                      _Row(
+                        'Ver documento original',
+                        key: const ValueKey('ticket-original'),
+                        trailing: '→',
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            fullscreenDialog: true,
+                            builder: (_) => _FullScreen(file: file, pdf: t.isPdf),
+                          ),
+                        ),
+                      ),
                     if (TicketReminders.supported && !t.isPast(model.now))
                       _Row(
                         'Avisarme antes del pase',
@@ -400,6 +382,7 @@ class _TicketScreenState extends State<TicketScreen> {
 class _Row extends StatelessWidget {
   const _Row(
     this.text, {
+    super.key,
     required this.onTap,
     this.trailing,
     this.color = AppColors.cream,
@@ -694,57 +677,74 @@ class _CodesState extends State<_Codes> {
   @override
   Widget build(BuildContext context) {
     final codes = widget.codes;
-    final square = codes.every((c) => _squareCode(c.format));
-    final black = AppType.body(
-      13,
-      weight: 600,
-      height: 1.2,
-    ).copyWith(color: Colors.black);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 22, 0, 16),
-      child: Column(
-        children: [
-          AspectRatio(
-            aspectRatio: square ? 1.25 : 2.2,
-            child: PageView.builder(
-              controller: _pages,
-              itemCount: codes.length,
-              onPageChanged: (i) => setState(() => _page = i),
-              itemBuilder: (context, i) {
-                final c = codes[i];
-                return Semantics(
-                  label:
-                      '${codeName(c.format)}${codes.length > 1 ? ' ${i + 1} de ${codes.length}' : ''}',
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: AspectRatio(
-                        aspectRatio: _squareCode(c.format) ? 1 : 2.6,
-                        child: BarcodeWidget(
-                          barcode: barcodeOf(c.format),
-                          data: c.value,
-                          drawText: false,
-                          color: Colors.black,
-                          backgroundColor: Colors.white,
-                          errorBuilder: (_, _) => const _Missing(),
-                        ),
-                      ),
+    final square = codes.any((c) => _squareCode(c.format));
+    final caption = codes.length > 1
+        ? 'Entrada ${_page + 1} de ${codes.length} · desliza para ver la siguiente'
+        : codes.single.value.length <= 28
+        ? 'Enseña el código en la puerta · ${codes.single.value}'
+        : 'Enseña el código en la puerta';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: ColoredBox(
+              color: Colors.white,
+              // El mismo margen blanco arriba, abajo y a los lados del código.
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final inner = box.maxWidth - 2 * _codeMargin;
+                  final height =
+                      (square ? inner : inner / 2.6) + 2 * _codeMargin;
+                  return SizedBox(
+                    height: height,
+                    child: PageView.builder(
+                      controller: _pages,
+                      itemCount: codes.length,
+                      onPageChanged: (i) => setState(() => _page = i),
+                      itemBuilder: (context, i) {
+                        final c = codes[i];
+                        return Semantics(
+                          label:
+                              '${codeName(c.format)}${codes.length > 1 ? ' ${i + 1} de ${codes.length}' : ''}',
+                          child: Padding(
+                            padding: const EdgeInsets.all(_codeMargin),
+                            child: Center(
+                              child: AspectRatio(
+                                aspectRatio: _squareCode(c.format) ? 1 : 2.6,
+                                child: BarcodeWidget(
+                                  barcode: barcodeOf(c.format),
+                                  data: c.value,
+                                  drawText: false,
+                                  color: Colors.black,
+                                  backgroundColor: Colors.white,
+                                  errorBuilder: (_, _) => const _Missing(),
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
           ),
-          const SizedBox(height: 12),
-          if (codes.length > 1)
-            Text('ENTRADA ${_page + 1} DE ${codes.length}', style: black)
-          else if (codes.single.value.length <= 28)
-            Text(codes.single.value, style: black),
-        ],
-      ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+          child: MonoText(caption, maxLines: 2),
+        ),
+      ],
     );
   }
 }
+
+/// Margen blanco alrededor del código, igual por los cuatro lados.
+const double _codeMargin = 28;
 
 /// Un pase de Wallet: el código se pinta a partir de su contenido, en negro sobre blanco.
 class _Pass extends StatefulWidget {
