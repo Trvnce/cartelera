@@ -2,6 +2,7 @@
 // misma forma que sus webs (muestras del 09-12-2026), sin red.
 import 'package:cartelera/data/sources/artistic.dart';
 import 'package:cartelera/data/sources/callao.dart';
+import 'package:cartelera/data/sources/mk2_palacio.dart';
 import 'package:cartelera/data/sources/pce.dart';
 import 'package:cartelera/data/sources/source.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,6 +76,41 @@ void main() {
       expect(callaoPrice(DateTime(2026, 12, 9, 18)).$1, 4.50); // miércoles
       expect(callaoPrice(DateTime(2026, 12, 10, 18)).$1, 7.50); // jueves
       expect(callaoPrice(DateTime(2026, 12, 12, 18)).$1, 8.00); // sábado
+    });
+  });
+
+  group('mk2 Palacio de Hielo', () {
+    // La forma de /es/cartelera el 09-12-2026, recortada: dos pestañas de días.
+    const html = '''
+<html><head><base href="https://www.mk2palaciodehielo.es/"></head><body>
+<div class="contenedor_cines clearfix" ></div><div class="rotulo_dia  activo rotulo_dia0 cambiar-dia" data-num="0">Hoy</div><div class="contenedor_cines clearfix cines-0" ><div class="horarios" >	<div class="peli">		<a href="https://www.mk2palaciodehielo.es/es/detalles/6326/desposados"><div class="col-sm-4 col-xs-5">
+	<img src="data/fotos/jpg004tz.jpg" class="img-responsive display-ib" />		</div></a>		<div class="col-sm-8 col-xs-7">			<p><small class="cartel-novedad" >ESTRENO</small></p>			<p class="gibsonT text-header-span paddingB0"><a href="https://www.mk2palaciodehielo.es/es/detalles/6326/desposados" class="negro"><b>Desposados</b></a></p>			<p class="gibsonL">de Vicente Villanueva</p>			<p class="gibsonL ">87 minutos</p>			<p class="gibsonL reset-lh"><small>No recomendada a menores de 16 años</small></p>		</div>	</div>	<div class="horas horas-cine">		<a class="btn btn-default metrica" href="https://www.reservaentradas.com/entrada/madrid/cinesdreams/desposados/373326/" data-ho="1" target="_blank"><span></span>20:00</a>		<a class="btn btn-default metrica" href="https://www.reservaentradas.com/entrada/madrid/cinesdreams/desposados/373327/" data-ho="2" target="_blank"><span></span>00:30</a>	</div></div><div class="horarios" >	<div class="peli">		<a href="https://www.mk2palaciodehielo.es/es/detalles/6302/club-kid"><div class="col-sm-4 col-xs-5"><img src="data/fotos/club-kid-109714.jpg" /></div></a>		<div class="col-sm-8 col-xs-7">			<p class="gibsonT text-header-span paddingB0"><a href="https://www.mk2palaciodehielo.es/es/detalles/6302/club-kid" class="negro"><b>Club kid</b></a></p>			<p class="gibsonL">de Jordan Firstman</p>			<p class="gibsonL ">126 minutos</p>		</div>	</div>	<div class="horas horas-cine">		<a class="btn btn-default metrica" href="https://www.reservaentradas.com/entrada/madrid/cinesdreams/club-kid/373330/" data-ho="3" target="_blank"><span>VOSE</span>21:55</a>	</div></div></div>
+<div class="rotulo_dia rotulo_dia2 cambiar-dia" data-num="2">Viernes 11/12</div><div class="contenedor_cines clearfix cines-2" ><div class="horarios" >	<div class="peli">		<a href="https://www.mk2palaciodehielo.es/es/detalles/6400/ballet"><div><img src="data/fotos/ballet.jpg" /></div></a>		<div>			<p class="gibsonT text-header-span paddingB0"><a href="#"><b>BALLET LE CORSAIRE</b></a></p>			<p class="gibsonL">de varios</p>		</div>	</div>	<div class="horas horas-cine">		<a class="btn btn-default metrica" href="https://www.reservaentradas.com/entrada/madrid/cinesdreams/ballet/1/"><span>Diferido</span>19:00</a>	</div></div></div>
+<div class="rotulo_dia rotulo_dia30 cambiar-dia" data-num="30">Martes 23/02</div><div class="contenedor_cines clearfix cines-30" ><div class="horarios" ><div class="peli"><a href="#"><img src="data/fotos/x.jpg" /></a><div><p class="gibsonT"><b>Lejos</b></p></div></div><div class="horas horas-cine"><a class="metrica" href="#"><span></span>20:00</a></div></div></div>
+</body></html>''';
+
+    test('días, películas, versión y pases de la cartelera', () {
+      final s = mk2PalacioSessions(parseHtml(html), DateTime(2026, 12, 9));
+      expect(s.length, 4); // el evento de febrero queda fuera de los días que se leen
+      final d = s.first;
+      expect((d.title, d.start, d.version), ('Desposados', DateTime(2026, 12, 9, 20), null));
+      expect((d.director, d.durationMin), ('Vicente Villanueva', 87));
+      expect(d.tags, ['estreno']);
+      expect(d.poster, 'https://www.mk2palaciodehielo.es/data/fotos/jpg004tz.jpg');
+      expect(d.infoUrl, 'https://www.mk2palaciodehielo.es/es/detalles/6326/desposados');
+      expect(d.ticketUrl, 'https://www.reservaentradas.com/entrada/madrid/cinesdreams/desposados/373326/');
+      // La sesión de las 00:30 es la madrugada que sigue al día de su pestaña.
+      expect(s[1].start, DateTime(2026, 12, 10, 0, 30));
+      final c = s[2];
+      expect((c.title, c.start, c.version), ('Club kid', DateTime(2026, 12, 9, 21, 55), 'VOSE'));
+      expect(c.tags, isEmpty);
+      final b = s[3];
+      expect((b.title, b.start, b.version, b.director), ('Ballet le corsaire', DateTime(2026, 12, 11, 19), null, null));
+      expect(b.tags, ['diferido']);
+    });
+
+    test('sin pestañas de días es un error, no una cartelera vacía', () {
+      expect(() => mk2PalacioSessions(parseHtml('<html><body><p>Mantenimiento</p></body></html>'), DateTime(2026, 12, 9)), throwsException);
     });
   });
 
