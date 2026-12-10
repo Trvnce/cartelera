@@ -86,13 +86,16 @@ Future<bool> addTicketFile(
     Session? session;
     var manual = false;
     var found = false;
-    if (film != null) {
+    // Una entrada que dice su cine (un pase de Wallet) solo se une a un pase de ese cine.
+    bool here(Session s) => read == null || sameCinema(read, s);
+    final filmSessions = film == null ? const <Session>[] : film.sessions.where(here).toList();
+    if (film != null && filmSessions.isNotEmpty) {
       session =
           (read == null
               ? null
-              : matchTicket(read, film.sessions, sameFilm: true)?.session) ??
-          chosen ??
-          film.sessions.first;
+              : matchTicket(read, filmSessions, sameFilm: true)?.session) ??
+          (chosen != null && here(chosen) ? chosen : null) ??
+          filmSessions.first;
     } else {
       // Desde Favoritas: 1) el pase que encaja sin dudas; 2) si hay varios posibles, se
       // eligen en «¿Cuál es tu película?»; 3) si no hay ninguno, se guarda sin enlazar.

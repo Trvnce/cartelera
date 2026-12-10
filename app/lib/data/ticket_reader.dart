@@ -480,6 +480,9 @@ List<TicketMatch> _score(TicketRead r, List<Session> sessions, Iterable<String> 
   final readTitle = r.title == null ? '' : normTitle(r.title!);
   final out = <TicketMatch>[];
   for (final s in sessions) {
+    // Si la entrada dice en qué cine es (un pase de Wallet), un pase de otro cine no vale
+    // aunque coincidan la película, el día y la hora.
+    if (!sameCinema(r, s)) continue;
     var score = 0;
     if (r.date != null) {
       if (s.start.year != r.date!.year || s.start.month != r.date!.month || s.start.day != r.date!.day) continue;
@@ -502,6 +505,16 @@ List<TicketMatch> _score(TicketRead r, List<Session> sessions, Iterable<String> 
     out.add(TicketMatch(s, score));
   }
   return out;
+}
+
+/// ¿Puede ser [s] el pase de la entrada, por el cine? Siempre, salvo que la entrada diga
+/// su cine ([TicketRead.cinema]) y no sea el de [s].
+bool sameCinema(TicketRead r, Session s) {
+  final named = r.cinema;
+  if (named == null) return true;
+  final text = ' ${normTitle(named)} ';
+  final cinema = normTitle(s.cinema).split(' ').where((t) => t.length > 1 && !_cinemaStop.contains(t)).toList();
+  return cinema.isNotEmpty && cinema.every((t) => text.contains(' $t '));
 }
 
 /// Busca el pase de la cartelera al que pertenece la entrada. Solo devuelve un pase si gana

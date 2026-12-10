@@ -301,5 +301,14 @@ Pedido realizado el 9 dic 2026 a las 10:02
     // Sin ese cine en la cartelera, se guarda con el nombre que trae el pase.
     expect(ticketCinema(read, ['Cine Doré']), 'Kinépolis Madrid Ciudad de la Imagen');
     expect(ticketCinema(read, ['Kinépolis Ciudad de la Imagen']), 'Kinépolis Ciudad de la Imagen');
+    // Mismo día, hora y película en otro cine: no es su pase (antes se unía a mk2).
+    final at = DateTime(2026, 12, 19, 22, 30);
+    final other = Session(source: 'x', cinema: 'mk2 Palacio de Hielo', title: 'Dune: Parte Tres', start: at);
+    expect(sameCinema(read, other), isFalse);
+    expect(matchTicket(read, [other]), isNull);
+    expect(matchTicket(read, [other], sameFilm: true), isNull);
+    expect(ticketCandidates(read, [other]), isEmpty);
+    final mine = Session(source: 'x', cinema: 'Kinépolis Ciudad de la Imagen', title: 'Dune: Parte Tres', start: at);
+    expect(matchTicket(read, [other, mine])?.session, mine);
   });
 }
