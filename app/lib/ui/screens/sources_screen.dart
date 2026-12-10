@@ -11,6 +11,10 @@ import '../../data/updater.dart';
 import '../widgets/glyphs.dart';
 import '../widgets/open_url.dart';
 
+/// La política de privacidad (docs/privacidad.html, en GitHub Pages). Google Play pide
+/// enlazarla también desde la app.
+const privacyPolicyUrl = 'https://trvnce.github.io/cartelera/privacidad.html';
+
 /// Ajustes: actualizar la cartelera, Letterboxd, las fuentes (cada web con su interruptor
 /// —las desactivadas no se leen y sus pases no salen—, cómo fue su última lectura y un
 /// botón para volver a leer solo esa) y la versión de la app con su actualización.
@@ -132,6 +136,17 @@ class SourcesScreen extends StatelessWidget {
                 const _Section('App'),
                 const _AppVersion(),
               ],
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: _TileLink(
+                    icon: Icons.privacy_tip_outlined,
+                    label: 'Política de privacidad',
+                    onTap: () => openUrl(context, privacyPolicyUrl),
+                  ),
+                ),
+              ),
             ],
           ),
         );
