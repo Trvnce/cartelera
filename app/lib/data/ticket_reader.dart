@@ -3,6 +3,7 @@ import 'package:image/image.dart' as img;
 import 'package:pdfrx/pdfrx.dart';
 
 import 'model.dart';
+import 'qr_reader.dart';
 import 'ticket_ocr.dart';
 import 'tickets.dart';
 
@@ -586,12 +587,10 @@ Future<PdfScan> scanPdf(Uint8List bytes, {bool codes = true}) async {
       } catch (_) {}
       if (codes || lines.isEmpty) {
         final scan = await _scanPage(page);
-        if (scan != null) {
-          for (final c in scan.codes) {
-            if (!found.contains(c)) found.add(c);
-          }
-          if (lines.isEmpty) lines = scan.lines;
+        for (final c in scan.codes) {
+          if (!found.contains(c)) found.add(c);
         }
+        if (lines.isEmpty) lines = scan.lines;
       }
       out.writeln(layoutText(lines));
       big.addAll(lines);
@@ -603,24 +602,34 @@ Future<PdfScan> scanPdf(Uint8List bytes, {bool codes = true}) async {
 }
 
 /// «Fotografía» una página (a unos 200 ppp, lo justo para que un código pequeño se lea) y
-/// la pasa por el lector del móvil.
-Future<ImageScan?> _scanPage(PdfPage page) async {
+/// la pasa por el lector del móvil. Si este no encuentra códigos (o no responde), los
+/// busca el lector propio sobre la misma «foto».
+Future<ImageScan> _scanPage(PdfPage page) async {
   try {
     final longest = page.width > page.height ? page.width : page.height;
-    if (longest <= 0) return null;
+    if (longest <= 0) return const ImageScan();
     final scale = (2400 / longest).clamp(1.0, 3.0);
     final w = (page.width * scale).round(), h = (page.height * scale).round();
     final image = await page.render(width: w, height: h, fullWidth: w.toDouble(), fullHeight: h.toDouble(), backgroundColor: 0xffffffff);
-    if (image == null) return null;
-    final Uint8List png;
+    if (image == null) return const ImageScan();
+    final (Uint8List, int, int) shot;
     try {
-      png = await compute(_png, (image.pixels, image.width, image.height));
+      shot = (Uint8List.fromList(image.pixels), image.width, image.height);
     } finally {
       image.dispose();
     }
-    return await TicketOcr.scanBytes(png);
+    ImageScan? scan;
+    try {
+      scan = await TicketOcr.scanBytes(await compute(_png, shot));
+    } catch (_) {}
+    if (scan != null && scan.codes.isNotEmpty) return scan;
+    List<TicketCode> own = const [];
+    try {
+      own = await compute(findQrInBgra, shot);
+    } catch (_) {}
+    return ImageScan(lines: scan?.lines ?? const [], codes: own);
   } catch (_) {
-    return null;
+    return const ImageScan();
   }
 }
 
@@ -644,20 +653,15 @@ Future<TicketRead?> readTicketPdf(Uint8List bytes, DateTime now) async {
 }
 
 /// Busca los códigos de una entrada ya guardada (las de versiones anteriores no los traen).
-/// `null` si no se ha podido mirar (sin lector en este aparato, archivo ilegible).
+/// `null` si el archivo no se ha podido mirar.
 Future<List<TicketCode>?> scanTicketCodes(Uint8List bytes, String fileName) async {
   try {
-    if (fileName.toLowerCase().endsWith('.pdf')) {
-      // Si el lector no responde con una imagen cualquiera, tampoco lo hará con el PDF.
-      if (await TicketOcr.scanBytes(_blankPng) == null) return null;
-      return (await scanPdf(bytes)).codes;
-    }
+    if (fileName.toLowerCase().endsWith('.pdf')) return (await scanPdf(bytes)).codes;
     final dot = fileName.lastIndexOf('.');
     final scan = await TicketOcr.scanBytes(bytes, ext: dot < 0 ? '.jpg' : fileName.substring(dot).toLowerCase());
-    return scan?.codes;
+    final codes = scan?.codes ?? const <TicketCode>[];
+    return codes.isNotEmpty ? codes : await qrInFile(bytes);
   } catch (_) {
     return null;
   }
 }
-
-final Uint8List _blankPng = img.encodePng(img.Image(width: 8, height: 8)..clear(img.ColorRgb8(255, 255, 255)));

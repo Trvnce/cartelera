@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../data/meta/tmdb.dart';
 import '../../data/model.dart';
+import '../../data/ticket_ocr.dart';
 import '../../data/ticket_reader.dart';
 import '../app_model.dart';
 import '../format.dart';
@@ -427,13 +428,15 @@ class _TicketEditScreenState extends State<TicketEditScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                   child: MonoText(
                     widget.read == null || widget.read!.isEmpty
-                        ? 'Escribe la sala y las butacas tal como salen en la entrada.'
+                        ? (widget.image && TicketOcr.lastProblem != null
+                              ? 'El lector de texto del móvil no ha respondido (${TicketOcr.lastProblem}). Escribe los datos a mano.'
+                              : 'Escribe la sala y las butacas tal como salen en la entrada.')
                         : (widget.image
                               ? 'Leído de la imagen. Puede haber algún error: repasa los datos.'
                               : widget.fileName.toLowerCase().endsWith('.pkpass')
                               ? 'Leído del pase de Wallet. Revisa los datos y corrige lo que haga falta.'
                               : 'Leído del PDF. Revisa los datos y corrige lo que haga falta.'),
-                    maxLines: 3,
+                    maxLines: 6,
                   ),
                 ),
                 _Info(

@@ -1,7 +1,10 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 
+import 'qr_reader.dart';
 import 'ticket_reader.dart';
 
 /// Una línea de texto leída de una imagen, con su sitio (en píxeles o en cualquier unidad
@@ -32,7 +35,12 @@ class TicketOcr {
   /// Sustituible en las pruebas: recibe la ruta de la imagen y devuelve lo leído.
   static Future<ImageScan?> Function(String path) scan = _native;
 
+  /// Por qué no respondió el lector del móvil la última vez (`null` si respondió). Se
+  /// enseña en «Revisa la entrada» para saber qué pasa en un móvil concreto.
+  static String? lastProblem;
+
   static Future<ImageScan?> _native(String path) async {
+    lastProblem = null;
     try {
       final r = await _channel.invokeMethod<Map<Object?, Object?>>('scan', {'path': path});
       if (r == null) return null;
@@ -49,10 +57,25 @@ class TicketOcr {
               TicketCode(c['v'] as String, c['f'] is String ? c['f'] as String : 'qr'),
         ],
       );
-    } on PlatformException {
+    } on PlatformException catch (e) {
+      lastProblem = e.message ?? e.code;
       return null;
     } on MissingPluginException {
+      lastProblem = 'este aparato no tiene lector';
       return null; // escritorio y pruebas: no hay lector
+    } catch (e) {
+      lastProblem = '$e';
+      return null;
+    }
+  }
+
+  /// Carpeta para la copia temporal de la imagen: la de caché de la app (la «temporal del
+  /// sistema» no siempre se puede escribir en un móvil).
+  static Future<Directory> _tmpDir() async {
+    try {
+      return await getTemporaryDirectory();
+    } catch (_) {
+      return Directory.systemTemp;
     }
   }
 
@@ -60,10 +83,11 @@ class TicketOcr {
   static Future<ImageScan?> scanBytes(Uint8List bytes, {String ext = '.png'}) async {
     File? tmp;
     try {
-      tmp = File('${Directory.systemTemp.path}/ticket-scan-${DateTime.now().microsecondsSinceEpoch}$ext');
+      tmp = File('${(await _tmpDir()).path}/ticket-scan-${DateTime.now().microsecondsSinceEpoch}$ext');
       await tmp.writeAsBytes(bytes, flush: true);
       return await scan(tmp.path);
-    } catch (_) {
+    } catch (e) {
+      lastProblem = 'no se pudo copiar la imagen ($e)';
       return null;
     } finally {
       try {
@@ -153,12 +177,24 @@ List<String> biggestLines(List<ScanLine> lines, {int max = 8}) {
 }
 
 /// Lee una entrada en imagen: sus datos y sus códigos. `null` si no se reconoce nada.
+/// Si el lector del móvil no encuentra el código (o no responde), lo busca el lector
+/// propio (qr_reader.dart).
 Future<TicketRead?> readTicketImage(Uint8List bytes, String fileName, DateTime now) async {
   final dot = fileName.lastIndexOf('.');
   final ext = dot < 0 ? '.jpg' : fileName.substring(dot).toLowerCase();
   final scan = await TicketOcr.scanBytes(bytes, ext: ext);
-  if (scan == null) return null;
-  final text = scan.text;
-  if (text.trim().isEmpty && scan.codes.isEmpty) return null;
-  return parseTicketText(text, now, big: biggestLines(scan.lines)).withCodes(scan.codes);
+  var codes = scan?.codes ?? const <TicketCode>[];
+  if (codes.isEmpty) codes = await qrInFile(bytes);
+  final text = scan?.text ?? '';
+  if (text.trim().isEmpty && codes.isEmpty) return null;
+  return parseTicketText(text, now, big: biggestLines(scan?.lines ?? const [])).withCodes(codes);
+}
+
+/// Los QR de una imagen con el lector propio, fuera del hilo de la interfaz.
+Future<List<TicketCode>> qrInFile(Uint8List bytes) async {
+  try {
+    return await compute(findQrInFile, bytes);
+  } catch (_) {
+    return const [];
+  }
 }

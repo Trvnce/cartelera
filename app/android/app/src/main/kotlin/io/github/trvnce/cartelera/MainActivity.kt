@@ -161,7 +161,9 @@ class MainActivity : FlutterActivity() {
             if (call.method != "scan" || path == null) {
                 result.notImplemented()
             } else {
-                TicketOcr.scan(applicationContext, path) { read -> runOnUiThread { result.success(read) } }
+                TicketOcr.scan(applicationContext, path) { read, problem ->
+                    runOnUiThread { if (read != null) result.success(read) else result.error("scan", problem, null) }
+                }
             }
         }
 

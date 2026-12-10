@@ -30,7 +30,9 @@ import Vision
       }
       DispatchQueue.global(qos: .userInitiated).async {
         let read = AppDelegate.scan(path: path)
-        DispatchQueue.main.async { result(read) }
+        DispatchQueue.main.async {
+          result(read ?? FlutterError(code: "scan", message: "Vision no ha podido leer la imagen", details: nil))
+        }
       }
     }
   }
