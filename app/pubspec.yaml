@@ -49,6 +49,7 @@ dependencies:
   file_picker: ^13.6.0
   screen_brightness: ^2.1.12
   archive: ^4.7.1
+  barcode: ^2.2.9
   barcode_widget: ^2.0.4
   image: ^4.8.0 # la página del PDF, como imagen, para leer su QR
   zxing2: ^0.2.4

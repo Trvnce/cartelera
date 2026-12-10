@@ -18,6 +18,7 @@ import 'package:cartelera/ui/screens/film_screen.dart';
 import 'package:cartelera/ui/theme.dart';
 import 'package:cartelera/ui/tickets/ticket_choose_screen.dart';
 import 'package:cartelera/ui/tickets/ticket_edit_screen.dart';
+import 'package:cartelera/ui/tickets/pdf417.dart';
 import 'package:cartelera/ui/tickets/ticket_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -356,7 +357,7 @@ void main() {
       await tester.pumpWidget(app(TicketScreen(model: model, ticketId: pass.id)));
       await tester.pumpAndSettle();
       expect(find.byType(BarcodeWidget), findsOneWidget);
-      expect(find.text('LOC 1'), findsOneWidget);
+      expect(find.textContaining('LOC 1'), findsOneWidget);
       await tester.runAsync(() => store.remove(pass.id));
 
       // ¿Cuál es tu película?: varios pases posibles y, al final, guardar sin enlazar.
@@ -478,5 +479,68 @@ void main() {
     await tester.pumpAndSettle();
     await io();
     expect(file.existsSync(), isFalse);
+  });
+
+  testWidgets('un pase de Wallet guardado antes recupera su código: miniatura y un código para varias entradas', (tester) async {
+    tester.view.physicalSize = const Size(392, 850);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final dir = Directory.systemTemp.createTempSync('tickets');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final mine = _s('Dune: Parte Tres', const Duration(hours: 3));
+    final zip = Archive()
+      ..addFile(ArchiveFile.bytes(
+        'pass.json',
+        utf8.encode(jsonEncode({
+          'barcodes': [
+            {'format': 'PKBarcodeFormatPDF417', 'message': 'ABC1234', 'altText': 'ABC1234'},
+          ],
+        })),
+      ));
+    // Guardada como lo hacía la versión anterior: sin el código copiado.
+    await tester.runAsync(() async {
+      await TicketStore(dir: () async => dir).add(
+        session: mine,
+        title: mine.title,
+        bytes: ZipEncoder().encode(zip),
+        fileName: 'entrada.pkpass',
+        count: 8,
+        codes: const [],
+      );
+    });
+    final store = TicketStore(dir: () async => dir);
+    final model = AppModel(_FakeRepo([mine]), tickets: store);
+    await tester.runAsync(model.init);
+    addTearDown(model.dispose);
+    expect(store.all.single.codes, [const TicketCode('ABC1234', 'pdf417')]);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(),
+        home: Scaffold(
+          body: ListenableBuilder(
+            listenable: model,
+            builder: (_, _) => FavoritesView(model: model, onOpenFilm: (_) {}, bottomPadding: 0),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byType(TicketRow), matching: find.byType(BarcodeWidget)), findsOneWidget);
+
+    await tester.pumpWidget(MaterialApp(theme: buildTheme(), home: TicketScreen(model: model, ticketId: store.all.single.id)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('ticket-codes')), findsOneWidget);
+    expect(find.text('UN CÓDIGO PARA LAS 8 ENTRADAS · ABC1234'), findsOneWidget);
+  });
+
+  test('el PDF417 sale siempre con 3, 6, 9… filas (con otras, el paquete lo hace mal)', () {
+    for (var n = 1; n <= 200; n += 7) {
+      final data = utf8.encode('ABC1234;' * n).sublist(0, n + 4);
+      final barcode = barcodeOf('pdf417');
+      expect(barcode, isA<SafePdf417>());
+      final rows = barcode.makeBytes(data, width: 1000, height: 1000).whereType<BarcodeBar>().map((e) => e.top.toStringAsFixed(2)).toSet().length;
+      expect(rows % 3, 0, reason: '$n caracteres: $rows filas');
+    }
   });
 }

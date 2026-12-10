@@ -23,6 +23,7 @@ class TicketRead {
     this.text = '',
     this.titleGuesses = const [],
     this.codes = const [],
+    this.cinema,
   });
 
   final String? title;
@@ -49,6 +50,9 @@ class TicketRead {
   /// Los códigos (QR, de barras…) encontrados en el archivo.
   final List<TicketCode> codes;
 
+  /// El cine tal como lo nombra la entrada, cuando viene rotulado (pases de Wallet).
+  final String? cinema;
+
   TicketRead withCodes(List<TicketCode> codes) => TicketRead(
     title: title,
     date: date,
@@ -60,6 +64,7 @@ class TicketRead {
     text: text,
     titleGuesses: titleGuesses,
     codes: codes,
+    cinema: cinema,
   );
 
   bool get isEmpty => title == null && date == null && hour == null && room == null && seats == null && count == null;
@@ -381,10 +386,18 @@ final _versionTail = RegExp(
   caseSensitive: false,
 );
 
+final _versionLead = RegExp(
+  r'^(?:v\.?\s?o\.?\s?s\.?\s?e?\.?|v\.?\s?o\.?|vose?|dob(?:lada)?|3d)(?![\wÁ-ú])[\s.:\-–·]*',
+  caseSensitive: false,
+);
+
 /// El título sin la coletilla de la versión: «SENTIDO Y SENSIBILIDAD V.O.S.» → «SENTIDO Y
 /// SENSIBILIDAD».
 String stripVersion(String title) {
   var t = title.trim();
+  // Delante también: «VOSE Dune: Parte Tres» (así lo rotula Kinépolis).
+  final lead = _versionLead.firstMatch(t);
+  if (lead != null && lead.end < t.length) t = t.substring(lead.end).trim();
   for (var i = 0; i < 3; i++) {
     final m = _versionTail.firstMatch(t);
     if (m == null || m.start == 0) break;
@@ -531,6 +544,14 @@ List<Session> ticketCandidates(
       return c != 0 ? c : a.session.start.compareTo(b.session.start);
     });
   return [for (final m in scored.take(max)) m.session];
+}
+
+/// El cine de una entrada para guardarla: el de la cartelera que nombra (mejor si lo
+/// dice el rótulo del cine del pase), o tal cual lo escribe la entrada.
+String? ticketCinema(TicketRead r, Iterable<String> cinemas) {
+  final named = r.cinema;
+  if (named != null) return readCinema(TicketRead(text: named), cinemas) ?? named;
+  return readCinema(r, cinemas) ?? guessVenue(r.text);
 }
 
 /// El cine que nombra la entrada, entre los de la cartelera; `null` si no sale ninguno.

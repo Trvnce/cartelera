@@ -348,9 +348,8 @@ class TicketRow extends StatelessWidget {
   }
 }
 
-/// El primer código que se puede volver a pintar (los pases de Wallet no se leen aquí).
+/// El primer código que se puede volver a pintar.
 TicketCode? _previewCode(Ticket t) {
-  if (t.isPass) return null;
   for (final c in t.codes ?? const <TicketCode>[]) {
     if (c.drawable) return c;
   }

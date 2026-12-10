@@ -254,4 +254,52 @@ Pedido realizado el 9 dic 2026 a las 10:02
     // Un archivo cualquiera no es un pase.
     expect(readWalletPass(Uint8List.fromList([1, 2, 3])), isNull);
   });
+
+  test('un pase de Kinépolis: cine en el rótulo, un código para varias entradas', () {
+    // Con la forma del pase de Kinépolis (Google Wallet), con datos cambiados.
+    final json = jsonEncode({
+      'organizationName': 'Kinepolis Group N.V.',
+      'description': 'Ticket',
+      'relevantDate': '2026-12-19T22:30+01:00',
+      'barcodes': [
+        {'format': 'PKBarcodeFormatPDF417', 'message': 'ABC1234', 'altText': 'ABC1234'},
+        {'format': 'PKBarcodeFormatQR', 'message': 'ABC1234', 'altText': 'ABC1234'},
+      ],
+      'generic': {
+        'headerFields': [
+          {'key': 'BookingNumber', 'label': 'Reserva', 'value': 'ABC1234'},
+        ],
+        'primaryFields': [
+          {'key': 'LocationMovie', 'label': 'Kinépolis Madrid Ciudad de la Imagen', 'value': 'VOSE Dune: Parte Tres'},
+        ],
+        'secondaryFields': [
+          {'key': 'Date', 'label': 'Día de la sesión', 'value': '2026-12-19T22:30+01:00', 'dateStyle': 'PKDateStyleMedium', 'ignoresTimeZone': true},
+          {'key': 'Time', 'label': 'Hora', 'value': '2026-12-19T22:30+01:00', 'timeStyle': 'PKDateStyleShort', 'ignoresTimeZone': true},
+          {'key': 'Sale', 'label': 'Sala', 'value': '8'},
+          {'key': 'NumberOfTickets', 'label': 'Entradas', 'value': 3.0},
+          {'key': 'NumberOfTicketsRefunded', 'value': 0.0},
+        ],
+        'auxiliaryFields': [
+          {'key': 'Seats', 'label': 'Fila/Butaca', 'value': '14/08, 14/09, 14/10'},
+        ],
+      },
+    });
+    final zip = Archive()..addFile(ArchiveFile.bytes('pass.json', utf8.encode(json)));
+    final bytes = Uint8List.fromList(ZipEncoder().encode(zip));
+    final read = readTicketPass(bytes, DateTime(2026, 12, 10))!;
+    expect(read.title, 'Dune: Parte Tres');
+    expect(read.cinema, 'Kinépolis Madrid Ciudad de la Imagen');
+    // `ignoresTimeZone`: las 22:30 que pone, esté donde esté el móvil.
+    expect(read.date, DateTime(2026, 12, 19));
+    expect((read.hour, read.minute), (22, 30));
+    expect(read.room, 'Sala 8');
+    expect(read.count, 3);
+    expect(read.seats, 'Fila 14 · 8, 9 y 10');
+    // Trae PDF417 y QR: se pinta el primero, el que enseña el cine.
+    expect(read.codes, [const TicketCode('ABC1234', 'pdf417')]);
+    expect(read.codes.single.text, 'ABC1234');
+    // Sin ese cine en la cartelera, se guarda con el nombre que trae el pase.
+    expect(ticketCinema(read, ['Cine Doré']), 'Kinépolis Madrid Ciudad de la Imagen');
+    expect(ticketCinema(read, ['Kinépolis Ciudad de la Imagen']), 'Kinépolis Ciudad de la Imagen');
+  });
 }

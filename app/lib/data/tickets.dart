@@ -5,11 +5,12 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'model.dart';
+import 'ticket_pass.dart';
 
 /// El código de una entrada (el QR, o el de barras): su contenido y de qué tipo es, para
 /// volver a pintarlo grande y nítido al enseñarla.
 class TicketCode {
-  const TicketCode(this.value, [this.format = 'qr']);
+  const TicketCode(this.value, [this.format = 'qr', this.text]);
 
   /// Lo que lee el lector de la puerta.
   final String value;
@@ -17,14 +18,17 @@ class TicketCode {
   /// `qr`, `aztec`, `pdf417`, `datamatrix`, `code128`, `code39`, `ean13`, `ean8`, `itf`…
   final String format;
 
+  /// Lo que va escrito bajo el código (el localizador), si el archivo lo dice.
+  final String? text;
+
   /// Solo se vuelve a pintar un código de texto corriente: uno con datos binarios podría
   /// no salir idéntico, y entonces se enseña el archivo original.
   bool get drawable => value.isNotEmpty && value.length <= 1200 && value.runes.every((r) => r >= 0x20 && r < 0x7f);
 
-  Map<String, dynamic> toJson() => {'value': value, 'format': format};
+  Map<String, dynamic> toJson() => {'value': value, 'format': format, 'text': ?text};
 
   factory TicketCode.fromJson(Map<String, dynamic> j) =>
-      TicketCode(j['value'] as String, j['format'] as String? ?? 'qr');
+      TicketCode(j['value'] as String, j['format'] as String? ?? 'qr', j['text'] as String?);
 
   @override
   bool operator ==(Object other) => other is TicketCode && other.value == value && other.format == format;
@@ -209,11 +213,23 @@ class TicketStore extends ChangeNotifier {
       if (!idx.existsSync()) return;
       final list = jsonDecode(await idx.readAsString()) as List;
       _all = _sorted([
-        for (final e in list) Ticket.fromJson(e as Map<String, dynamic>),
+        for (final e in list) _withPassCode(f, Ticket.fromJson(e as Map<String, dynamic>)),
       ]);
       notifyListeners();
     } catch (_) {
       // Sin carpeta (pruebas) o con el índice dañado: se arranca sin entradas.
+    }
+  }
+
+  /// Los pases de Wallet guardados con una versión anterior no traen su código copiado:
+  /// se saca del propio pase (para la miniatura de Favoritas y la entrada en grande).
+  static Ticket _withPassCode(Directory f, Ticket t) {
+    if (!t.isPass || (t.codes?.isNotEmpty ?? false)) return t;
+    try {
+      final code = readWalletPass(File('${f.path}/${t.file}').readAsBytesSync())?.ticketCode;
+      return code == null ? t : t.copyWith(codes: [code]);
+    } catch (_) {
+      return t;
     }
   }
 
