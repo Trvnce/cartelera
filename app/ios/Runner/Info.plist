@@ -66,5 +66,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Para añadir el pase de tus entradas a tu calendario.</string>
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+	<string>Para añadir el pase de tus entradas a tu calendario.</string>
 </dict>
 </plist>

@@ -37,6 +37,7 @@ class AppModel extends ChangeNotifier {
   static const _kFavorites = 'favorites.v1';
   static const _kDisabledSources = 'sources.disabled.v1';
   static const _kWatchlistSeen = 'watchlist.seen.v1';
+  static const _kTicketCalendar = 'tickets.calendar.v1';
 
   /// Pestañas: 0 Películas · 1 Agenda · 2 Favoritas.
   static const tabCount = 3;
@@ -151,6 +152,15 @@ class AppModel extends ChangeNotifier {
   void _onTickets() {
     _syncReminders();
     notifyListeners();
+  }
+
+  /// Al guardar una entrada, abrir el calendario con el pase (interruptor de «Revisa la
+  /// entrada»; se recuerda la última elección).
+  bool ticketCalendar = false;
+
+  void setTicketCalendar(bool on) {
+    ticketCalendar = on;
+    _prefs?.setBool(_kTicketCalendar, on);
   }
 
   void _syncReminders() => unawaited(TicketReminders.sync(tickets.all, upcoming, now));
@@ -274,6 +284,7 @@ class AppModel extends ChangeNotifier {
       _tab = (_prefs!.getInt(_kTab) ?? 0).clamp(0, tabCount - 1);
       favorites = {...?_prefs!.getStringList(_kFavorites)};
       watchlistSeen = {...?_prefs!.getStringList(_kWatchlistSeen)};
+      ticketCalendar = _prefs!.getBool(_kTicketCalendar) ?? false;
       final known = {for (final s in allSources) s.id};
       disabledSources = {...?_prefs!.getStringList(_kDisabledSources)}.intersection(known);
       alerts = AlertPrefs.read(_prefs!);

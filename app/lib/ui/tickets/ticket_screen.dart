@@ -2,6 +2,7 @@ import 'package:barcode_widget/barcode_widget.dart';
 
 import '../../data/ticket_pass.dart';
 import '../../data/ticket_reader.dart';
+import '../../data/ticket_calendar.dart';
 import '../../data/ticket_reminder.dart';
 
 import 'dart:io';
@@ -371,6 +372,23 @@ class _TicketScreenState extends State<TicketScreen> {
                           HapticFeedback.selectionClick();
                           if (!t.remind) await model.askTicketReminders();
                           await model.tickets.setRemind(t.id, !t.remind);
+                        },
+                      ),
+                    if (TicketCalendar.supported && !t.isPast(model.now))
+                      _Row(
+                        'Añadir al calendario',
+                        trailing: '→',
+                        onTap: () async {
+                          HapticFeedback.selectionClick();
+                          final messenger = ScaffoldMessenger.of(context);
+                          if (await TicketCalendar.add(t, model.upcoming)) return;
+                          messenger
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(
+                              const SnackBar(
+                                content: Text('No se ha encontrado una app de calendario'),
+                              ),
+                            );
                         },
                       ),
                     if (widget.linkToFilm && inCartelera)

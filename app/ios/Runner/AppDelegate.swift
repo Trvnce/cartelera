@@ -1,9 +1,13 @@
+import EventKit
+import EventKitUI
 import Flutter
 import UIKit
 import Vision
 
 @main
-@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate, EKEventEditViewDelegate {
+  private let calendarStore = EKEventStore()
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -20,6 +24,22 @@ import Vision
       name: "cartelera/ticket_ocr",
       binaryMessenger: engineBridge.applicationRegistrar.messenger()
     )
+    // Añadir el pase de una entrada al calendario (lib/data/ticket_calendar.dart): la hoja
+    // de «nuevo evento» de Apple, ya rellena; la persona lo guarda o lo cancela.
+    let calendar = FlutterMethodChannel(
+      name: "cartelera/calendar",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    )
+    calendar.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "add", let self = self,
+        let args = call.arguments as? [String: Any]
+      else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      self.addToCalendar(args, result: result)
+    }
+
     ocr.setMethodCallHandler { call, result in
       guard call.method == "scan",
         let args = call.arguments as? [String: Any],
@@ -35,6 +55,55 @@ import Vision
         }
       }
     }
+  }
+
+  private func addToCalendar(_ args: [String: Any], result: @escaping FlutterResult) {
+    let present = {
+      let event = EKEvent(eventStore: self.calendarStore)
+      event.title = args["title"] as? String
+      event.location = args["location"] as? String
+      event.notes = args["notes"] as? String
+      if let start = (args["start"] as? NSNumber)?.doubleValue {
+        event.startDate = Date(timeIntervalSince1970: start / 1000)
+      }
+      if let end = (args["end"] as? NSNumber)?.doubleValue {
+        event.endDate = Date(timeIntervalSince1970: end / 1000)
+      }
+      let editor = EKEventEditViewController()
+      editor.eventStore = self.calendarStore
+      editor.event = event
+      editor.editViewDelegate = self
+      guard let top = AppDelegate.topController() else {
+        result(false)
+        return
+      }
+      top.present(editor, animated: true)
+      result(true)
+    }
+    // Desde iOS 17 la hoja de Apple no necesita permiso; antes hay que pedirlo.
+    if #available(iOS 17.0, *) {
+      present()
+    } else {
+      calendarStore.requestAccess(to: .event) { granted, _ in
+        DispatchQueue.main.async {
+          if granted { present() } else { result(false) }
+        }
+      }
+    }
+  }
+
+  func eventEditViewController(
+    _ controller: EKEventEditViewController, didCompleteWith action: EKEventEditViewAction
+  ) {
+    controller.dismiss(animated: true)
+  }
+
+  private static func topController() -> UIViewController? {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let window = scenes.flatMap { $0.windows }.first { $0.isKeyWindow } ?? scenes.first?.windows.first
+    var top = window?.rootViewController
+    while let next = top?.presentedViewController { top = next }
+    return top
   }
 
   /// `{lines: [{t, x, y, w, h}], codes: [{v, f}]}`; `nil` si la imagen no se puede leer.

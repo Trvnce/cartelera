@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../data/meta/tmdb.dart';
 import '../../data/model.dart';
+import '../../data/ticket_calendar.dart';
 import '../../data/ticket_ocr.dart';
 import '../../data/ticket_reader.dart';
 import '../app_model.dart';
@@ -65,6 +66,7 @@ class _TicketEditScreenState extends State<TicketEditScreen> {
   late final _cinema = TextEditingController(text: widget.session.cinema);
   late DateTime _start = widget.session.start;
   bool _saving = false;
+  late bool _calendar = widget.model.ticketCalendar;
 
   /// La película elegida en TMDB (solo sin enlazar con la cartelera).
   TmdbHit? _hit;
@@ -207,12 +209,21 @@ class _TicketEditScreenState extends State<TicketEditScreen> {
         year: hit?.year ?? known?.year,
       );
       HapticFeedback.lightImpact();
-      unawaited(widget.model.askTicketReminders());
-      navigator.pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => TicketScreen(model: widget.model, ticketId: t.id),
+      final calendar = TicketCalendar.supported && _calendar;
+      widget.model.setTicketCalendar(_calendar);
+      // Con el calendario, el permiso de avisos se pide después, al volver de él.
+      if (!calendar) unawaited(widget.model.askTicketReminders());
+      unawaited(
+        navigator.pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => TicketScreen(model: widget.model, ticketId: t.id),
+          ),
         ),
       );
+      if (calendar) {
+        await TicketCalendar.add(t, widget.model.upcoming);
+        unawaited(widget.model.askTicketReminders());
+      }
     } catch (_) {
       if (mounted) setState(() => _saving = false);
       messenger
@@ -491,9 +502,22 @@ class _TicketEditScreenState extends State<TicketEditScreen> {
               ],
             ),
           ),
+          if (TicketCalendar.supported)
+            _Toggle(
+              key: const ValueKey('ticket-calendar'),
+              label: 'Añadir al calendario',
+              value: _calendar,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                setState(() => _calendar = !_calendar);
+              },
+            ),
           Container(
-            decoration: const BoxDecoration(border: Border(top: hairline)),
-            padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + pad.bottom),
+            // Con el interruptor del calendario encima, su filete ya separa de la lista.
+            decoration: TicketCalendar.supported
+                ? null
+                : const BoxDecoration(border: Border(top: hairline)),
+            padding: EdgeInsets.fromLTRB(16, TicketCalendar.supported ? 4 : 12, 16, 16 + pad.bottom),
             child: Semantics(
               button: true,
               label: 'Guardar entrada',
@@ -757,6 +781,57 @@ class _Pick extends StatelessWidget {
                 ),
               ),
               MonoText(read ? 'Leído · Cambiar' : 'Cambiar'),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Un sí/no en una fila, como «Avisarme antes del pase» en la entrada.
+class _Toggle extends StatelessWidget {
+  const _Toggle({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
+  final String label;
+  final bool value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      toggled: value,
+      label: label,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: const Color(0x14FFFFFF),
+        child: Container(
+          decoration: const BoxDecoration(border: Border(top: hairline)),
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: AppType.tight(
+                    17,
+                    weight: 600,
+                    tracking: -0.01,
+                    height: 1.2,
+                  ),
+                ),
+              ),
+              MonoText(
+                value ? 'SÍ' : 'NO',
+                color: value ? AppColors.amber : AppColors.muted,
+              ),
             ],
           ),
         ),
