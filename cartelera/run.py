@@ -39,7 +39,7 @@ SOURCES = {
     "artistic": ("Artistic Metropol", "https://artisticmetropol.es/calendario-de-sesiones/"),
     "callao": ("Cines Callao", "https://cinescallao.es/cartelera-de-cine/"),
     "mk2palacio": ("mk2 Palacio de Hielo", "https://www.mk2palaciodehielo.es/es/cartelera"),
-    "ecartelera": ("vía eCartelera: Paz, Yelmo Ideal, Príncipe Pío, Kinépolis, Rivas H2O, Toledo", "https://www.ecartelera.com/cines/0,30,1.html"),
+    "ecartelera": ("vía eCartelera: Paz, Yelmo Ideal, Príncipe Pío, Kinépolis, Rivas H2O", "https://www.ecartelera.com/cines/0,30,1.html"),
 }
 
 

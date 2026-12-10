@@ -44,6 +44,7 @@ class FilterSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final f = model.filters;
     final up = model.upcoming.where((s) => f.showAcademics || !s.academicsOnly).toList();
+    final lb = model.meta.letterboxd.connected;
     return ColoredBox(
       color: AppColors.bg,
       child: SingleChildScrollView(
@@ -95,23 +96,30 @@ class FilterSheet extends StatelessWidget {
               trailing: MonoText(_passSummary(f), color: AppColors.dim),
               child: _Passes(model: model, sessions: up),
             ),
+            // Con Letterboxd conectado, la watchlist, las vistas y los académicos suben por
+            // encima de los cines; sin él, los académicos siguen abajo, en «Más».
+            if (lb)
+              _Section(
+                index: 4,
+                revealed: revealed,
+                label: const MonoText('Qué mostrar'),
+                trailing: MonoText(_showSummary(f), color: AppColors.dim),
+                child: _Toggles(model: model),
+              ),
             _Section(
-              index: 4,
+              index: lb ? 5 : 4,
               revealed: revealed,
               label: const MonoText('Cines'),
               trailing: _CinemaActions(model: model),
               child: _Cinemas(model: model),
             ),
             _Section(
-              index: 5,
+              index: lb ? 6 : 5,
               revealed: revealed,
               bottom: 26,
               label: const MonoText('Más'),
-              trailing: MonoText(
-                model.meta.letterboxd.connected ? 'Letterboxd · académicos · precio' : 'Académicos · precio',
-                color: AppColors.dim,
-              ),
-              child: _More(model: model),
+              trailing: MonoText(lb ? 'Precio' : 'Académicos · precio', color: AppColors.dim),
+              child: _More(model: model, withToggles: !lb),
             ),
           ],
         ),
@@ -125,6 +133,15 @@ class FilterSheet extends StatelessWidget {
     WhenFilter.weekend => 'Este fin de semana',
     _ => whenLabel(f.when),
   };
+
+  static String _showSummary(FilterState f) {
+    final parts = [
+      if (f.onlyWatchlist) 'mi watchlist',
+      if (f.hideWatched) 'sin vistas',
+      if (f.showAcademics) 'con académicos',
+    ];
+    return parts.isEmpty ? 'Todo' : capitalize(parts.join(' · '));
+  }
 
   static String _passSummary(FilterState f) {
     final parts = [if (f.onlySpecial) 'solo especiales', ...sortTags(f.tags)];
@@ -671,17 +688,10 @@ class _Cinemas extends StatelessWidget {
 
 // ───────────────────────── Más ─────────────────────────
 
-class _More extends StatelessWidget {
-  const _More({required this.model});
+/// Watchlist y vistas de Letterboxd (si está conectado) y pases de académicos.
+class _Toggles extends StatelessWidget {
+  const _Toggles({required this.model});
   final AppModel model;
-
-  static const _prices = <(double?, String)>[
-    (null, 'Sin límite'),
-    (0, 'Gratis'),
-    (5, 'Hasta 5 €'),
-    (6, '6 €'),
-    (8, '8 €'),
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -711,7 +721,37 @@ class _More extends StatelessWidget {
           count: '$academics',
           onTap: () => model.setFilters(f.copyWith(showAcademics: !f.showAcademics)),
         ),
-        const SizedBox(height: 14),
+      ],
+    );
+  }
+}
+
+class _More extends StatelessWidget {
+  const _More({required this.model, this.withToggles = true});
+  final AppModel model;
+
+  /// Si van aquí los interruptores (académicos y, si hay Letterboxd, watchlist y vistas).
+  /// Con Letterboxd conectado van en su propia sección, encima de los cines.
+  final bool withToggles;
+
+  static const _prices = <(double?, String)>[
+    (null, 'Sin límite'),
+    (0, 'Gratis'),
+    (5, 'Hasta 5 €'),
+    (6, '6 €'),
+    (8, '8 €'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final f = model.filters;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (withToggles) ...[
+          _Toggles(model: model),
+          const SizedBox(height: 14),
+        ],
         const MonoText('Precio máximo'),
         const SizedBox(height: 6),
         _OpRow(
