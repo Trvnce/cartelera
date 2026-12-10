@@ -1,8 +1,9 @@
 # Compila el APK de Android FIRMADO con la clave de Cartelera y lo publica en Releases.
 # La app instalada mira estas Releases al abrirse y ofrece actualizar (lib/data/updater.dart).
-# También adjunta Cartelera-X.Y.Z-GooglePlay.aab, el bundle para subir a mano a Play Console:
+# También compila Cartelera-X.Y.Z-GooglePlay.aab, el bundle para subir a mano a Play Console:
 # firmado con la misma clave (en Play hace de «clave de subida»), sin el actualizador de
-# GitHub ni el permiso de instalar APKs, que Play no admite.
+# GitHub ni el permiso de instalar APKs, que Play no admite. El .aab NO va a la Release pública
+# (es solo para el desarrollador): queda como artefacto de la ejecución («Cartelera-X.Y.Z-GooglePlay»).
 #
 # Se lanza al subir una etiqueta vX.Y.Z cuyo número coincida con `version:` de app/pubspec.yaml:
 #   git tag v1.1.0 && git push origin v1.1.0
@@ -120,6 +121,14 @@ jobs:
           cp build/app/outputs/bundle/release/app-release.aab "Cartelera-${{ steps.version.outputs.name }}-GooglePlay.aab"
           ls -lh Cartelera-*.aab
 
+      - name: Guardar el bundle de Play como artefacto (privado, fuera de la Release)
+        if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cartelera-${{ steps.version.outputs.name }}-GooglePlay
+          path: app/Cartelera-*.aab
+          retention-days: 90
+
       - name: Guardar como artefactos (PR)
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
@@ -135,7 +144,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" "Cartelera-${{ steps.version.outputs.name }}.apk" \
-            "Cartelera-${{ steps.version.outputs.name }}-GooglePlay.aab" \
             --title "Cartelera ${{ steps.version.outputs.name }}" \
             --generate-notes \
             --latest

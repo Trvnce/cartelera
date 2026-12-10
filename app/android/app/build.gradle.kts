@@ -44,7 +44,12 @@ android {
         // Vista previa del diseño de iPhone (`--android-project-arg=iosPreview=true`):
         // app aparte, «Cartelera iOS», que convive con la normal.
         val iosPreview = project.findProperty("iosPreview") == "true"
-        if (iosPreview) applicationIdSuffix = ".iospreview"
+        // La de Google Play la firma Google con su propia clave, así que no puede instalarse
+        // encima de la de GitHub (firmada con la nuestra). Para que convivan, la de GitHub
+        // lleva otro identificador: io.github.trvnce.cartelera.github. La de Play conserva
+        // io.github.trvnce.cartelera, que es el registrado en Play Console.
+        val playStore = project.findProperty("playStore") == "true"
+        applicationIdSuffix = (if (playStore) "" else ".github") + (if (iosPreview) ".iospreview" else "")
         manifestPlaceholders["appLabel"] = if (iosPreview) "Cartelera iOS" else "Cartelera"
     }
 
