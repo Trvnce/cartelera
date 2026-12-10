@@ -220,7 +220,24 @@ class TicketStore extends ChangeNotifier {
   static List<Ticket> _sorted(List<Ticket> l) =>
       l..sort((a, b) => a.start.compareTo(b.start));
 
-  Future<void> _save() async {
+  /// Los guardados van de uno en uno: dos a la vez se pisarían el archivo temporal.
+  Future<void>? _saving;
+
+  Future<void> _save() {
+    final before = _saving;
+    final next = () async {
+      if (before != null) {
+        try {
+          await before;
+        } catch (_) {}
+      }
+      await _write();
+    }();
+    _saving = next;
+    return next;
+  }
+
+  Future<void> _write() async {
     final f = await _ensureFolder();
     final tmp = File('${f.path}/tickets.json.tmp');
     await tmp.writeAsString(
@@ -327,6 +344,34 @@ class TicketStore extends ChangeNotifier {
     for (final t in gone) {
       await _deleteFile(f, t);
     }
+  }
+
+  /// Quita una entrada de la lista pero deja su archivo, para poder deshacerlo con
+  /// [restore]. Si no se deshace, hay que llamar a [forget] para borrar el archivo.
+  Future<Ticket?> take(String id) async {
+    final t = byId(id);
+    if (t == null) return null;
+    _all = [
+      for (final o in _all)
+        if (o.id != id) o,
+    ];
+    notifyListeners();
+    await _save();
+    return t;
+  }
+
+  /// Devuelve a la lista una entrada quitada con [take].
+  Future<void> restore(Ticket t) async {
+    if (byId(t.id) != null) return;
+    _all = _sorted([..._all, t]);
+    notifyListeners();
+    await _save();
+  }
+
+  /// Borra el archivo de una entrada quitada con [take] (si no ha vuelto a la lista).
+  Future<void> forget(Ticket t) async {
+    if (byId(t.id) != null) return;
+    await _deleteFile(await _ensureFolder(), t);
   }
 
   Future<void> _deleteFile(Directory f, Ticket t) async {
