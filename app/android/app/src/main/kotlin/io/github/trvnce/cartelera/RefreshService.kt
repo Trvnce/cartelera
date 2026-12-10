@@ -17,7 +17,9 @@ import android.os.IBinder
  * Sin él, al salir de la app Android la pasa a «en caché» y, desde Android 14, la congela a
  * los pocos segundos: las descargas se quedan paradas y, al volver, todas las esperas límite
  * vencen a la vez y las fuentes dan error. Con el servicio el proceso sigue vivo y la
- * lectura termina aunque la app no esté delante. Se arranca y se para desde Dart
+ * lectura termina aunque la app no esté delante. Es un servicio «corto» (shortService, hasta
+ * 3 minutos, de sobra para una lectura): Android 15 no deja arrancar los de tipo dataSync al
+ * encender el móvil, y Play avisaba por eso. Se arranca y se para desde Dart
  * (lib/data/keep_alive.dart) por el canal `cartelera/refresh_service`.
  */
 class RefreshService : Service() {
@@ -26,16 +28,23 @@ class RefreshService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val n = build(this, done = 0, total = 0)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        } else {
-            startForeground(NOTIFICATION_ID, n)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE)
+            } else {
+                startForeground(NOTIFICATION_ID, n)
+            }
+        } catch (e: Exception) {
+            // Si el sistema no lo deja (p. ej., la app ya no está delante): sin servicio, sin cierre.
+            stopSelf()
+            return START_NOT_STICKY
         }
         running = true
         return START_NOT_STICKY
     }
 
-    // Android 15 limita los servicios dataSync a 6 h al día: si se llega, se para sin más.
+    // Pasados los 3 minutos del servicio corto, Android avisa: se para sin más (si la app está
+    // delante, la lectura sigue igual; si no, como antes de existir el servicio).
     override fun onTimeout(startId: Int) {
         stopSelf()
     }

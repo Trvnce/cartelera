@@ -7,11 +7,18 @@ import android.os.Bundle
 import android.provider.CalendarContract
 import android.provider.OpenableColumns
 import java.io.File
-import io.flutter.embedding.android.FlutterActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
+import android.graphics.Color
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
+// FlutterFragmentActivity (y no FlutterActivity) para poder llamar a enableEdgeToEdge(), que
+// es lo que pide Play para Android 15 (SDK 35): la app se dibuja de borde a borde también en
+// versiones anteriores, igual en todas. Barras transparentes: la app ya deja sitio a la barra de
+// estado y a la de navegación y elige el color de sus iconos (lib/ui/theme.dart).
+class MainActivity : FlutterFragmentActivity() {
     /** Canal de los avisos de entradas (ver TicketReminder.kt). */
     private var tickets: MethodChannel? = null
 
@@ -19,6 +26,10 @@ class MainActivity : FlutterActivity() {
     private var pendingTicket: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+        )
         super.onCreate(savedInstanceState)
         // Solo al abrir de verdad: al recrear la actividad no se vuelve a abrir la entrada.
         if (savedInstanceState == null) {
