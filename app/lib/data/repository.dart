@@ -48,7 +48,7 @@ class CarteleraRepository extends ChangeNotifier {
     try {
       final f = await _file();
       if (await f.exists()) {
-        snapshot = Snapshot.fromJson(jsonDecode(await f.readAsString()) as Map<String, dynamic>);
+        snapshot = await readSnapshotFile(f.path);
         _fileStamp = await f.lastModified();
       } else {
         // Primera vez: datos de ejemplo del paquete hasta la primera actualización.
@@ -77,7 +77,7 @@ class CarteleraRepository extends ChangeNotifier {
       if (!await f.exists()) return;
       final m = await f.lastModified();
       if (_fileStamp != null && !m.isAfter(_fileStamp!)) return;
-      snapshot = Snapshot.fromJson(jsonDecode(await f.readAsString()) as Map<String, dynamic>);
+      snapshot = await readSnapshotFile(f.path);
       _fileStamp = m;
       notifyListeners();
     } catch (_) {}
@@ -147,3 +147,10 @@ typedef ProgressCallback = void Function(RefreshProgress p);
 /// Motor real: lee todas las webs desde el móvil (lib/data/engine.dart).
 Future<Snapshot> runRefresh({Snapshot? previous, List<Source>? sources, required ProgressCallback onProgress}) =>
     refreshAll(previous: previous, sources: sources, onProgress: onProgress);
+
+/// Lee y descifra la cartelera guardada en otro hilo: son megas de JSON y miles de pases,
+/// y en el hilo de la pantalla eso congelaba la animación de arranque.
+Future<Snapshot> readSnapshotFile(String path) => compute(_readSnapshot, path);
+
+Snapshot _readSnapshot(String path) =>
+    Snapshot.fromJson(jsonDecode(File(path).readAsStringSync()) as Map<String, dynamic>);

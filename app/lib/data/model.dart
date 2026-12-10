@@ -166,7 +166,22 @@ class RefreshProgress {
 }
 
 /// Minúsculas sin tildes ni signos, para comparar títulos.
+///
+/// Se llama muchísimo (cada pase, en cada recálculo de la cartelera, pide su `filmKey`), y
+/// los títulos se repiten: se guarda el resultado de cada título ya visto. Sin esto, cada
+/// recálculo al abrir la app tardaba decenas de milisegundos solo en normalizar títulos.
 String normTitle(String s) {
+  final hit = _normCache[s];
+  if (hit != null) return hit;
+  if (_normCache.length > 20000) _normCache.clear(); // por si acaso: nunca crece sin fin
+  return _normCache[s] = _normTitle(s);
+}
+
+final _normCache = <String, String>{};
+final _alnum = RegExp(r'[a-z0-9]');
+final _spaces = RegExp(r'\s+');
+
+String _normTitle(String s) {
   const from = 'áàäâãéèëêíìïîóòöôõúùüûñçÁÀÄÂÃÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇ';
   const to = 'aaaaaeeeeiiiiooooouuuuncaaaaaeeeeiiiiooooouuuunc';
   final b = StringBuffer();
@@ -174,7 +189,7 @@ String normTitle(String s) {
     final c = String.fromCharCode(r);
     final i = from.indexOf(c);
     final ch = i >= 0 ? to[i] : c.toLowerCase();
-    b.write(RegExp(r'[a-z0-9]').hasMatch(ch) ? ch : ' ');
+    b.write(_alnum.hasMatch(ch) ? ch : ' ');
   }
-  return b.toString().split(RegExp(r'\s+')).where((x) => x.isNotEmpty).join(' ');
+  return b.toString().split(_spaces).where((x) => x.isNotEmpty).join(' ');
 }

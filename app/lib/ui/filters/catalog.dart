@@ -320,4 +320,14 @@ final _eventTitle = RegExp(
     caseSensitive: false);
 
 /// El título del pase anuncia un programa o un evento, no solo una película.
-bool isEventTitle(String title) => _eventTitle.hasMatch(title);
+///
+/// Se pregunta por cada pase en cada recálculo y los títulos se repiten: se recuerda la
+/// respuesta de cada título (la expresión es larga y, sin esto, pesaba al abrir la app).
+bool isEventTitle(String title) {
+  final hit = _eventCache[title];
+  if (hit != null) return hit;
+  if (_eventCache.length > 20000) _eventCache.clear();
+  return _eventCache[title] = _eventTitle.hasMatch(title);
+}
+
+final _eventCache = <String, bool>{};

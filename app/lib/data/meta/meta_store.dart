@@ -42,6 +42,11 @@ class MetaStore extends ChangeNotifier {
   bool get tmdbEnabled => _key.isNotEmpty;
 
   Map<String, FilmMeta> _meta = {};
+
+  /// Sube cada vez que cambian las fichas guardadas. Así quien escucha distingue un cambio
+  /// de datos (hay que recalcular la cartelera) de un simple aviso de «ocupado».
+  int get revision => _revision;
+  int _revision = 0;
   LetterboxdState letterboxd = const LetterboxdState();
 
   /// true mientras se buscan fichas o se lee Letterboxd.
@@ -80,8 +85,8 @@ class MetaStore extends ChangeNotifier {
     try {
       final f = await _file('film_meta.json');
       if (f != null && await f.exists()) {
-        final raw = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
-        _meta = {for (final e in raw.entries) e.key: FilmMeta.fromJson(e.value as Map<String, dynamic>)};
+        _meta = await compute(_readMetaFile, f.path);
+        _revision++;
       }
       final l = await _file('letterboxd.json');
       if (l != null && await l.exists()) {
@@ -188,6 +193,7 @@ class MetaStore extends ChangeNotifier {
                   _meta[r.filmKey] = old != null && old.tmdbId == m.tmdbId && old.lbCheckedAt != null
                       ? m.withLetterboxd(slug: old.lbSlug, rating: old.lbRating, at: old.lbCheckedAt!)
                       : m;
+                  _revision++;
                   if (++changed % 8 == 0) notifyListeners();
                 } on TmdbException catch (e) {
                   // Clave mala o servicio caído: no se insiste en esta tanda.
@@ -223,6 +229,7 @@ class MetaStore extends ChangeNotifier {
             try {
               final r = await web.film(m.tmdbId!);
               _meta[k] = m.withLetterboxd(slug: r?.slug, rating: r?.rating, at: DateTime.now());
+              _revision++;
             } on LetterboxdException catch (e) {
               if (e.status == 403 || e.status == 429) break; // nos frenan: otra vez será
             } catch (_) {
@@ -342,6 +349,7 @@ class MetaStore extends ChangeNotifier {
   void debugSeed({Map<String, FilmMeta> meta = const {}, LetterboxdState? letterboxd}) {
     _loaded = true;
     _meta = {..._meta, ...meta};
+    _revision++;
     if (letterboxd != null) this.letterboxd = letterboxd;
     notifyListeners();
   }
@@ -362,4 +370,10 @@ String? parseLetterboxdUser(String input) {
   if (!RegExp(r'^[A-Za-z0-9_]{2,30}$').hasMatch(s)) return null;
   const reserved = {'film', 'films', 'list', 'lists', 'tmdb', 'search', 'settings', 'activity'};
   return reserved.contains(s.toLowerCase()) ? null : s;
+}
+
+/// Las fichas guardadas se leen en otro hilo, para no frenar la pantalla al abrir.
+Map<String, FilmMeta> _readMetaFile(String path) {
+  final raw = jsonDecode(File(path).readAsStringSync()) as Map<String, dynamic>;
+  return {for (final e in raw.entries) e.key: FilmMeta.fromJson(e.value as Map<String, dynamic>)};
 }
