@@ -127,10 +127,11 @@ Future<bool> addTicketFile(
                 (read == null
                     ? null
                     : readCinema(read, {
-                        for (final s in model.upcoming) s.cinema,
-                      })) ??
+                            for (final s in model.upcoming) s.cinema,
+                          }) ??
+                          guessVenue(read.text)) ??
                 '',
-            title: read?.title ?? '',
+            title: read?.title == null ? '' : stripVersion(read!.title!),
             start: DateTime(
               d.year,
               d.month,

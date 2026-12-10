@@ -6,6 +6,42 @@ import 'package:path_provider/path_provider.dart';
 
 import 'model.dart';
 
+/// El código de una entrada (el QR, o el de barras): su contenido y de qué tipo es, para
+/// volver a pintarlo grande y nítido al enseñarla.
+class TicketCode {
+  const TicketCode(this.value, [this.format = 'qr']);
+
+  /// Lo que lee el lector de la puerta.
+  final String value;
+
+  /// `qr`, `aztec`, `pdf417`, `datamatrix`, `code128`, `code39`, `ean13`, `ean8`, `itf`…
+  final String format;
+
+  /// Solo se vuelve a pintar un código de texto corriente: uno con datos binarios podría
+  /// no salir idéntico, y entonces se enseña el archivo original.
+  bool get drawable => value.isNotEmpty && value.length <= 1200 && value.runes.every((r) => r >= 0x20 && r < 0x7f);
+
+  Map<String, dynamic> toJson() => {'value': value, 'format': format};
+
+  factory TicketCode.fromJson(Map<String, dynamic> j) =>
+      TicketCode(j['value'] as String, j['format'] as String? ?? 'qr');
+
+  @override
+  bool operator ==(Object other) => other is TicketCode && other.value == value && other.format == format;
+
+  @override
+  int get hashCode => Object.hash(value, format);
+}
+
+/// Cómo se le llama a un tipo de código: «QR» o, para los demás, lo que parece.
+String codeName(String format) => switch (format) {
+  'qr' => 'QR',
+  'aztec' => 'Código Aztec',
+  'pdf417' => 'Código PDF417',
+  'datamatrix' => 'Código Data Matrix',
+  _ => 'Código de barras',
+};
+
 /// Una entrada comprada: los datos del pase al que pertenece y el archivo original
 /// (PDF o imagen) tal cual lo dio el cine, guardado dentro de la app.
 class Ticket {
@@ -23,6 +59,10 @@ class Ticket {
     this.version,
     this.originalName,
     this.remind = true,
+    this.codes,
+    this.tmdbId,
+    this.poster,
+    this.year,
   });
 
   final String id;
@@ -46,6 +86,37 @@ class Ticket {
 
   /// Avisar antes del pase (ver `ticket_reminder.dart`).
   final bool remind;
+
+  /// Los códigos leídos del archivo (uno por entrada si el PDF trae varias). `null`: aún
+  /// no se ha buscado (entradas guardadas con una versión anterior); vacío: no tiene.
+  final List<TicketCode>? codes;
+
+  /// La película en TMDB, cuando se eligió al escribir el título (o venía de la cartelera).
+  final int? tmdbId;
+
+  /// Dirección del cartel de la película.
+  final String? poster;
+  final int? year;
+
+  Ticket copyWith({bool? remind, List<TicketCode>? codes}) => Ticket(
+    id: id,
+    filmKey: filmKey,
+    title: title,
+    cinema: cinema,
+    start: start,
+    file: file,
+    addedAt: addedAt,
+    room: room,
+    seats: seats,
+    count: count,
+    version: version,
+    originalName: originalName,
+    remind: remind ?? this.remind,
+    codes: codes ?? this.codes,
+    tmdbId: tmdbId,
+    poster: poster,
+    year: year,
+  );
 
   bool get isPdf => file.toLowerCase().endsWith('.pdf');
 
@@ -73,6 +144,10 @@ class Ticket {
     'original_name': originalName,
     'added_at': addedAt.toIso8601String(),
     'remind': remind,
+    if (codes != null) 'codes': [for (final c in codes!) c.toJson()],
+    if (tmdbId != null) 'tmdb_id': tmdbId,
+    if (poster != null) 'poster': poster,
+    if (year != null) 'year': year,
   };
 
   factory Ticket.fromJson(Map<String, dynamic> j) => Ticket(
@@ -89,6 +164,12 @@ class Ticket {
     originalName: j['original_name'] as String?,
     addedAt: DateTime.parse(j['added_at'] as String),
     remind: j['remind'] as bool? ?? true,
+    codes: j['codes'] is List
+        ? [for (final c in (j['codes'] as List).whereType<Map<String, dynamic>>()) TicketCode.fromJson(c)]
+        : null,
+    tmdbId: (j['tmdb_id'] as num?)?.toInt(),
+    poster: j['poster'] as String?,
+    year: (j['year'] as num?)?.toInt(),
   );
 }
 
@@ -164,6 +245,11 @@ class TicketStore extends ChangeNotifier {
     String? seats,
     int count = 1,
     DateTime? now,
+    List<TicketCode>? codes,
+    String? filmKey,
+    int? tmdbId,
+    String? poster,
+    int? year,
   }) async {
     final f = await _ensureFolder();
     final at = now ?? DateTime.now();
@@ -175,7 +261,7 @@ class TicketStore extends ChangeNotifier {
     String? clean(String? s) => s == null || s.trim().isEmpty ? null : s.trim();
     final t = Ticket(
       id: id,
-      filmKey: session.filmKey,
+      filmKey: filmKey ?? session.filmKey,
       title: title,
       cinema: session.cinema,
       start: session.start,
@@ -186,14 +272,19 @@ class TicketStore extends ChangeNotifier {
       file: stored,
       originalName: fileName,
       addedAt: at,
+      codes: codes,
+      tmdbId: tmdbId,
+      poster: poster ?? session.poster,
+      year: year ?? session.year,
     );
+    bool same(Ticket o) => o.filmKey == t.filmKey && o.cinema == t.cinema && o.start == t.start;
     final replaced = [
       for (final o in _all)
-        if (o.matches(session)) o,
+        if (same(o)) o,
     ];
     _all = _sorted([
       for (final o in _all)
-        if (!o.matches(session)) o,
+        if (!same(o)) o,
       t,
     ]);
     await _save();
@@ -205,27 +296,15 @@ class TicketStore extends ChangeNotifier {
   }
 
   /// Activa o quita el aviso de una entrada.
-  Future<void> setRemind(String id, bool remind) async {
+  Future<void> setRemind(String id, bool remind) => _update(id, (t) => t.copyWith(remind: remind));
+
+  /// Guarda los códigos leídos del archivo de una entrada (vacío: no tiene ninguno).
+  Future<void> setCodes(String id, List<TicketCode> codes) => _update(id, (t) => t.copyWith(codes: codes));
+
+  Future<void> _update(String id, Ticket Function(Ticket) change) async {
     _all = [
       for (final t in _all)
-        if (t.id == id)
-          Ticket(
-            id: t.id,
-            filmKey: t.filmKey,
-            title: t.title,
-            cinema: t.cinema,
-            start: t.start,
-            room: t.room,
-            seats: t.seats,
-            count: t.count,
-            version: t.version,
-            file: t.file,
-            originalName: t.originalName,
-            addedAt: t.addedAt,
-            remind: remind,
-          )
-        else
-          t,
+        if (t.id == id) change(t) else t,
     ];
     notifyListeners();
     await _ensureFolder();

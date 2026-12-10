@@ -109,5 +109,6 @@ TicketRead? readTicketPass(Uint8List bytes, DateTime now) {
     seats: r.seats,
     count: r.count,
     text: r.text,
+    titleGuesses: r.titleGuesses,
   );
 }
