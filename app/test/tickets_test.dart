@@ -378,4 +378,75 @@ void main() {
       expect(find.byType(TimePickerDialog), findsOneWidget);
     });
   }
+
+  testWidgets('deslizar una entrada la borra, «Deshacer» la devuelve y el QR sale en miniatura', (tester) async {
+    tester.view.physicalSize = const Size(392, 850);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final dir = Directory.systemTemp.createTempSync('tickets');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final mine = _s('Ordet', const Duration(hours: 3));
+    final store = TicketStore(dir: () async => dir);
+    final model = AppModel(_FakeRepo([mine]), tickets: store);
+    late Ticket t;
+    await tester.runAsync(() async {
+      await model.init();
+      t = await store.add(
+        session: mine,
+        title: mine.title,
+        bytes: _png,
+        fileName: 'captura.png',
+        codes: const [TicketCode('ABC123456', 'qr')],
+      );
+    });
+    addTearDown(model.dispose);
+    final file = File('${dir.path}/${t.file}');
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(),
+        home: Scaffold(
+          body: ListenableBuilder(
+            listenable: model,
+            builder: (_, _) => FavoritesView(model: model, onOpenFilm: (_) {}, bottomPadding: 0),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // Sin flecha: a la derecha, la miniatura del código.
+    expect(find.descendant(of: find.byType(TicketRow), matching: find.byType(BarcodeWidget)), findsOneWidget);
+    expect(find.descendant(of: find.byType(TicketRow), matching: find.text('→')), findsNothing);
+
+    Future<void> io() async {
+      // Cada paso de disco necesita una vuelta real y otra del reloj de la prueba.
+      for (var k = 0; k < 30; k++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump();
+      }
+    }
+
+    // Se desliza a la izquierda: se va, y el archivo sigue mientras se puede deshacer.
+    await tester.drag(find.byType(TicketRow), const Offset(-380, 0));
+    await tester.pumpAndSettle();
+    await io();
+    expect(store.all, isEmpty);
+    expect(find.byType(TicketRow), findsNothing);
+    expect(file.existsSync(), isTrue);
+    await tester.tap(find.text('Deshacer'));
+    await tester.pumpAndSettle();
+    await io();
+    expect(store.all.single.id, t.id);
+    expect(find.byType(TicketRow), findsOneWidget);
+
+    // A la derecha también; sin deshacer, el archivo se borra al irse el aviso.
+    await tester.drag(find.byType(TicketRow), const Offset(380, 0));
+    await tester.pumpAndSettle();
+    await io();
+    expect(store.all, isEmpty);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await io();
+    expect(file.existsSync(), isFalse);
+  });
 }

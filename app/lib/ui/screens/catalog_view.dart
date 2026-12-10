@@ -1,3 +1,5 @@
+import 'package:barcode_widget/barcode_widget.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/material.dart';
 
 import '../app_model.dart';
@@ -31,6 +33,38 @@ void toggleFavoriteWithFeedback(BuildContext context, AppModel model, String key
   );
 }
 
+/// Fondo amarillo y texto negro en las entradas próximas (prueba de diseño).
+const bool amberTickets = true;
+
+/// Quita una entrada al deslizarla y deja un aviso con «Deshacer»; el archivo solo se
+/// borra cuando el aviso se va sin deshacer.
+Future<void> removeTicketWithUndo(BuildContext context, AppModel model, Ticket t) async {
+  final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+  final taken = model.tickets.byId(t.id);
+  if (taken == null) return;
+  // La fila desaparece ya; el guardado en disco sigue mientras se enseña el aviso.
+  final saved = model.tickets.take(t.id);
+  var undone = false;
+  final bar = messenger.showSnackBar(
+    SnackBar(
+      content: Text('Entrada borrada: ${t.title}', maxLines: 2, overflow: TextOverflow.ellipsis),
+      behavior: SnackBarBehavior.floating,
+      duration: const Duration(seconds: 4),
+      persist: false,
+      action: SnackBarAction(
+        label: 'Deshacer',
+        onPressed: () {
+          undone = true;
+          model.tickets.restore(taken);
+        },
+      ),
+    ),
+  );
+  await saved;
+  await bar.closed;
+  if (!undone) await model.tickets.forget(taken);
+}
+
 /// Favoritas: las películas guardadas que siguen en cartel, por próximo pase, sin filtros.
 class FavoritesView extends StatelessWidget {
   const FavoritesView({super.key, required this.model, required this.onOpenFilm, required this.bottomPadding});
@@ -59,12 +93,17 @@ class FavoritesView extends StatelessWidget {
             tickets.isEmpty ? '' : '${tickets.length}',
             action: '+ Añadir',
             onAction: () => pickAndAddTicket(context, model, gallery: false),
+            amber: amberTickets && tickets.isNotEmpty,
           ),
         ),
         if (tickets.isNotEmpty) ...[
           SliverList.builder(
             itemCount: tickets.length,
-            itemBuilder: (context, i) => TicketRow(ticket: tickets[i], now: now, onTap: () => openTicket(tickets[i])),
+            itemBuilder: (context, i) => _SwipeToDelete(
+              ticket: tickets[i],
+              onDelete: () => removeTicketWithUndo(context, model, tickets[i]),
+              child: TicketRow(ticket: tickets[i], now: now, amber: amberTickets, onTap: () => openTicket(tickets[i])),
+            ),
           ),
         ],
         SliverToBoxAdapter(child: _SectionBar('Favoritas · por próximo pase', '${films.length}')),
@@ -102,7 +141,11 @@ class FavoritesView extends StatelessWidget {
           SliverToBoxAdapter(child: _SectionBar('Entradas pasadas', '${past.length}')),
           SliverList.builder(
             itemCount: past.length,
-            itemBuilder: (context, i) => TicketRow(ticket: past[i], now: now, past: true, onTap: () => openTicket(past[i])),
+            itemBuilder: (context, i) => _SwipeToDelete(
+              ticket: past[i],
+              onDelete: () => removeTicketWithUndo(context, model, past[i]),
+              child: TicketRow(ticket: past[i], now: now, past: true, onTap: () => openTicket(past[i])),
+            ),
           ),
         ],
         SliverToBoxAdapter(child: SizedBox(height: bottomPadding)),
@@ -113,9 +156,12 @@ class FavoritesView extends StatelessWidget {
 
 /// Rótulo de sección de la pestaña: nombre a la izquierda y cuántas hay a la derecha.
 class _SectionBar extends StatelessWidget {
-  const _SectionBar(this.label, this.count, {this.action, this.onAction});
+  const _SectionBar(this.label, this.count, {this.action, this.onAction, this.amber = false});
   final String label;
   final String count;
+
+  /// En amarillo con texto negro, como las entradas que lleva debajo.
+  final bool amber;
 
   /// Botón de texto a la derecha («+ Añadir»).
   final String? action;
@@ -126,10 +172,18 @@ class _SectionBar extends StatelessWidget {
     return Container(
       height: 40,
       padding: EdgeInsets.only(left: 16, right: action == null ? 16 : 0),
-      decoration: const BoxDecoration(border: Border(bottom: hairline)),
+      decoration: BoxDecoration(
+        color: amber ? AppColors.amber : null,
+        border: Border(bottom: amber ? _amberHairline : hairline),
+      ),
       child: Row(
         children: [
-          Expanded(child: MonoText(count.isEmpty || action == null ? label : '$label · $count', color: AppColors.cream)),
+          Expanded(
+            child: MonoText(
+              count.isEmpty || action == null ? label : '$label · $count',
+              color: amber ? AppColors.onAmber : AppColors.cream,
+            ),
+          ),
           if (action == null)
             MonoText(count)
           else
@@ -145,7 +199,7 @@ class _SectionBar extends StatelessWidget {
                   height: 40,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Center(child: MonoText(action!, color: AppColors.amber)),
+                    child: Center(child: MonoText(action!, color: amber ? AppColors.onAmber : AppColors.amber)),
                   ),
                 ),
               ),
@@ -156,15 +210,61 @@ class _SectionBar extends StatelessWidget {
   }
 }
 
-/// Fila de una entrada: día y hora a la izquierda, película, cine y sala, y las butacas.
+/// Filete entre entradas sobre el fondo amarillo.
+const _amberHairline = BorderSide(color: Color(0x33000000));
+
+/// Deslizar una entrada a cualquier lado la borra (con «Deshacer» en el aviso).
+class _SwipeToDelete extends StatelessWidget {
+  const _SwipeToDelete({required this.ticket, required this.onDelete, required this.child});
+  final Ticket ticket;
+  final VoidCallback onDelete;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget side(Alignment a) => ColoredBox(
+          color: AppColors.bg,
+          child: Align(
+            alignment: a,
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 20),
+              child: MonoText('Borrar', color: AppColors.error),
+            ),
+          ),
+        );
+    return Dismissible(
+      key: ValueKey('ticket-swipe-${ticket.id}'),
+      background: side(Alignment.centerLeft),
+      secondaryBackground: side(Alignment.centerRight),
+      onDismissed: (_) => onDelete(),
+      child: Semantics(
+        customSemanticsActions: {const CustomSemanticsAction(label: 'Borrar entrada'): onDelete},
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Fila de una entrada: día y hora a la izquierda, película, cine y sala, las butacas y,
+/// a la derecha, una miniatura del código si la entrada lo tiene.
 class TicketRow extends StatelessWidget {
-  const TicketRow({super.key, required this.ticket, required this.now, required this.onTap, this.past = false});
+  const TicketRow({
+    super.key,
+    required this.ticket,
+    required this.now,
+    required this.onTap,
+    this.past = false,
+    this.amber = false,
+  });
   final Ticket ticket;
   final DateTime now;
   final VoidCallback onTap;
 
   /// Sesión ya pasada: apagada y con la fecha completa.
   final bool past;
+
+  /// Sobre fondo amarillo con texto negro (las próximas).
+  final bool amber;
 
   @override
   Widget build(BuildContext context) {
@@ -173,7 +273,11 @@ class TicketRow extends StatelessWidget {
     final place = [if (t.cinema.isNotEmpty) t.cinema, ?t.room].join(' · ');
     final seats = [?t.seats, plural(t.count, 'entrada', 'entradas')].join(' · ');
     final day = past ? fmtDate(t.start) : fmtDayShort(t.start, now);
-    final ink = past ? AppColors.muted : AppColors.cream;
+    final onAmber = amber && !past;
+    final ink = onAmber ? AppColors.onAmber : (past ? AppColors.muted : AppColors.cream);
+    final soft = onAmber ? const Color(0xB3000000) : AppColors.muted;
+    final accent = onAmber ? AppColors.onAmber : (past ? AppColors.muted : AppColors.amber);
+    final code = past ? null : _previewCode(t);
     return Semantics(
       button: true,
       label: 'Entrada. ${t.title}. $day ${fmtTime(t.start)}. $place. $seats',
@@ -181,11 +285,14 @@ class TicketRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         splashFactory: NoSplash.splashFactory,
-        highlightColor: const Color(0x14FFFFFF),
+        highlightColor: onAmber ? const Color(0x1F000000) : const Color(0x14FFFFFF),
         child: Container(
           constraints: const BoxConstraints(minHeight: 72),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: const BoxDecoration(border: Border(bottom: hairline)),
+          decoration: BoxDecoration(
+            color: onAmber ? AppColors.amber : AppColors.bg,
+            border: Border(bottom: onAmber ? _amberHairline : hairline),
+          ),
           child: Row(
             children: [
               SizedBox(
@@ -193,7 +300,7 @@ class TicketRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    MonoText(day, color: past ? AppColors.muted : AppColors.amber),
+                    MonoText(day, color: accent),
                     const SizedBox(height: 6),
                     FittedBox(
                       fit: BoxFit.scaleDown,
@@ -220,16 +327,57 @@ class TicketRow extends StatelessWidget {
                       style: AppType.tight(19, weight: 600, tracking: -0.025, height: 0.95, color: ink),
                     ),
                     const SizedBox(height: 5),
-                    MonoText(place, maxLines: 2),
+                    MonoText(place, color: soft, maxLines: 2),
                     const SizedBox(height: 3),
                     MonoText(seats, color: ink, maxLines: 2),
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
-              MonoText('→', color: past ? AppColors.muted : AppColors.amber),
+              if (code != null) ...[
+                const SizedBox(width: 14),
+                _CodePreview(code: code, color: ink),
+              ] else if (past) ...[
+                const SizedBox(width: 10),
+                MonoText('→', color: accent),
+              ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// El primer código que se puede volver a pintar (los pases de Wallet no se leen aquí).
+TicketCode? _previewCode(Ticket t) {
+  if (t.isPass) return null;
+  for (final c in t.codes ?? const <TicketCode>[]) {
+    if (c.drawable) return c;
+  }
+  return null;
+}
+
+/// Miniatura del código, sin marco y del color del texto (invertida sobre negro): solo
+/// es una vista previa. El código de verdad se enseña en la entrada, negro sobre blanco.
+class _CodePreview extends StatelessWidget {
+  const _CodePreview({required this.code, required this.color});
+  final TicketCode code;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final square = code.format == 'qr' || code.format == 'aztec' || code.format == 'datamatrix';
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: square ? 52 : 64,
+        height: square ? 52 : 30,
+        child: BarcodeWidget(
+          barcode: barcodeOf(code.format),
+          data: code.value,
+          drawText: false,
+          color: color,
+          backgroundColor: Colors.transparent,
+          errorBuilder: (_, _) => const SizedBox.shrink(),
         ),
       ),
     );
