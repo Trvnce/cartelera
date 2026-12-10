@@ -19,6 +19,7 @@ import '../screens/film_screen.dart';
 import '../theme.dart';
 import '../widgets/glyphs.dart';
 import '../widgets/poster.dart';
+import 'pdf417.dart';
 
 /// Una entrada guardada: la película, el día y la hora en grande y, en una tarjeta
 /// blanca, el archivo original con su código tal cual lo emitió el cine (nunca
@@ -55,11 +56,14 @@ class _TicketScreenState extends State<TicketScreen> {
   Future<void> _findCodes() async {
     final store = widget.model.tickets;
     final t = store.byId(widget.ticketId);
-    if (t == null || t.codes != null || t.isPass) return;
+    if (t == null || (t.codes != null && !(t.isPass && t.codes!.isEmpty))) return;
     try {
       final file = store.fileOf(t);
       if (file == null || !file.existsSync()) return;
-      final codes = await scanTicketCodes(await file.readAsBytes(), t.file);
+      // Un pase de Wallet trae su código escrito: no hace falta buscarlo en una imagen.
+      final codes = t.isPass
+          ? [?readWalletPass(await file.readAsBytes())?.ticketCode]
+          : await scanTicketCodes(await file.readAsBytes(), t.file);
       if (codes != null && store.byId(t.id) != null) {
         await store.setCodes(t.id, codes);
       }
@@ -127,12 +131,10 @@ class _TicketScreenState extends State<TicketScreen> {
         final now = model.now;
         final file = model.tickets.fileOf(t);
         final inCartelera = model.sessionsOfFilm(t.filmKey).isNotEmpty;
-        final codes = t.isPass
-            ? const <TicketCode>[]
-            : [
-                for (final c in t.codes ?? const <TicketCode>[])
-                  if (c.drawable) c,
-              ];
+        final codes = [
+          for (final c in t.codes ?? const <TicketCode>[])
+            if (c.drawable) c,
+        ];
         final hasFile = file != null && file.existsSync();
         final cells = [
           if (t.room != null) ('Sala', t.room!),
@@ -266,7 +268,7 @@ class _TicketScreenState extends State<TicketScreen> {
                     ),
                     // El código, solo y en grande: es lo que hay que enseñar en la puerta.
                     if (codes.isNotEmpty)
-                      _Codes(key: const ValueKey('ticket-codes'), codes: codes)
+                      _Codes(key: const ValueKey('ticket-codes'), codes: codes, count: t.count)
                     else ...[
                       // Sin código leído, lo que se enseña es la entrada tal cual.
                       Padding(
@@ -654,7 +656,9 @@ class _FullScreenState extends State<_FullScreen>
 
 /// El dibujo de un código a partir de su contenido, en negro sobre blanco.
 Barcode barcodeOf(String format) => switch (format) {
-  'pdf417' => Barcode.pdf417(),
+  // Filas más altas que las de serie (muy planas), como lo pinta Wallet; y siempre un
+  // código que se pueda leer (ver `SafePdf417`).
+  'pdf417' => const SafePdf417(),
   'aztec' => Barcode.aztec(),
   'datamatrix' => Barcode.dataMatrix(),
   'code128' => Barcode.code128(),
@@ -675,8 +679,11 @@ bool _squareCode(String format) =>
 /// Los códigos de la entrada, uno por pantalla (si el archivo trae varias entradas, se
 /// pasa de uno a otro deslizando): solo así el lector de la puerta no se confunde.
 class _Codes extends StatefulWidget {
-  const _Codes({super.key, required this.codes});
+  const _Codes({super.key, required this.codes, this.count = 1});
   final List<TicketCode> codes;
+
+  /// Entradas que tiene el pase: un solo código puede valer para todas.
+  final int count;
 
   @override
   State<_Codes> createState() => _CodesState();
@@ -696,11 +703,13 @@ class _CodesState extends State<_Codes> {
   Widget build(BuildContext context) {
     final codes = widget.codes;
     final square = codes.any((c) => _squareCode(c.format));
+    final shown = codes.length == 1 ? (codes.single.text ?? (codes.single.value.length <= 28 ? codes.single.value : null)) : null;
     final caption = codes.length > 1
         ? 'Entrada ${_page + 1} de ${codes.length} · desliza para ver la siguiente'
-        : codes.single.value.length <= 28
-        ? 'Enseña el código en la puerta · ${codes.single.value}'
-        : 'Enseña el código en la puerta';
+        : [
+            widget.count > 1 ? 'Un código para las ${widget.count} entradas' : 'Enseña el código en la puerta',
+            ?shown,
+          ].join(' · ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

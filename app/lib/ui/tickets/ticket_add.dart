@@ -126,10 +126,9 @@ Future<bool> addTicketFile(
             cinema:
                 (read == null
                     ? null
-                    : readCinema(read, {
-                            for (final s in model.upcoming) s.cinema,
-                          }) ??
-                          guessVenue(read.text)) ??
+                    : ticketCinema(read, {
+                        for (final s in model.upcoming) s.cinema,
+                      })) ??
                 '',
             title: read?.title == null ? '' : stripVersion(read!.title!),
             start: DateTime(
@@ -172,7 +171,7 @@ String? _readLine(TicketRead r, AppModel model) {
     if (r.date != null) fmtDate(r.date!),
     if (r.hour != null) fmtTime(DateTime(2000, 1, 1, r.hour!, r.minute ?? 0)),
     ?r.title,
-    ?readCinema(r, {for (final s in model.upcoming) s.cinema}),
+    ?ticketCinema(r, {for (final s in model.upcoming) s.cinema}),
   ];
   return parts.isEmpty ? null : parts.join(' · ');
 }
