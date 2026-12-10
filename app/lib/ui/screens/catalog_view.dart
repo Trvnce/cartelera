@@ -291,7 +291,7 @@ class _FavoriteRow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      MonoText(filmTag(f)),
+                      FilmTagLabel(f),
                       const SizedBox(height: 5),
                       Text(
                         f.title.toUpperCase(),

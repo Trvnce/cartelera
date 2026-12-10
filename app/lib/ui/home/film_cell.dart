@@ -19,6 +19,31 @@ String filmTag(Film f) {
   return '';
 }
 
+/// ¿El rótulo de [filmTag] es de pase especial (ciclo, presentación, festival…) y no la
+/// simple versión? Entonces va en amarillo y con estrella, como las horas de la agenda.
+bool filmTagIsSpecial(Film f) => f.specialTags.isNotEmpty || f.cycles.isNotEmpty;
+
+/// Rótulo de la tarjeta: en gris si es la versión; en amarillo y con una estrellita
+/// delante si el pase es especial.
+class FilmTagLabel extends StatelessWidget {
+  const FilmTagLabel(this.film, {super.key});
+  final Film film;
+
+  @override
+  Widget build(BuildContext context) {
+    final tag = filmTag(film);
+    if (!filmTagIsSpecial(film)) return MonoText(tag);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SpecialStar(),
+        const SizedBox(width: 5),
+        Flexible(child: MonoText(tag, color: AppColors.amber)),
+      ],
+    );
+  }
+}
+
 /// «Director · año» (lo que se sepa).
 String directorYear(Film f) => [
       if (f.director != null && f.director!.trim().isNotEmpty) f.director!.trim(),
@@ -86,7 +111,6 @@ class FilmCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final f = film;
     final next = f.next;
-    final tag = filmTag(f);
     final dy = directorYear(f);
     final more = morePasses(f);
     final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15);
@@ -109,7 +133,7 @@ class FilmCell extends StatelessWidget {
                 height: 16,
                 child: Row(
                   children: [
-                    Expanded(child: MonoText(tag)),
+                    Expanded(child: Align(alignment: Alignment.centerLeft, child: FilmTagLabel(f))),
                     if (f.inWatchlist) ...[
                       const LetterboxdMark(),
                       if (favorite) const SizedBox(width: 6),

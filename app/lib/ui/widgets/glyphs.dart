@@ -143,6 +143,40 @@ class _GlyphPainter extends CustomPainter {
   bool shouldRepaint(_GlyphPainter old) => old.glyph != glyph || old.color != color || old.stroke != stroke;
 }
 
+/// Estrellita de cuatro puntas, rellena, que marca los pases especiales (ciclo,
+/// presentación, festival…) junto a su rótulo.
+class SpecialStar extends StatelessWidget {
+  const SpecialStar({super.key, this.size = 9, this.color = AppColors.amber});
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) =>
+      SizedBox.square(dimension: size, child: CustomPaint(painter: _StarPainter(color)));
+}
+
+class _StarPainter extends CustomPainter {
+  _StarPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height, cx = w / 2, cy = h / 2;
+    const k = 0.16; // cintura: cuanto menor, puntas más finas
+    final path = Path()
+      ..moveTo(cx, 0)
+      ..quadraticBezierTo(cx + w * k, cy - h * k, w, cy)
+      ..quadraticBezierTo(cx + w * k, cy + h * k, cx, h)
+      ..quadraticBezierTo(cx - w * k, cy + h * k, 0, cy)
+      ..quadraticBezierTo(cx - w * k, cy - h * k, cx, 0)
+      ..close();
+    canvas.drawPath(path, Paint()..color = color..isAntiAlias = true);
+  }
+
+  @override
+  bool shouldRepaint(_StarPainter old) => old.color != color;
+}
+
 /// Los tres puntos de Letterboxd (naranja, verde, azul), solapados.
 class LetterboxdMark extends StatelessWidget {
   const LetterboxdMark({super.key, this.size = 8});
