@@ -11,6 +11,7 @@ import 'data/ticket_reminder.dart';
 import 'ui/app_model.dart';
 import 'ui/screens/film_screen.dart';
 import 'ui/screens/home_screen.dart';
+import 'ui/splash.dart';
 import 'ui/theme.dart';
 import 'ui/tickets/ticket_add.dart';
 import 'ui/tickets/ticket_screen.dart';
@@ -123,6 +124,8 @@ class CarteleraApp extends StatelessWidget {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       // Exigido por cupertino_native_better: oculta los controles nativos bajo hojas y pantallas nuevas.
       navigatorObservers: [CNTabBarRouteObserver()],
+      // Arranque: la hoja amarilla del logo, que el asa se lleva cuando lo guardado está cargado.
+      builder: (context, child) => SplashGate(listenable: model, isReady: () => model.ready, child: child!),
       home: HomeScreen(model: model),
     );
   }

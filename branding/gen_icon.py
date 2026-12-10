@@ -10,7 +10,8 @@ adaptativo de Android: lienzo 108 dp, zona visible 72 dp (18..90), zona segura 6
 
 Uso (desde la raíz del proyecto):  python branding/gen_icon.py
 Escribe: branding/logo.svg, branding/play_store_512.png, los recursos de Android
-(vector adaptativo + monocromo + PNG heredados) y el AppIcon de iOS.
+(vector adaptativo + monocromo + PNG heredados + logo del arranque), el AppIcon de iOS
+y la imagen de su pantalla de arranque.
 """
 from __future__ import annotations
 
@@ -95,6 +96,11 @@ def write_android() -> None:
     (res / "drawable/ic_launcher_foreground.xml").write_text(fg, encoding="utf-8")
     (res / "drawable/ic_launcher_monochrome.xml").write_text(mono, encoding="utf-8")
     (res / "drawable/ic_stat_cartelera.xml").write_text(stat, encoding="utf-8")
+    # Logo de la pantalla fija de arranque (Android 11 y anteriores): el mismo dibujo a 288 dp,
+    # el tamaño al que Android 12+ pinta el icono en su splash y al que lo pinta lib/ui/splash.dart.
+    (res / "drawable/splash_logo.xml").write_text(
+        fg.replace('android:width="108dp" android:height="108dp"', 'android:width="288dp" android:height="288dp"'),
+        encoding="utf-8")
     (res / "mipmap-anydpi-v26").mkdir(parents=True, exist_ok=True)
     (res / "mipmap-anydpi-v26/ic_launcher.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
 <!-- GENERADO por branding/gen_icon.py: no editar a mano. -->
@@ -153,9 +159,23 @@ def write_ios() -> None:
         render(round(pts * scale)).convert("RGB").save(folder / name)
 
 
+def write_ios_launch() -> None:
+    """Imagen de la pantalla fija de arranque de iOS: el logo en negro, sin fondo, 288 pt."""
+    folder = APP / "ios/Runner/Assets.xcassets/LaunchImage.imageset"
+    for scale, name in ((1, "LaunchImage.png"), (2, "LaunchImage@2x.png"), (3, "LaunchImage@3x.png")):
+        px, ss = 288 * scale, 4
+        k = px * ss / 108.0
+        img = Image.new("RGBA", (px * ss, px * ss), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        d.rectangle(tuple(v * k for v in POSTER), fill=INK)
+        d.rounded_rectangle(tuple(v * k for v in BAR), radius=BAR_H * k / 2, fill=INK)
+        img.resize((px, px), Image.LANCZOS).save(folder / name)
+
+
 if __name__ == "__main__":
     write_svg()
     write_android()
     write_ios()
+    write_ios_launch()
     render(512).convert("RGB").save(ROOT / "branding" / "play_store_512.png")
     print("Icono generado.")
