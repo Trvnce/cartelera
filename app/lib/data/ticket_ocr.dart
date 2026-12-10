@@ -44,6 +44,7 @@ class TicketOcr {
     try {
       final r = await _channel.invokeMethod<Map<Object?, Object?>>('scan', {'path': path});
       if (r == null) return null;
+      if (r['problem'] is String) lastProblem = r['problem'] as String;
       double n(Object? v) => v is num ? v.toDouble() : 0;
       return ImageScan(
         lines: [
