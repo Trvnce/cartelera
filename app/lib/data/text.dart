@@ -31,7 +31,10 @@ int inferYear(int month, int day, [DateTime? ref]) {
 DateTime at(DateTime d, String hhmm) {
   final m = RegExp(r'(\d{1,2})[:.](\d{2})').firstMatch(hhmm);
   if (m == null) throw FormatException('Hora no válida: $hhmm');
-  return DateTime(d.year, d.month, d.day, int.parse(m.group(1)!), int.parse(m.group(2)!));
+  final h = int.parse(m.group(1)!), min = int.parse(m.group(2)!);
+  // «24:30» existe en alguna web (pase de madrugada, día siguiente); «25:70», no.
+  if (h > 24 || min > 59) throw FormatException('Hora no válida: $hhmm');
+  return DateTime(d.year, d.month, d.day, h, min);
 }
 
 final _versionPatterns = <(String, RegExp)>[

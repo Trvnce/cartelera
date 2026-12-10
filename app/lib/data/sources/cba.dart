@@ -49,7 +49,8 @@ final cba = Source(
         if (r['title'] == null || !RegExp(r'^\d').hasMatch(r['hora'] ?? '')) continue;
         final tipo = r['tipo'] ?? '', info = r['info'] ?? '';
         final estreno = tipo.toLowerCase().startsWith('estreno');
-        var pnote = estreno ? 'Estreno' : 'Ciclo';
+        final free = RegExp(r'entrada libre|entrada gratuita', caseSensitive: false).hasMatch(info);
+        var pnote = free ? 'Entrada libre hasta completar aforo' : (estreno ? 'Estreno' : 'Ciclo');
         if (info.toLowerCase().contains('reducido')) pnote += ' · precio reducido en este pase (importe sin publicar)';
         final (title, namedCycle) = splitCycle(r['title']!);
         final s = Session(
@@ -63,7 +64,7 @@ final cba = Source(
           cycle: namedCycle ?? (estreno ? null : 'Ciclo'),
           tags: estreno ? ['estreno'] : [],
           note: info.isEmpty ? null : info,
-          priceEur: estreno ? 8.0 : 5.5,
+          priceEur: free ? 0.0 : (estreno ? 8.0 : 5.5),
           priceNote: pnote,
           ticketUrl: _tickets,
           infoUrl: r['url'],

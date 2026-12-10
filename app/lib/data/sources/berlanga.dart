@@ -10,6 +10,12 @@ const _api =
 const _tickets = 'https://cine.entradas.com/cine/madrid/sala-berlanga/sesiones?showAllDates=true';
 final _when = RegExp(r'(\d{1,2})\s+de\s+(\p{L}+)\s*-\s*(\d{1,2}[:.]\d{2})', caseSensitive: false, unicode: true);
 
+/// Duración de la ficha: «90'», «107 min», «90 min.».
+int? berlangaDuration(String x) {
+  final m = RegExp(r"^(\d+)\s*(?:['’]|min\.?)$", caseSensitive: false).firstMatch(x.trim());
+  return m == null ? null : int.parse(m.group(1)!);
+}
+
 final berlanga = Source(
   id: 'berlanga',
   name: 'Sala Berlanga',
@@ -29,9 +35,14 @@ final berlanga = Source(
       final dataEl = doc.querySelector('.ficha-actividad-date');
       final fields = (dataEl?.text ?? '').split('|').map(clean).where((x) => x.isNotEmpty).toList();
       final year = fields.where((x) => RegExp(r'^(19|20)\d{2}$').hasMatch(x)).map(int.parse).firstOrNull;
-      final dur = fields.map((x) => RegExp(r"^(\d+)\s*['’]$").firstMatch(x)).whereType<RegExpMatch>().map((m) => int.parse(m.group(1)!)).firstOrNull;
+      final dur = fields.map(berlangaDuration).whereType<int>().firstOrNull;
+      // Género («Comedia»): ni duración, ni edad («Apta para…», «No recomendada…»), ni versión.
       final kind = fields.skip(1).where((x) =>
-          RegExp(r'[a-z]').hasMatch(x) && !RegExp(r'^(V\.?O.*|VOSE|Castellano)$', caseSensitive: false).hasMatch(x)).firstOrNull;
+          RegExp(r'[a-z]').hasMatch(x) &&
+          berlangaDuration(x) == null &&
+          !RegExp(r'^(V\.?O.*|VOSE|Castellano)$|apta|recomendad|p[uú]blicos|menores', caseSensitive: false).hasMatch(x)).firstOrNull;
+      // «Coloquio posterior con…» va en el texto de la ficha.
+      final talk = RegExp(r'(Coloquio posterior[^.]{0,160})', caseSensitive: false).firstMatch(txt(doc.querySelector('main') ?? doc.body))?.group(1);
       final cycle = txt(doc.querySelector('.ficha-actividad span a'));
       final og = doc.querySelector('meta[property="og:image"]')?.attributes['content'];
       for (final m in _when.allMatches(barText)) {
@@ -40,7 +51,7 @@ final berlanga = Source(
         final day = int.parse(m.group(1)!);
         final d = DateTime(inferYear(mon, day), mon, day);
         if (d.isBefore(t)) continue;
-        final note = [kind, if (soldOut) 'Entradas agotadas en web'].whereType<String>().join(' · ');
+        final note = [kind, if (talk != null) clean(talk), if (soldOut) 'Entradas agotadas en web'].whereType<String>().join(' · ');
         out.add(Session(
           source: 'berlanga',
           cinema: 'Sala Berlanga',

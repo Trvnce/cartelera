@@ -23,9 +23,12 @@ final casamerica = Source(
   id: 'casamerica',
   name: 'Casa de América (Sala Iberia)',
   url: '$_base/cine',
+  // Entre ciclos no hay pases futuros y es normal; sin tarjetas, la página ha cambiado.
+  emptyIsOk: true,
   fetch: (Net net) async {
     final t = today();
     final doc = parseHtml(await net.getText('$_base/cine'));
+    if (doc.querySelector('article.card') == null) throw Exception('La página de cine de Casa de América ya no tiene la forma esperada');
     final out = <Session>[];
     final seen = <String>{};
     for (final card in doc.querySelectorAll('article.card')) {

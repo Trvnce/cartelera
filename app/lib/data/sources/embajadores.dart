@@ -37,8 +37,8 @@ final embajadores = Source(
       for (final p in movie.querySelectorAll('p[data-dia]')) {
         final dm = (p.attributes['data-dia'] ?? '').split('/');
         final hora = p.attributes['data-hora'];
-        if (dm.length != 2 || hora == null) continue;
-        final dd = int.parse(dm[0]), mm = int.parse(dm[1]);
+        final dd = dm.length == 2 ? int.tryParse(dm[0].trim()) : null, mm = dm.length == 2 ? int.tryParse(dm[1].trim()) : null;
+        if (dd == null || mm == null || mm < 1 || mm > 12 || hora == null || !RegExp(r'\d{1,2}[:.]\d{2}').hasMatch(hora)) continue;
         final d = DateTime(inferYear(mm, dd), mm, dd);
         if (d.isBefore(t)) continue;
         final recinto = clean(p.attributes['data-recinto']);

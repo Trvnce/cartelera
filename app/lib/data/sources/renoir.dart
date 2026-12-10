@@ -45,7 +45,12 @@ List<Session> _parseDay(Document doc, String slug, DateTime d) {
       final sala = txt(pase.querySelector('span'));
       final tags = pase.querySelectorAll('.pase-cartelera-tag').map(txt)
           .where((x) => cm == null || x.toLowerCase() != cm.group(1)!.toLowerCase()).toList();
-      final start = at(d, txt(t));
+      final DateTime start;
+      try {
+        start = at(d, txt(t)); // un botón sin hora («Agotado») se salta, no tumba el cine
+      } on FormatException {
+        continue;
+      }
       final (price, pnote) = _price(start);
       out.add(Session(
         source: 'renoir',
