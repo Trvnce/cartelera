@@ -135,12 +135,11 @@ void main() {
     final soon = t('a', DateTime(2026, 12, 9, 20, 5));
     final p = TicketReminders.payload(
       [
-        soon,
+        soon.copyWith(runtime: 126),
         t('b', DateTime(2026, 12, 10, 20), remind: false),
         t('c', DateTime(2026, 12, 9, 12)),
         t('d', DateTime(2026, 12, 9, 16), cinema: ''),
       ],
-      [Session(source: 'x', cinema: 'Cine Doré', title: 'Ordet', start: soon.start, durationMin: 126)],
       now,
     );
     expect(p.map((e) => e['id']), ['a', 'd']);
@@ -148,8 +147,8 @@ void main() {
     expect(p.first['place'], 'Cine Doré · Sala 1');
     // Acaba con la duración del pase más un cuarto de hora de margen.
     expect(p.first['end'], soon.start.add(const Duration(minutes: 141)).millisecondsSinceEpoch);
-    // Sin enlazar (sin duración): dos horas y media más el margen; sin cine, solo la sala.
-    expect(p.last['end'], DateTime(2026, 12, 9, 18, 45).millisecondsSinceEpoch);
+    // Sin duración: dos horas más el margen; sin cine, solo la sala.
+    expect(p.last['end'], DateTime(2026, 12, 9, 18, 15).millisecondsSinceEpoch);
     expect(p.last['place'], 'Sala 1');
     // El aviso se guarda con la entrada.
     expect(Ticket.fromJson(t('b', now, remind: false).toJson()).remind, isFalse);
@@ -184,9 +183,9 @@ void main() {
     expect(loose['notes'], 'Entrada guardada en Cartelera');
   });
 
-  test('una entrada deja de ser «próxima» cuatro horas después del pase', () {
+  test('una entrada pasa a «pasadas» cuando acaba la película', () {
     final now = DateTime(2026, 12, 9, 20);
-    Ticket at(DateTime start) => Ticket(
+    Ticket at(DateTime start, [int? runtime]) => Ticket(
       id: 'x',
       filmKey: 'a',
       title: 'A',
@@ -194,9 +193,33 @@ void main() {
       start: start,
       file: 'x.pdf',
       addedAt: now,
+      runtime: runtime,
     );
-    expect(at(DateTime(2026, 12, 9, 19)).isPast(now), isFalse);
-    expect(at(DateTime(2026, 12, 9, 15, 59)).isPast(now), isTrue);
+    // Sin duración: dos horas y un cuarto desde la hora de la entrada.
+    expect(at(DateTime(2026, 12, 9, 17, 46)).isPast(now), isFalse);
+    expect(at(DateTime(2026, 12, 9, 17, 45)).isPast(now), isTrue);
+    // Con la duración de la película (3 h): sigue en curso.
+    expect(at(DateTime(2026, 12, 9, 17), 180).isPast(now), isFalse);
+    expect(at(DateTime(2026, 12, 9, 16), 90).isPast(now), isTrue);
+    // La duración se guarda con la entrada.
+    expect(Ticket.fromJson(at(now, 95).toJson()).runtime, 95);
+  });
+
+  test('la entrada guarda la duración de la película', () async {
+    final dir = await Directory.systemTemp.createTemp('tickets');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = TicketStore(dir: () async => dir);
+    final s = Session(source: 'x', cinema: 'Cine Doré', title: 'Ordet', start: DateTime(2026, 12, 9, 20), durationMin: 126);
+    final t = await store.add(session: s, title: 'Ordet', bytes: [1], fileName: 'a.pdf');
+    expect(t.runtime, 126);
+    await store.setRuntimes({t.id: 140});
+    expect(store.byId(t.id)!.runtime, 140);
+    // Un dato absurdo no se apunta.
+    await store.setRuntimes({t.id: 5000});
+    expect(store.byId(t.id)!.runtime, 140);
+    final again = TicketStore(dir: () async => dir);
+    await again.load();
+    expect(again.byId(t.id)!.runtime, 140);
   });
 
   for (final (name, size, scale) in [
