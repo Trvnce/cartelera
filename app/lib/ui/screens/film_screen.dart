@@ -8,6 +8,7 @@ import '../../data/model.dart';
 import '../app_model.dart';
 import '../flight.dart';
 import '../format.dart';
+import '../slide_route.dart';
 import '../theme.dart';
 import '../tickets/ticket_drawer.dart';
 import '../tickets/ticket_screen.dart';
@@ -633,7 +634,7 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
                           onTap: pickedTicket == null
                               ? () => _tickets(film)
                               : () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
+                                  SlidePageRoute<void>(
                                     builder: (_) => TicketScreen(model: model, ticketId: pickedTicket.id, linkToFilm: false),
                                   ),
                                 ),

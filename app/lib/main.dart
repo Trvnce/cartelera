@@ -12,6 +12,7 @@ import 'ui/app_model.dart';
 import 'ui/screens/film_screen.dart';
 import 'ui/screens/home_screen.dart';
 import 'ui/splash.dart';
+import 'ui/slide_route.dart';
 import 'ui/theme.dart';
 import 'ui/tickets/ticket_add.dart';
 import 'ui/tickets/ticket_screen.dart';
@@ -81,7 +82,7 @@ void _openTicket(AppModel model, String id) {
     return;
   }
   if (model.tickets.byId(id) == null) return;
-  _navigator.currentState?.push(MaterialPageRoute<void>(builder: (_) => TicketScreen(model: model, ticketId: id)));
+  _navigator.currentState?.push(SlidePageRoute<void>(builder: (_) => TicketScreen(model: model, ticketId: id)));
 }
 
 void _openFilm(AppModel model, String filmKey) {

@@ -10,6 +10,7 @@ import '../../data/ticket_ocr.dart';
 import '../../data/ticket_reader.dart';
 import '../app_model.dart';
 import '../format.dart';
+import '../slide_route.dart';
 import '../theme.dart';
 import '../widgets/glyphs.dart';
 import '../widgets/poster.dart';
@@ -215,7 +216,7 @@ class _TicketEditScreenState extends State<TicketEditScreen> {
       if (!calendar) unawaited(widget.model.askTicketReminders());
       unawaited(
         navigator.pushReplacement(
-          MaterialPageRoute<void>(
+          SlidePageRoute<void>(
             builder: (_) => TicketScreen(model: widget.model, ticketId: t.id),
           ),
         ),

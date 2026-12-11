@@ -15,9 +15,13 @@ class AgendaView extends StatelessWidget {
     required this.onOpenFilm,
     required this.onOpenFilters,
     required this.bottomPadding,
+    this.controller,
   });
 
   final AppModel model;
+
+  /// Para subir arriba del todo al volver a tocar la pestaña.
+  final ScrollController? controller;
   /// Abre la ficha con ese pase ya elegido.
   final ValueChanged<Session> onOpenFilm;
 
@@ -32,6 +36,7 @@ class AgendaView extends StatelessWidget {
     final active = model.active.length;
     return CustomScrollView(
       key: const PageStorageKey('agenda'),
+      controller: controller,
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
         // Los filtros también recortan la agenda: si hay alguno, se dice.
