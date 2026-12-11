@@ -138,17 +138,17 @@ void main() {
         soon.copyWith(runtime: 126),
         t('b', DateTime(2026, 12, 10, 20), remind: false),
         t('c', DateTime(2026, 12, 9, 12)),
-        t('d', DateTime(2026, 12, 9, 16), cinema: ''),
+        t('d', DateTime(2026, 12, 9, 17, 30), cinema: ''),
       ],
       now,
     );
     expect(p.map((e) => e['id']), ['a', 'd']);
     expect(p.first['time'], '20:05');
     expect(p.first['place'], 'Cine Doré · Sala 1');
-    // Acaba con la duración del pase más un cuarto de hora de margen.
-    expect(p.first['end'], soon.start.add(const Duration(minutes: 141)).millisecondsSinceEpoch);
-    // Sin duración: dos horas más el margen; sin cine, solo la sala.
-    expect(p.last['end'], DateTime(2026, 12, 9, 18, 15).millisecondsSinceEpoch);
+    // Acaba cuando acaba la película.
+    expect(p.first['end'], soon.start.add(const Duration(minutes: 126)).millisecondsSinceEpoch);
+    // Sin duración: una hora; sin cine, solo la sala.
+    expect(p.last['end'], DateTime(2026, 12, 9, 18, 30).millisecondsSinceEpoch);
     expect(p.last['place'], 'Sala 1');
     // El aviso se guarda con la entrada.
     expect(Ticket.fromJson(t('b', now, remind: false).toJson()).remind, isFalse);
@@ -195,12 +195,12 @@ void main() {
       addedAt: now,
       runtime: runtime,
     );
-    // Sin duración: dos horas y un cuarto desde la hora de la entrada.
-    expect(at(DateTime(2026, 12, 9, 17, 46)).isPast(now), isFalse);
-    expect(at(DateTime(2026, 12, 9, 17, 45)).isPast(now), isTrue);
-    // Con la duración de la película (3 h): sigue en curso.
-    expect(at(DateTime(2026, 12, 9, 17), 180).isPast(now), isFalse);
-    expect(at(DateTime(2026, 12, 9, 16), 90).isPast(now), isTrue);
+    // Sin duración: una hora desde la hora de la entrada.
+    expect(at(DateTime(2026, 12, 9, 19, 1)).isPast(now), isFalse);
+    expect(at(DateTime(2026, 12, 9, 19)).isPast(now), isTrue);
+    // Con la duración de la película, justo hasta que acaba.
+    expect(at(DateTime(2026, 12, 9, 18), 121).isPast(now), isFalse);
+    expect(at(DateTime(2026, 12, 9, 18), 120).isPast(now), isTrue);
     // La duración se guarda con la entrada.
     expect(Ticket.fromJson(at(now, 95).toJson()).runtime, 95);
   });

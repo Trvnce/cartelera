@@ -106,16 +106,14 @@ class Ticket {
   /// Lo que dura la película, en minutos (de la cartelera o de TMDB), si se sabe.
   final int? runtime;
 
-  /// Duración que se supone cuando no se sabe lo que dura.
-  static const defaultRuntime = 120;
+  /// Cuánto se deja la entrada a mano cuando no se sabe lo que dura la película: lo
+  /// normal es llegar, como mucho, media hora tarde.
+  static const defaultRuntime = 60;
 
-  /// Margen tras la película: anuncios y tráileres antes de empezar, créditos…
-  static const endMargin = Duration(minutes: 15);
-
-  /// Cuándo acaba el pase: la hora de la entrada, lo que dura la película (o dos horas si
-  /// no se sabe) y un cuarto de hora de margen. Hasta entonces la entrada está en curso
-  /// (en la app y en el aviso fijo); después pasa a «pasadas».
-  DateTime get end => start.add(Duration(minutes: runtime ?? defaultRuntime)).add(endMargin);
+  /// Cuándo acaba el pase: la hora de la entrada más lo que dura la película (o una hora
+  /// si no se sabe). Hasta entonces la entrada está en curso (en la app y en el aviso
+  /// fijo); después pasa a «pasadas».
+  DateTime get end => start.add(Duration(minutes: runtime ?? defaultRuntime));
 
   Ticket copyWith({bool? remind, List<TicketCode>? codes, int? runtime}) => Ticket(
     id: id,
