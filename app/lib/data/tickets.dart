@@ -108,9 +108,9 @@ class Ticket {
 
   /// Cuánto se deja la entrada a mano cuando no se sabe lo que dura la película: lo
   /// normal es llegar, como mucho, media hora tarde.
-  static const defaultRuntime = 60;
+  static const defaultRuntime = 90;
 
-  /// Cuándo acaba el pase: la hora de la entrada más lo que dura la película (o una hora
+  /// Cuándo acaba el pase: la hora de la entrada más lo que dura la película (o hora y media
   /// si no se sabe). Hasta entonces la entrada está en curso (en la app y en el aviso
   /// fijo); después pasa a «pasadas».
   DateTime get end => start.add(Duration(minutes: runtime ?? defaultRuntime));

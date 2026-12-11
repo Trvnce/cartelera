@@ -147,8 +147,8 @@ void main() {
     expect(p.first['place'], 'Cine Doré · Sala 1');
     // Acaba cuando acaba la película.
     expect(p.first['end'], soon.start.add(const Duration(minutes: 126)).millisecondsSinceEpoch);
-    // Sin duración: una hora; sin cine, solo la sala.
-    expect(p.last['end'], DateTime(2026, 12, 9, 18, 30).millisecondsSinceEpoch);
+    // Sin duración: hora y media; sin cine, solo la sala.
+    expect(p.last['end'], DateTime(2026, 12, 9, 19).millisecondsSinceEpoch);
     expect(p.last['place'], 'Sala 1');
     // El aviso se guarda con la entrada.
     expect(Ticket.fromJson(t('b', now, remind: false).toJson()).remind, isFalse);
@@ -195,9 +195,9 @@ void main() {
       addedAt: now,
       runtime: runtime,
     );
-    // Sin duración: una hora desde la hora de la entrada.
-    expect(at(DateTime(2026, 12, 9, 19, 1)).isPast(now), isFalse);
-    expect(at(DateTime(2026, 12, 9, 19)).isPast(now), isTrue);
+    // Sin duración: hora y media desde la hora de la entrada.
+    expect(at(DateTime(2026, 12, 9, 18, 31)).isPast(now), isFalse);
+    expect(at(DateTime(2026, 12, 9, 18, 30)).isPast(now), isTrue);
     // Con la duración de la película, justo hasta que acaba.
     expect(at(DateTime(2026, 12, 9, 18), 121).isPast(now), isFalse);
     expect(at(DateTime(2026, 12, 9, 18), 120).isPast(now), isTrue);
