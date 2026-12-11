@@ -12,6 +12,7 @@ import '../home/bottom_bar.dart';
 import '../home/catalog_list.dart';
 import '../home/filter_sheet.dart';
 import '../home/reel.dart';
+import '../slide_route.dart';
 import '../theme.dart';
 import '../update_prompt.dart';
 import '../widgets/glyphs.dart';
@@ -46,6 +47,10 @@ class _Geo {
 
   static const headerH = 58.0;
   static const handleH = 44.0;
+
+  /// Zona táctil del asa por debajo de la raya (sobre la barra o la hoja): así es fácil de
+  /// coger sin apuntar.
+  static const handleBelow = 22.0;
 
   double get height => size.height;
   double get headerBottom => pad.top + headerH;
@@ -125,7 +130,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   // Entrada de Agenda y Favoritas.
   late final _tabIn = AnimationController(vsync: this, duration: const Duration(milliseconds: 360), value: 1);
 
+  /// Hacia dónde llegó la pestaña al deslizar (1 desde la derecha, −1 desde la izquierda, 0 con
+  /// un toque) y lo que lleva recorrido el dedo de lado.
+  int _swipeDir = 0;
+  double _swipeDx = 0;
+
   final _listScroll = ScrollController();
+  final _agendaScroll = ScrollController();
+  final _favScroll = ScrollController();
   final _reelScroll = ScrollController();
   final _sheetScroll = ScrollController();
 
@@ -161,6 +173,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _search.dispose();
     _searchFocus.dispose();
     _listScroll.dispose();
+    _agendaScroll.dispose();
+    _favScroll.dispose();
     _reelScroll.dispose();
     _sheetScroll.dispose();
     _flying.dispose();
@@ -259,9 +273,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     var dy = d.delta.dy;
     // Fuera de las paradas extremas, resistencia: el exceso cuenta un cuarto.
     // Desde la lista, el asa solo sube (filtros): el carrete se abre tirando de la lista.
-    final ceiling = _dragFrom > g.rest + 1 ? g.height : g.rest;
-    if ((cur < g.top && dy < 0) || (cur > ceiling && dy > 0)) dy *= 0.25;
-    _vb.value = cur + dy;
+    final fromReel = _dragFrom > g.rest + 1;
+    if ((cur < g.top && dy < 0) || (fromReel && cur > g.height && dy > 0)) dy *= 0.25;
+    var v = cur + dy;
+    // Hacia abajo el asa ya no lleva a nada: se queda quieta, sin asomar el carrete.
+    if (!fromReel && v > g.rest) v = g.rest;
+    _vb.value = v;
   }
 
   void _dragEnd(DragEndDetails d) {
@@ -363,14 +380,57 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   // ── Navegación ───────────────────────────────────────────────────────────────────
 
-  void _setTab(int t) {
+  void _setTab(int t, {int dir = 0}) {
     _showNav();
     _showHead();
+    if (t == model.tab) {
+      // Volver a tocar la pestaña en la que ya se está sube arriba del todo.
+      if (_mode != StageMode.rest) return _goRest();
+      return _scrollToTop(t);
+    }
     if (_mode != StageMode.rest) _goRest();
-    if (t == model.tab) return;
     _lastY = 0;
+    _swipeDir = dir;
     model.setTab(t);
-    if (t != 0 && !_reduce) _tabIn.forward(from: 0);
+    if ((t != 0 || dir != 0) && !_reduce) _tabIn.forward(from: 0);
+  }
+
+  void _scrollToTop(int t) {
+    final c = switch (t) {
+      0 => _listScroll,
+      1 => _agendaScroll,
+      _ => _favScroll,
+    };
+    if (!c.hasClients || c.offset <= 0) return;
+    if (_reduce) return c.jumpTo(0);
+    // Desde muy abajo no recorre todo: salta cerca y llega deslizándose.
+    final near = c.position.viewportDimension * 1.5;
+    if (c.offset > near) c.jumpTo(near);
+    c.animateTo(0, duration: const Duration(milliseconds: 420), curve: Curves2.glide);
+  }
+
+  // ── Deslizar de lado: cambia de pestaña ──────────────────────────────────────────
+  // Los gestos de dentro (borrar una entrada deslizándola, filas que se mueven de lado)
+  // ganan siempre: están más cerca del dedo y se quedan el gesto antes.
+
+  bool get _canSwipe => !_searching && _mode == StageMode.rest && !_dragging;
+
+  void _swipeStart(DragStartDetails d) => _swipeDx = 0;
+
+  void _swipeUpdate(DragUpdateDetails d) => _swipeDx += d.delta.dx;
+
+  void _swipeEnd(DragEndDetails d) {
+    final vx = d.velocity.pixelsPerSecond.dx;
+    final dx = _swipeDx;
+    _swipeDx = 0;
+    if (!_canSwipe) return;
+    // Hace falta un gesto claro: recorrido largo, o rápido y hacia el mismo lado.
+    final go = dx.abs() > 80 || (vx.abs() > 450 && dx.abs() > 24 && vx.sign == dx.sign);
+    if (!go) return;
+    final t = model.tab + (dx < 0 ? 1 : -1);
+    if (t < 0 || t > 2) return;
+    HapticFeedback.selectionClick();
+    _setTab(t, dir: dx < 0 ? 1 : -1);
   }
 
   void _openSearch() {
@@ -435,10 +495,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   void _openSources() =>
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SourcesScreen(model: model)));
+      Navigator.of(context).push(SlidePageRoute<void>(builder: (_) => SourcesScreen(model: model)));
 
   void _openAlerts() => Navigator.of(context).push(
-    MaterialPageRoute<void>(
+    SlidePageRoute<void>(
       builder: (_) => AlertsScreen(model: model, onOpenFilm: _openFilmKey),
     ),
   );
@@ -493,9 +553,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     final hasData = model.ready && snap != null;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
 
+    final swipe = _canSwipe;
     return NotificationListener<ScrollNotification>(
       onNotification: _onScroll,
-      child: Stack(
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragStart: swipe ? _swipeStart : null,
+        onHorizontalDragUpdate: swipe ? _swipeUpdate : null,
+        onHorizontalDragEnd: swipe ? _swipeEnd : null,
+        child: Stack(
         children: [
           // ── Películas: lista y carrete, recortados por el borde de la hoja ──
           if (hasData)
@@ -504,7 +570,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 offstage: tab != 0,
                 child: TickerMode(
                   enabled: tab == 0,
-                  child: ClipRect(
+                  child: _tabIntro(ClipRect(
                     clipper: _VisorClipper(_vb, g),
                     child: Stack(
                       children: [
@@ -575,7 +641,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         ),
                       ],
                     ),
-                  ),
+                  )),
                 ),
               ),
             ),
@@ -587,6 +653,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               1,
               AgendaView(
                 model: model,
+                controller: _agendaScroll,
                 onOpenFilm: (s) => _openFilmKey(s.filmKey, session: s),
                 bottomPadding: g.navH + 24,
                 onOpenFilters: () {
@@ -595,7 +662,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 },
               ),
             ),
-            _tabView(g, 2, FavoritesView(model: model, onOpenFilm: _openFilmKey, bottomPadding: g.navH + 24)),
+            _tabView(g, 2, FavoritesView(
+                model: model,
+                controller: _favScroll,
+                onOpenFilm: _openFilmKey,
+                bottomPadding: g.navH + 24,
+              )),
           ] else
             Positioned(
               top: g.headerBottom,
@@ -732,13 +804,34 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             AnimatedBuilder(
               animation: Listenable.merge([_vb, _navT]),
               builder: (context, child) =>
-                  Positioned(top: _vb.value - _Geo.handleH, left: 0, right: 0, height: _Geo.handleH, child: child!),
+                  Positioned(
+                    top: _vb.value - _Geo.handleH,
+                    left: 0,
+                    right: 0,
+                    height: _Geo.handleH + _handleBelow,
+                    child: child!,
+                  ),
               child: _handle(),
             ),
         ],
+        ),
       ),
     );
   }
+
+  /// Entrada de una pestaña: sube un poco al tocarla; al deslizar, llega por su lado.
+  Widget _tabIntro(Widget child) => AnimatedBuilder(
+    animation: _tabIn,
+    builder: (context, child) {
+      final t = Curves2.glide.transform(_tabIn.value);
+      final off = _swipeDir == 0 ? Offset(0, 16 * (1 - t)) : Offset(36.0 * _swipeDir * (1 - t), 0);
+      return Opacity(
+        opacity: t,
+        child: Transform.translate(offset: off, child: child),
+      );
+    },
+    child: child,
+  );
 
   Widget _tabView(_Geo g, int index, Widget child) {
     final on = model.tab == index;
@@ -751,21 +844,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         offstage: !on,
         child: TickerMode(
           enabled: on,
-          child: AnimatedBuilder(
-            animation: _tabIn,
-            builder: (context, child) {
-              final t = Curves2.glide.transform(_tabIn.value);
-              return Opacity(
-                opacity: t,
-                child: Transform.translate(offset: Offset(0, 16 * (1 - t)), child: child),
-              );
-            },
-            child: child,
-          ),
+          child: _tabIntro(child),
         ),
       ),
     );
   }
+
+  /// Solo en reposo crece hacia abajo (sobre la barra); con la hoja abierta, no tapa su
+  /// primera fila.
+  double get _handleBelow => _mode == StageMode.rest ? _Geo.handleBelow : 0;
 
   Widget _handle() {
     return Semantics(
@@ -780,7 +867,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         onVerticalDragUpdate: _dragUpdate,
         onVerticalDragEnd: _dragEnd,
         onTap: _handleTap,
-        child: Stack(
+        // La raya y sus rótulos se quedan donde estaban; lo de debajo es solo zona táctil.
+        child: Padding(
+          padding: EdgeInsets.only(bottom: _handleBelow),
+          child: Stack(
           children: [
             // El degradado solo hace falta con la hoja de filtros asomando.
             Positioned.fill(
@@ -851,6 +941,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               ),
             ),
           ],
+          ),
         ),
       ),
     );

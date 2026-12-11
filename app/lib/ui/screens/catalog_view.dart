@@ -6,6 +6,7 @@ import '../app_model.dart';
 import '../format.dart';
 import '../home/film_cell.dart';
 import '../../data/tickets.dart';
+import '../slide_route.dart';
 import '../theme.dart';
 import '../tickets/ticket_add.dart';
 import '../tickets/ticket_screen.dart';
@@ -67,9 +68,18 @@ Future<void> removeTicketWithUndo(BuildContext context, AppModel model, Ticket t
 
 /// Favoritas: las películas guardadas que siguen en cartel, por próximo pase, sin filtros.
 class FavoritesView extends StatelessWidget {
-  const FavoritesView({super.key, required this.model, required this.onOpenFilm, required this.bottomPadding});
+  const FavoritesView({
+    super.key,
+    required this.model,
+    required this.onOpenFilm,
+    required this.bottomPadding,
+    this.controller,
+  });
 
   final AppModel model;
+
+  /// Para subir arriba del todo al volver a tocar la pestaña.
+  final ScrollController? controller;
   final ValueChanged<String> onOpenFilm;
   final double bottomPadding;
 
@@ -80,10 +90,11 @@ class FavoritesView extends StatelessWidget {
     final tickets = [for (final t in model.tickets.all) if (!t.isPast(now)) t];
     final past = [for (final t in model.tickets.all.reversed) if (t.isPast(now)) t];
     void openTicket(Ticket t) => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => TicketScreen(model: model, ticketId: t.id)),
+          SlidePageRoute<void>(builder: (_) => TicketScreen(model: model, ticketId: t.id)),
         );
     return CustomScrollView(
       key: const PageStorageKey('favorites'),
+      controller: controller,
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
         // Mis entradas: «+ Añadir» lee un PDF y busca su pase; también se añaden desde la ficha.

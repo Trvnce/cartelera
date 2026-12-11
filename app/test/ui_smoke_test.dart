@@ -269,6 +269,44 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(FilmCell).hitTestable(), findsWidgets);
 
+      // Volver a tocar la pestaña en la que se está sube arriba del todo.
+      Scrollable listOf(Finder f) =>
+          tester.widget<Scrollable>(find.ancestor(of: f.first, matching: find.byType(Scrollable)).first);
+      await tester.drag(find.byType(FilmCell).hitTestable().first, const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      expect(listOf(find.byType(FilmCell)).controller!.offset, greaterThan(0));
+      await tester.tap(find.text('PELÍCULAS'));
+      await tester.pumpAndSettle();
+      expect(listOf(find.byType(FilmCell)).controller!.offset, 0);
+      expect(find.text('INICIO DEL CARRETE').hitTestable(), findsNothing);
+
+      // Deslizar de lado cambia de pestaña (y en los extremos no hace nada).
+      await tester.fling(find.byType(FilmCell).hitTestable().first, const Offset(-200, 0), 1200);
+      await tester.pumpAndSettle();
+      expect(model.tab, 1);
+      expect(find.byType(AgendaRow).hitTestable(), findsWidgets);
+      await tester.drag(find.byType(AgendaRow).hitTestable().first, const Offset(0, -2500));
+      await tester.pumpAndSettle();
+      expect(listOf(find.byType(AgendaRow)).controller!.offset, greaterThan(0));
+      await tester.tap(find.text('AGENDA'));
+      await tester.pumpAndSettle();
+      expect(listOf(find.byType(AgendaRow)).controller!.offset, 0);
+      await tester.fling(find.byType(AgendaRow).hitTestable().first, const Offset(-200, 0), 1200);
+      await tester.pumpAndSettle();
+      expect(model.tab, 2);
+      await tester.flingFrom(const Offset(200, 400), const Offset(-200, 0), 1200);
+      await tester.pumpAndSettle();
+      expect(model.tab, 2);
+      await tester.flingFrom(const Offset(100, 400), const Offset(200, 0), 1200);
+      await tester.pumpAndSettle();
+      expect(model.tab, 1);
+      // Un movimiento corto y lento de lado no cambia nada.
+      await tester.dragFrom(const Offset(100, 400), const Offset(40, 0));
+      await tester.pumpAndSettle();
+      expect(model.tab, 1);
+      await tester.tap(find.text('PELÍCULAS'));
+      await tester.pumpAndSettle();
+
       // Fuentes.
       await tester.tap(find.byTooltip('Ajustes'));
       await tester.pumpAndSettle();
