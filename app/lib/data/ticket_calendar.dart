@@ -19,9 +19,9 @@ abstract final class TicketCalendar {
   /// de la cartelera, o dos horas si no se sabe) y en la nota la sala y las butacas.
   @visibleForTesting
   static Map<String, Object> event(Ticket t, List<Session> sessions) {
-    int? minutes;
+    int? minutes = t.runtime;
     for (final s in sessions) {
-      if (t.matches(s)) minutes = s.durationMin;
+      if (t.matches(s)) minutes ??= s.durationMin;
     }
     final end = t.start.add(Duration(minutes: minutes ?? 120));
     final notes = [

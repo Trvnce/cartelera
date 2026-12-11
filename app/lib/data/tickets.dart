@@ -67,6 +67,7 @@ class Ticket {
     this.tmdbId,
     this.poster,
     this.year,
+    this.runtime,
   });
 
   final String id;
@@ -102,7 +103,19 @@ class Ticket {
   final String? poster;
   final int? year;
 
-  Ticket copyWith({bool? remind, List<TicketCode>? codes}) => Ticket(
+  /// Lo que dura la película, en minutos (de la cartelera o de TMDB), si se sabe.
+  final int? runtime;
+
+  /// Cuánto se deja la entrada a mano cuando no se sabe lo que dura la película: lo
+  /// normal es llegar, como mucho, media hora tarde.
+  static const defaultRuntime = 90;
+
+  /// Cuándo acaba el pase: la hora de la entrada más lo que dura la película (o hora y media
+  /// si no se sabe). Hasta entonces la entrada está en curso (en la app y en el aviso
+  /// fijo); después pasa a «pasadas».
+  DateTime get end => start.add(Duration(minutes: runtime ?? defaultRuntime));
+
+  Ticket copyWith({bool? remind, List<TicketCode>? codes, int? runtime}) => Ticket(
     id: id,
     filmKey: filmKey,
     title: title,
@@ -120,6 +133,7 @@ class Ticket {
     tmdbId: tmdbId,
     poster: poster,
     year: year,
+    runtime: runtime ?? this.runtime,
   );
 
   bool get isPdf => file.toLowerCase().endsWith('.pdf');
@@ -127,8 +141,8 @@ class Ticket {
   /// Pase de Wallet (.pkpass): el código se pinta a partir de su contenido.
   bool get isPass => file.toLowerCase().endsWith('.pkpass');
 
-  /// La sesión ya ha pasado (con margen: una película larga sigue «en curso»).
-  bool isPast(DateTime now) => now.isAfter(start.add(const Duration(hours: 4)));
+  /// La película ya ha acabado (ver [end]).
+  bool isPast(DateTime now) => !now.isBefore(end);
 
   /// ¿Es la entrada de este pase? Misma película, mismo cine y misma hora.
   bool matches(Session s) =>
@@ -152,6 +166,7 @@ class Ticket {
     if (tmdbId != null) 'tmdb_id': tmdbId,
     if (poster != null) 'poster': poster,
     if (year != null) 'year': year,
+    if (runtime != null) 'runtime': runtime,
   };
 
   factory Ticket.fromJson(Map<String, dynamic> j) => Ticket(
@@ -174,6 +189,7 @@ class Ticket {
     tmdbId: (j['tmdb_id'] as num?)?.toInt(),
     poster: j['poster'] as String?,
     year: (j['year'] as num?)?.toInt(),
+    runtime: (j['runtime'] as num?)?.toInt(),
   );
 }
 
@@ -283,6 +299,7 @@ class TicketStore extends ChangeNotifier {
     int? tmdbId,
     String? poster,
     int? year,
+    int? runtime,
   }) async {
     final f = await _ensureFolder();
     final at = now ?? DateTime.now();
@@ -309,6 +326,7 @@ class TicketStore extends ChangeNotifier {
       tmdbId: tmdbId,
       poster: poster ?? session.poster,
       year: year ?? session.year,
+      runtime: _validRuntime(runtime ?? session.durationMin),
     );
     bool same(Ticket o) => o.filmKey == t.filmKey && o.cinema == t.cinema && o.start == t.start;
     final replaced = [
@@ -330,6 +348,26 @@ class TicketStore extends ChangeNotifier {
 
   /// Activa o quita el aviso de una entrada.
   Future<void> setRemind(String id, bool remind) => _update(id, (t) => t.copyWith(remind: remind));
+
+  /// Apunta lo que dura la película de cada entrada en [runtimes] (id → minutos), para que
+  /// la entrada sepa cuándo acaba aunque el pase ya no esté en la cartelera.
+  Future<void> setRuntimes(Map<String, int> runtimes) async {
+    final changes = {
+      for (final e in runtimes.entries)
+        if (_validRuntime(e.value) case final m? when byId(e.key) != null && byId(e.key)!.runtime != m) e.key: m,
+    };
+    if (changes.isEmpty) return;
+    _all = [
+      for (final t in _all)
+        if (changes[t.id] case final m?) t.copyWith(runtime: m) else t,
+    ];
+    notifyListeners();
+    await _ensureFolder();
+    await _save();
+  }
+
+  /// Una duración creíble (un dato raro de una web no deja la entrada activa días).
+  static int? _validRuntime(int? m) => m != null && m > 0 && m <= 600 ? m : null;
 
   /// Guarda los códigos leídos del archivo de una entrada (vacío: no tiene ninguno).
   Future<void> setCodes(String id, List<TicketCode> codes) => _update(id, (t) => t.copyWith(codes: codes));
