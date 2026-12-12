@@ -1,0 +1,21 @@
+# Prueba temporal: ¿llegan los servidores de GitHub a las webs de los cines?
+name: Prueba lectura desde la nube
+on:
+  push:
+    branches: [claude/project-thread-mvlpwa]
+jobs:
+  leer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -r requirements.txt
+      - name: Código HTTP de cada web
+        run: |
+          for u in $(python -c "from cartelera.run import SOURCES; print(' '.join(v[1] for v in SOURCES.values()))") https://www.ecartelera.com/cines/519,0,1.html https://kinepolis.es/ https://www.reservaentradas.com/; do
+            echo "$(curl -s -o /dev/null -w '%{http_code} %{time_total}s' -A 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36' --max-time 30 "$u") $u"
+          done
+      - name: Lectores completos
+        run: python -m cartelera.run --fresh || true
