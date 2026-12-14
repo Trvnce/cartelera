@@ -1,10 +1,50 @@
+<p align="center">
+  <img src="branding/readme/cabecera.png" alt="Cartelera" width="640">
+</p>
+
 # Cartelera Madrid
 
 Cartelera personal de cine para Madrid, centrada en salas de autor, ciclos, reestrenos y
 pases especiales. Lee la web de cada cine, junta los pases en un formato común, marca lo
-especial y genera una web estática que se abre con doble clic.
+especial y lo enseña en una app para Android (y iPhone) y en una web estática que se abre con doble clic.
 
-## Uso
+## Descargar
+
+<p>
+  <a href="https://play.google.com/store/apps/details?id=io.github.trvnce.cartelera"><img alt="Disponible en Google Play" src="https://play.google.com/intl/en_us/badges/static/images/badges/es_badge_web_generic.png" height="72"></a>
+</p>
+
+- **Android**: en [Google Play](https://play.google.com/store/apps/details?id=io.github.trvnce.cartelera)
+  o con el APK de la [última versión](https://github.com/Trvnce/cartelera/releases/latest). La app avisa
+  cuando hay una nueva.
+- **iPhone**: ver [INSTALAR_EN_IPHONE.md](INSTALAR_EN_IPHONE.md).
+
+## Capturas
+
+<table>
+  <tr>
+    <td><img src="branding/readme/01_peliculas.jpg" alt="Películas" width="240"></td>
+    <td><img src="branding/readme/02_ficha.jpg" alt="Ficha de una película" width="240"></td>
+    <td><img src="branding/readme/03_pases.jpg" alt="Pases por cine" width="240"></td>
+  </tr>
+  <tr>
+    <td align="center">Películas</td>
+    <td align="center">Ficha</td>
+    <td align="center">Pases</td>
+  </tr>
+  <tr>
+    <td><img src="branding/readme/04_agenda.jpg" alt="Agenda" width="240"></td>
+    <td><img src="branding/readme/05_favoritas.jpg" alt="Favoritas" width="240"></td>
+    <td><img src="branding/readme/06_filtros.jpg" alt="Filtros" width="240"></td>
+  </tr>
+  <tr>
+    <td align="center">Agenda</td>
+    <td align="center">Favoritas</td>
+    <td align="center">Filtros</td>
+  </tr>
+</table>
+
+## Uso (lectores en Python y web)
 
 ```bash
 python -m pip install -r requirements.txt
@@ -86,6 +126,3 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 3. Contraste con la agenda abierta del Ayuntamiento (datos.madrid.es, dataset 206974) y con eCartelera.
 4. Ejecución diaria programada (Programador de tareas de Windows o el NAS).
 
-## Icono
-
-Logo «Estrella» (C + estrella de la bandera de Madrid). Todo sale de `branding/gen_icon.py`: `branding/logo.svg`, `branding/play_store_512.png` (icono de la ficha de Play), el icono adaptativo de Android (vector + capa monocroma para iconos temáticos + PNG heredados) y el AppIcon de iOS. Para cambiarlo, edita la geometría del script y ejecuta `python branding/gen_icon.py`; no toques a mano los recursos generados.
