@@ -1,6 +1,6 @@
 # Compila la app de iPhone en un Mac de GitHub y publica el .ipa SIN FIRMAR como
 # descarga (Releases). SideStore/AltStore lo firma con el Apple ID de quien lo instala.
-# Solo se lanza a mano, cuando Daniel lo pide (Actions › iOS › Run workflow). Lanzado
+# Solo se lanza a mano (Actions › iOS › Run workflow). Lanzado
 # desde una etiqueta vX.Y.Z («Use workflow from» › la etiqueta), el .ipa se añade a la
 # Release de esa versión (Cartelera-X.Y.Z.ipa); desde main, sale una Release «ios-N».
 name: iOS
