@@ -6,7 +6,7 @@ import '../theme.dart';
 import 'glyphs.dart';
 
 /// Franja de arriba de la lista: progreso mientras se actualiza y, si no, avisos (error de
-/// la última actualización, datos sin confirmar).
+/// la última actualización, datos sin confirmar). Sin nada de eso no ocupa sitio.
 class StatusStrip extends StatelessWidget {
   const StatusStrip({super.key, required this.model, required this.onOpenSources});
 
@@ -54,7 +54,11 @@ class StatusStrip extends StatelessWidget {
         onTap: onOpenSources,
       );
     } else {
-      child = const SizedBox(key: ValueKey('none'), width: double.infinity);
+      // Sin nada que contar, la franja no existe: nada de una caja vacía que tenga que
+      // encogerse. Antes, si la animación de encoger se quedaba a medias (por ejemplo, con
+      // la app en segundo plano cuando se iba el aviso), quedaba un hueco negro bajo la
+      // cabecera.
+      return const SizedBox.shrink();
     }
     return AnimatedSize(
       duration: const Duration(milliseconds: 200),
