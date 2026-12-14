@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-import 'model.dart';
 import 'tickets.dart';
 
 /// Avisos de las entradas (solo Android, TicketReminder.kt): una hora antes del pase llega
@@ -15,21 +14,13 @@ abstract final class TicketReminders {
   static final bool supported = !kIsWeb && Platform.isAndroid;
 
   /// Lo que se le pasa a Android: las entradas con aviso cuyo pase no ha terminado.
-  /// El final es la duración del pase en la cartelera (o dos horas y media) más un margen.
+  /// El final es el mismo que usa la app para pasarla a «pasadas» ([Ticket.end]).
   @visibleForTesting
-  static List<Map<String, Object>> payload(
-    List<Ticket> tickets,
-    List<Session> sessions,
-    DateTime now,
-  ) {
+  static List<Map<String, Object>> payload(List<Ticket> tickets, DateTime now) {
     final out = <Map<String, Object>>[];
     for (final t in tickets) {
       if (!t.remind) continue;
-      int? minutes;
-      for (final s in sessions) {
-        if (t.matches(s)) minutes = s.durationMin;
-      }
-      final end = t.start.add(Duration(minutes: (minutes ?? 150) + 15));
+      final end = t.end;
       if (!end.isAfter(now)) continue;
       final place = [if (t.cinema.isNotEmpty) t.cinema, ?t.room].join(' · ');
       out.add({
@@ -47,15 +38,11 @@ abstract final class TicketReminders {
   }
 
   /// Programa los avisos de [tickets] y quita los de las entradas que ya no están.
-  static Future<void> sync(
-    List<Ticket> tickets,
-    List<Session> sessions,
-    DateTime now,
-  ) async {
+  static Future<void> sync(List<Ticket> tickets, DateTime now) async {
     if (!supported) return;
     try {
       await _channel.invokeMethod<void>('sync', {
-        'tickets': jsonEncode(payload(tickets, sessions, now)),
+        'tickets': jsonEncode(payload(tickets, now)),
       });
     } catch (_) {
       // Sin avisos la entrada sigue en la app: no es motivo para molestar.

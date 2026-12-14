@@ -163,7 +163,40 @@ class AppModel extends ChangeNotifier {
     _prefs?.setBool(_kTicketCalendar, on);
   }
 
-  void _syncReminders() => unawaited(TicketReminders.sync(tickets.all, upcoming, now));
+  void _syncReminders() {
+    _activeTickets = _countActiveTickets();
+    unawaited(TicketReminders.sync(tickets.all, now));
+  }
+
+  /// Entradas cuyo pase aún no ha acabado. Cuando una acaba (lo mira el reloj de cada
+  /// minuto), se vuelven a mandar los avisos a Android, que quita el fijo.
+  int _activeTickets = 0;
+  int _countActiveTickets() {
+    final n = now;
+    return tickets.all.where((t) => !t.isPast(n)).length;
+  }
+
+  /// Apunta en cada entrada próxima lo que dura su película: la duración del pase en la
+  /// cartelera o, si no, la de TMDB. Así sabe cuándo acaba aunque el pase desaparezca.
+  void _fillTicketRuntimes(List<Session> sessions) {
+    final found = <String, int>{};
+    final n = now;
+    for (final t in tickets.all) {
+      if (t.isPast(n)) continue;
+      int? m;
+      for (final s in sessions) {
+        if (t.matches(s) && s.durationMin != null) m = s.durationMin;
+      }
+      if (m == null && t.runtime != null) continue;
+      m ??= meta.of(t.filmKey)?.runtime;
+      if (m == null && t.tmdbId != null) {
+        final key = meta.filmKeyOfTmdb(t.tmdbId!);
+        if (key != null) m = meta.of(key)?.runtime;
+      }
+      if (m != null && m != t.runtime) found[t.id] = m;
+    }
+    if (found.isNotEmpty) unawaited(tickets.setRuntimes(found));
+  }
 
   /// Pide el permiso de notificaciones para el aviso de una entrada (Android 13+).
   Future<void> askTicketReminders() async {
@@ -467,6 +500,8 @@ class AppModel extends ChangeNotifier {
             ))
               decorate(f),
           ];
+    _fillTicketRuntimes(snap?.sessions ?? const []);
+    if (_countActiveTickets() != _activeTickets) _syncReminders();
     notifyListeners();
   }
 
