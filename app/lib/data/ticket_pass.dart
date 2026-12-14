@@ -50,10 +50,10 @@ class WalletPass {
   /// El cine («Kinépolis Madrid Ciudad de la Imagen»).
   final String? venue;
 
-  /// «Sala 8».
+  /// «Sala 5».
   final String? room;
 
-  /// «Fila 14 · 8, 9 y 10».
+  /// «Fila 6 · 3, 4 y 5».
   final String? seats;
 
   /// Cuántas entradas son (un solo código puede valer para varias).
@@ -257,7 +257,7 @@ WalletPass? readWalletPass(Uint8List bytes) {
       break;
     }
 
-    // Butacas: «Fila/Butaca: 14/08, 14/09…» o «Fila: 7» y «Butaca: 8, 9» por separado.
+    // Butacas: «Fila/Butaca: 6/03, 6/04…» o «Fila: 7» y «Butaca: 8, 9» por separado.
     final byRow = <String, List<int>>{};
     void seat(String row, int n) {
       final l = byRow.putIfAbsent(row, () => []);
