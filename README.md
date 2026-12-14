@@ -6,7 +6,7 @@
 
 Cartelera personal de cine para Madrid, centrada en salas de autor, ciclos, reestrenos y
 pases especiales. Lee la web de cada cine, junta los pases en un formato común, marca lo
-especial y lo enseña en una app para Android (y iPhone) y en una web estática que se abre con doble clic.
+especial y lo enseña en una app para Android y en una web estática que se abre con doble clic.
 
 ## Descargar
 
@@ -14,10 +14,9 @@ especial y lo enseña en una app para Android (y iPhone) y en una web estática 
   <a href="https://play.google.com/store/apps/details?id=io.github.trvnce.cartelera"><img alt="Disponible en Google Play" src="https://play.google.com/intl/en_us/badges/static/images/badges/es_badge_web_generic.png" height="72"></a>
 </p>
 
-- **Android**: en [Google Play](https://play.google.com/store/apps/details?id=io.github.trvnce.cartelera)
-  o con el APK de la [última versión](https://github.com/Trvnce/cartelera/releases/latest). La app avisa
-  cuando hay una nueva.
-- **iPhone**: ver [INSTALAR_EN_IPHONE.md](INSTALAR_EN_IPHONE.md).
+Descárgala en [Google Play](https://play.google.com/store/apps/details?id=io.github.trvnce.cartelera)
+o con el APK de la [última versión](https://github.com/Trvnce/cartelera/releases/latest). La app avisa
+cuando hay una nueva.
 
 ## Capturas
 
