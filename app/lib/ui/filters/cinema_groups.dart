@@ -32,6 +32,7 @@ const _table = <(String, CinemaGroup)>[
   ('embajadores', CinemaGroup.original),
   ('cine paz', CinemaGroup.original),
   ('conde duque', CinemaGroup.original),
+  ('zoco', CinemaGroup.original),
   ('yelmo', CinemaGroup.chains),
   ('cinesa', CinemaGroup.chains),
   ('mk2', CinemaGroup.chains),
@@ -39,6 +40,9 @@ const _table = <(String, CinemaGroup)>[
   ('ocine', CinemaGroup.chains),
   ('callao', CinemaGroup.chains),
   ('capitol', CinemaGroup.chains),
+  ('odeon', CinemaGroup.chains),
+  ('palacio de la prensa', CinemaGroup.chains),
+  ('reston', CinemaGroup.chains),
 ];
 
 CinemaGroup cinemaGroupOf(String cinema) {
