@@ -1,0 +1,4 @@
+{"data":{"movies":{"edges":[
+{"node":{"id":"la-bola-negra","name":"La bola negra","originalName":"La bola negra","length":"159 min","releaseDate":"2026-09-25T06:00","media":[{"code":"poster","type":"image","sizes":{"large":"https://pimcore-content.cinepolis.com/assets/España/Tickets/Movies/LaBolaNegra/Es/720x1022_28.jpg"}}]}},
+{"node":{"id":"vengadores-doomsday","name":"Vengadores: Doomsday","originalName":"Avengers: Doomsday","length":"165 min","releaseDate":"2026-12-17T06:00","media":[{"code":"movie_card","type":"image","sizes":{"large":"https://x/900x900.jpg"}},{"code":"poster","type":"image","sizes":{"large":"https://pimcore-content.cinepolis.com/assets/España/Tickets/Movies/VengadoresDoomsday/Es/720x1022.jpg"}}]}}
+]}}}
