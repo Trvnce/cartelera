@@ -1,0 +1,530 @@
+{
+ "@context": {},
+ "@graph": [
+  {
+   "@id": "https://datos.madrid.es/egob/catalogo/tipo/evento/50403606-quedada-cine-biblioteca-jose-saramago-fantasmas-atacan-al-jefe.json",
+   "@type": "https://datos.madrid.es/egob/kos/actividades/CineActividadesAudiovisuales",
+   "id": "50403606",
+   "title": "'Quedada de cine' Biblioteca José Saramago: Los fantasmas atacan al jefe",
+   "description": "Cine forum en el que se proyectará la comedia 'Los fantasmas atacan al jefe'.  Tras su visionado las psicólogas del CMS de Fuencarral-El Pardo iniciaran un debate entre los asistentes sobre la temática de la película:   Sátira de 'Un cuento de Navidad' de Charles Dickens. La desbordante alegría de las fiestas navideñas hace que Frank Cross sufra alucinaciones fantasmagóricas. Cross, que ha hecho una carrera meteórica desde el puesto más modesto del departamento de envíos de una cadena de TV hasta alcanzar la presidencia, es tacaño, desagradable, ingrato, implacable y con un cruel sentido del humor. Antes de que la Nochebuena termine, recibirá la visita de un desconcertante taxista neoyorquino del pasado, una estrafalaria hada del presente, y un sádico mensajero del futuro. (FILMAFFINITY)   Esta actividad se enmarca en las iniciativas para prevenir la soledad no deseada y organizada por el Centro Municipal de Salud comunitaria Fuencarral-El Pardo, tras cada película se realizará un coloquio.  Entrada libre hasta completar aforo.",
+   "free": 1,
+   "price": "",
+   "dtstart": "2026-12-16 11:00:00.0",
+   "dtend": "2026-12-16 23:59:00.0",
+   "time": "11:00",
+   "excluded-days": "",
+   "uid": "50403606",
+   "link": "http://www.madrid.es/sites/v/index.jsp?vgnextchannel=ca9671ee4a9eb410VgnVCM100000171f5a0aRCRD&vgnextoid=4710641fe1760a10VgnVCM100000891ecb1aRCRD",
+   "event-location": "Biblioteca Pública Municipal José Saramago (Fuencarral-El Pardo)",
+   "references": {
+    "@id": "http://www.madrid.es/sites/v/index.jsp?vgnextchannel=ca9671ee4a9eb410VgnVCM100000171f5a0aRCRD&vgnextoid=c33ae7c0c8290910VgnVCM2000001f4a900aRCRD"
+   },
+   "relation": {
+    "@id": "https://datos.madrid.es/egob/catalogo/tipo/entidadesyorganismos/1790-biblioteca-publica-municipal-jose-saramago-fuencarral-pardo-.json"
+   },
+   "address": {
+    "district": {
+     "@id": "https://datos.madrid.es/egob/kos/Provincia/Madrid/Municipio/Madrid/Distrito/Fuencarral-ElPardo"
+    },
+    "area": {
+     "@id": "https://datos.madrid.es/egob/kos/Provincia/Madrid/Municipio/Madrid/Distrito/Fuencarral-ElPardo/Barrio/ElPilar",
+     "locality": "MADRID",
+     "postal-code": "28029",
+     "street-address": "AVENIDA MONFORTE DE LEMOS 38"
+    }
+   },
+   "location": {
+    "latitude": 40.47860087334554,
+    "longitude": -3.7094408342979954
+   },
+   "organization": {
+    "organization-name": "Biblioteca Pública Municipal José Saramago (Fuencarral-El Pardo)",
+    "accesibility": "1,5,6"
+   }
+  },
+  {
+   "@id": "https://datos.madrid.es/egob/catalogo/tipo/evento/50498899-love-me-tender.json",
+   "@type": "https://datos.madrid.es/egob/kos/actividades/CineActividadesAudiovisuales",
+   "id": "50498899",
+   "title": "Love Me Tender",
+   "description": "La pequeña filmoteca, panorama internacional.  Año: 2025. Duración: 134 minutos. País: Francia. Dirección: Anna Cazenave Cambet. Tras revelar a su exmarido que mantiene relaciones con mujeres, Clémence pierde la custodia de su hijo. A partir de entonces, deberá luchar por su maternidad y por el derecho a vivir libremente.",
+   "free": 1,
+   "price": "",
+   "dtstart": "2026-12-17 19:00:00.0",
+   "dtend": "2026-12-17 23:59:00.0",
+   "time": "19:00",
+   "excluded-days": "",
+   "uid": "50498899",
+   "link": "http://www.madrid.es/sites/v/index.jsp?vgnextchannel=ca9671ee4a9eb410VgnVCM100000171f5a0aRCRD&vgnextoid=148489105ec12a10VgnVCM100000891ecb1aRCRD",
+   "event-location": "Centro Sociocultural Alberto Sánchez (Puente de Vallecas)",
+   "references": {
+    "@id": "http://www.madrid.es/sites/v/index.jsp?vgnextchannel=ca9671ee4a9eb410VgnVCM100000171f5a0aRCRD&vgnextoid=1bae970dbb1fc610VgnVCM2000001f4a900aRCRD"
+   },
+   "relation": {
+    "@id": "https://datos.madrid.es/egob/catalogo/tipo/entidadesyorganismos/1936-centro-sociocultural-alberto-sanchez-puente-vallecas-.json"
+   },
+   "address": {
+    "district": {
+     "@id": "https://datos.madrid.es/egob/kos/Provincia/Madrid/Municipio/Madrid/Distrito/PuenteDeVallecas"
+    },
+    "area": {
+     "@id": "https://datos.madrid.es/egob/kos/Provincia/Madrid/Municipio/Madrid/Distrito/PuenteDeVallecas/Barrio/Numancia",
+     "locality": "MADRID",
+     "postal-code": "28038",
+     "street-address": "CALLE RISCO DE PELOCHE 14"
+    }
+   },
+   "location": {
+    "latitude": 40.393619022093546,
+    "longitude": -3.6556016835101834
+   },
+   "organization": {
+    "organization-name": "Centro Sociocultural Alberto Sánchez (Puente de Vallecas)",
+    "accesibility": "1"
+   }
+  },
+  {
+   "@id": "https://datos.madrid.es/egob/catalogo/tipo/evento/50429753-cineclub-buenavista.json",
+   "@type": "https://datos.madrid.es/egob/kos/actividades/CineActividadesAudiovisuales",
+   "id": "50429753",
+   "title": "Cineclub Buenavista",
+   "description": "",
+   "free": 1,
+   "price": "",
+   "dtstart": "2026-10-01 18:00:00.0",
+   "dtend": "2027-06-24 23:59:00.0",
+   "time": "18:00",
+   "excluded-days": "",
+   "recurrence": {
+    "days": "TH",
+    "frequency": "WEEKLY",
+    "interval": 1
+   },
+   "uid": "50429753",
+   "link": "http://www.madrid.es/sites/v/index.jsp?vgnextchannel=ca9671ee4a9eb410VgnVCM100000171f5a0aRCRD&vgnextoid=9c59cabd119c0a10VgnVCM100000891ecb1aRCRD",
+   "event-location": "Biblioteca Pública Municipal David Gistau (Salamanca)",
+   "references": {
+    "@id": "http://www.madrid.es/sites/v/index.jsp?vgnextchannel=ca9671ee4a9eb410VgnVCM100000171f5a0aRCRD&vgnextoid=14ca5a7e409c0a10VgnVCM100000891ecb1aRCRD"
+   },
+   "relation": {
+    "@id": "https://datos.madrid.es/egob/catalogo/tipo/entidadesyorganismos/1762-biblioteca-publica-municipal-david-gistau-salamanca-.json"
+   },
+   "address": {
+    "district": {
+     "@id": "https://datos.madrid.es/egob/kos/Provincia/Madrid/Municipio/Madrid/Distrito/Salamanca"
+    },
+    "area": {
+     "@id": "https://datos.madrid.es/egob/kos/Provincia/Madrid/Municipio/Madrid/Distrito/Salamanca/Barrio/Guindalera",
+     "locality": "MADRID",
+     "postal-code": "28028",
+     "street-address": "AVENIDA TOREROS 5"
+    }
+   },
+   "location": {
+    "latitude": 40.43199309720514,
+    "longitude": -3.670929243543714
+   },
+   "organization": {
+    "organization-name": "Biblioteca Pública Municipal David Gistau (Salamanca)",
+    "accesibility": "1,6"
+   }
+  },
+  {
+   "@id": "https://datos.madrid.es/egob/catalogo/tipo/evento/50382721-curso-anual-ficcion-sonora-proyectos.json",
+   "@type": "https://datos.madrid.es/egob/kos/actividades/CineActividadesAudiovisuales",
+   "id": "50382721",
+   "title": "Curso anual de Ficción Sonora: Proyectos",
+   "description": "Se trata de un curso anual distribuido en tres trimestres. En él se tratarán todos los roles necesarios para poner en marcha una ficción sonora, ya sea con el objetivo de ser escuchada en directo o a través de auriculares. Haremos grupos, distribuiremos tareas y crearemos desde 0 ficciones sonoras. Además, durante el último trimestre montaremos un espectáculo que se pondrá sobre el escenario del auditorio de la Casa del Lector a final de curso.  Imparte: Aránzazu San Ginés.  Sesiones: 1, 8, 15, 22 y 29 de octubre, 5, 12, 19 y 26 de noviembre y 3, 10 y 17 de diciembre de 2026.",
+   "free": 0,
+   "price": "Matrícula: 150 euros el trimestre (más gastos de gestión). Sólo se devolverá el importe de la entrada en caso de que la organización cancele la actividad.",
+   "dtstart": "2026-10-01 00:00:00.0",
+   "dtend": "2026-12-17 23:59:00.0",
+   "time": "",
+   "excluded-days": "",
+   "recurrence": {
+    "days": "MO,TU,WE,TH,FR,SA,SU",
+    "frequency": "WEEKLY",
+    "interval": 1
+   },
+   "uid": "50382721",
+   "link": "http://www.madrid.es/sites/v/index.jsp?vgnextchannel=ca9671ee4a9eb410VgnVCM100000171f5a0aRCRD&vgnextoid=64e2ea4110e10a10VgnVCM200000f921e388RCRD",
+   "event-location": "Matadero Madrid",
+   "references": {
+    "@id": "http://www.madrid.es/sites/v/index.jsp?vgnextchannel=ca9671ee4a9eb410VgnVCM100000171f5a0aRCRD&vgnextoid=bd43ea4110e10a10VgnVCM200000f921e388RCRD"
+   },
+   "relation": {
+    "@id": "https://datos.madrid.es/egob/catalogo/tipo/entidadesyorganismos/4684678-matadero-madrid.json"
+   },
+   "address": {
+    "district": {
+     "@id": "https://datos.madrid.es/egob/kos/Provincia/Madrid/Municipio/Madrid/Distrito/Arganzuela"
+    },
+    "area": {
+     "@id": "https://datos.madrid.es/egob/kos/Provincia/Madrid/Municipio/Madrid/Distrito/Arganzuela/Barrio/Chopera",
+     "locality": "MADRID",
+     "postal-code": "28045",
+     "street-address": "PLAZA LEGAZPI 8"
+    }
+   },
+   "location": {
+    "latitude": 40.39130985242181,
+    "longitude": -3.6958028442054074
+   },
+   "organization": {
+    "organization-name": "Matadero Madrid",
+    "accesibility": "1"
+   }
+  },
+  {
+   "@id": "https://datos.madrid.es/egob/catalogo/tipo/evento/50495020-taller-lectura-cosmos-carl-sagan.json",
+   "@type": "https://datos.madrid.es/egob/kos/actividades/CineActividadesAudiovisuales",
+   "id": "50495020",
+   "title": "Taller de lectura: Cosmos, de Carl Sagan",
+   "description": "DURACIÓN: 90 minutos PÚBLICO: General Entrada libre hasta completar aforo    ENCUENTRO DE LITERATURA, CIENCIA Y MAGIA     A partir de Cosmos, de Carl Sagan, conversaremos sobre ciencia, literatura y magia. La lectura nos llevará de las primeras miradas al cielo a las preguntas que todavía nos plantea el universo. Carl Sagan, astrónomo y divulgador, hizo de Cosmos un viaje por la historia del universo y por nuestra manera de comprenderlo.     Óscar Santos Payán  ·  Ponente     Director y presentador del programa radiofónico BIG BANG, arte y ciencia (Radio Intercontinental), director de programación cultural, artística y científica de la Fundación Internacional Faro de Alejandría, poeta y narrador.    Con el acompañamiento sorpresa del mago de Versus Ciencia.",
+   "free": 1,
+   "price": "",
+   "dtstart": "2026-12-15 17:00:00.0",
+   "dtend": "2026-12-15 23:59:00.0",
+   "time": "17:00",
+   "excluded-days": "",
+   "audience": "PoblaciónGeneral",
+   "uid": "50495020",
+   "link": "http://www.madrid.es/sites/v/index.jsp?vgnextchannel=ca9671ee4a9eb410VgnVCM100000171f5a0aRCRD&vgnextoid=d7e31c699bd02a10VgnVCM100000891ecb1aRCRD",
+   "event-location": "Colegio Público Isaac Albéniz",
+   "references": {
+    "@id": "http://www.madrid.es/sites/v/index.jsp?vgnextchannel=ca9671ee4a9eb410VgnVCM100000171f5a0aRCRD&vgnextoid=af4bb83a63de0a10VgnVCM100000891ecb1aRCRD"
+   },
+   "relation": {
+    "@id": "https://datos.madrid.es/egob/catalogo/tipo/entidadesyorganismos/5184-colegio-publico-isaac-albeniz.json"
+   },
+   "address": {
+    "district": {
+     "@id": "https://datos.madrid.es/egob/kos/Provincia/Madrid/Municipio/Madrid/Distrito/Chamartin"
+    },
+    "area": {
+     "@id": "https://datos.madrid.es/egob/kos/Provincia/Madrid/Municipio/Madrid/Distrito/Chamartin/Barrio/NuevaEspana",
+     "locality": "MADRID",
+     "postal-code": "28016",
+     "street-address": "CALLE DRACENA 29"
+    }
+   },
+   "location": {
+    "latitude": 40.46422875441015,
+    "longitude": -3.6691267410574406
+   },
+   "organization": {
+    "organization-name": "Colegio Público Isaac Albéniz",
+    "accesibility": "0"
+   }
+  },
+  {
+   "@id": "https://datos.madrid.es/egob/catalogo/tipo/evento/50494935-ciclo-cine-bailar-muerte.json",
+   "@type": "https://datos.madrid.es/egob/kos/actividades/CineActividadesAudiovisuales",
+   "id": "50494935",
+   "title": "Ciclo de cine. Bailar la muerte",
+   "description": "XVII Edición Encuentros con el Cine Español  Un viaje cinematográfico que recupera las imágenes, los cuerpos y las voces de quienes vivieron el flamenco a ambos lados de una frontera que dividió España durante cuarenta años.  Con la presencia de Luis Parés, Director de la película.",
+   "free": 1,
+   "price": "",
+   "dtstart": "2026-12-18 19:00:00.0",
+   "dtend": "2026-12-18 23:59:00.0",
+   "time": "19:00",
+   "excluded-days": "",
+   "uid": "50494935",
+   "link": "http://www.madrid.es/sites/v/index.jsp?vgnextchannel=ca9671ee4a9eb410VgnVCM100000171f5a0aRCRD&vgnextoid=a0093fb95ad02a10VgnVCM200000f921e388RCRD",
+   "event-location": "Centro Cultural Buero Vallejo (San Blas - Canillejas)",
+   "references": {
+    "@id": "http://www.madrid.es/sites/v/index.jsp?vgnextchannel=ca9671ee4a9eb410VgnVCM100000171f5a0aRCRD&vgnextoid=da1970db6da41910VgnVCM2000001f4a900aRCRD"
+   },
+   "relation": {
+    "@id": "https://datos.madrid.es/egob/catalogo/tipo/entidadesyorganismos/1943-centro-cultural-buero-vallejo-san-blas-canillejas-.json"
+   },
+   "address": {
+    "district": {
+     "@id": "https://datos.madrid.es/egob/kos/Provincia/Madrid/Municipio/Madrid/Distrito/SanBlas-Canillejas"
+    },
+    "area": {
+     "@id": "https://datos.madrid.es/egob/kos/Provincia/Madrid/Municipio/Madrid/Distrito/SanBlas-Canillejas/Barrio/Canillejas",
+     "locality": "MADRID",
+     "postal-code": "28022",
+     "street-address": "CALLE BOLTAÑA 27"
+    }
+   },
+   "location": {
+    "latitude": 40.44477474902185,
+    "longitude": -3.6129105844633775
+   },
+   "organization": {
+    "organization-name": "Centro Cultural Buero Vallejo (San Blas - Canillejas)",
+    "accesibility": "1"
+   }
+  },
+  {
+   "@id": "https://datos.madrid.es/egob/catalogo/tipo/evento/50496704-pelicula-baile-1959-.json",
+   "@type": "https://datos.madrid.es/egob/kos/actividades/CineActividadesAudiovisuales",
+   "id": "50496704",
+   "title": "Película. El baile (1959)",
+   "description": "Lugar:Auditorio Nuevas Dependencias  CICLO LA VIDA EN UN HILO. FILMOGRAFÍA SELECTA DE EDGAR NEVILLE.  Pedro y Julián, dos entomólogos enamorados de la misma mujer, Adela, comparten durante décadas una amistad hecha de amor, ironía y renuncias. Neville lleva a la pantalla su mayor éxito teatral, una delicada comedia sobre el paso del tiempo con Conchita Montes y Alberto Closas.",
+   "free": 1,
+   "price": "",
+   "dtstart": "2026-12-16 19:00:00.0",
+   "dtend": "2026-12-16 23:59:00.0",
+   "time": "19:00",
+   "excluded-days": "",
+   "uid": "50496704",
+   "link": "http://www.madrid.es/sites/v/index.jsp?vgnextchannel=ca9671ee4a9eb410VgnVCM100000171f5a0aRCRD&vgnextoid=7f40c4fdbc212a10VgnVCM200000f921e388RCRD",
+   "event-location": "Centro Cultural Casa del Reloj (Arganzuela)",
+   "references": {
+    "@id": "http://www.madrid.es/sites/v/index.jsp?vgnextchannel=ca9671ee4a9eb410VgnVCM100000171f5a0aRCRD&vgnextoid=b8ce2420dc891910VgnVCM1000001d4a900aRCRD"
+   },
+   "relation": {
+    "@id": "https://datos.madrid.es/egob/catalogo/tipo/entidadesyorganismos/1925-centro-cultural-casa-reloj-arganzuela-.json"
+   },
+   "address": {
+    "district": {
+     "@id": "https://datos.madrid.es/egob/kos/Provincia/Madrid/Municipio/Madrid/Distrito/Arganzuela"
+    },
+    "area": {
+     "@id": "https://datos.madrid.es/egob/kos/Provincia/Madrid/Municipio/Madrid/Distrito/Arganzuela/Barrio/Chopera",
+     "locality": "MADRID",
+     "postal-code": "28045",
+     "street-address": "PASEO CHOPERA 6"
+    }
+   },
+   "location": {
+    "latitude": 40.39466755008527,
+    "longitude": -3.700396761468562
+   },
+   "organization": {
+    "organization-name": "Centro Cultural Casa del Reloj (Arganzuela)",
+    "accesibility": "1"
+   }
+  },
+  {
+   "@id": "https://datos.madrid.es/egob/catalogo/tipo/evento/50516080-cine-navidad-origen-guardianes-.json",
+   "@type": "https://datos.madrid.es/egob/kos/actividades/CineActividadesAudiovisuales",
+   "id": "50516080",
+   "title": "Cine en Navidad 'El origen de los guardianes'",
+   "description": "",
+   "free": 1,
+   "price": "",
+   "dtstart": "2027-01-04 12:00:00.0",
+   "dtend": "2027-01-04 23:59:00.0",
+   "time": "12:00",
+   "excluded-days": "",
+   "audience": "Niños",
+   "uid": "50516080",
+   "link": "http://www.madrid.es/sites/v/index.jsp?vgnextchannel=ca9671ee4a9eb410VgnVCM100000171f5a0aRCRD&vgnextoid=fc84316697972a10VgnVCM100000891ecb1aRCRD",
+   "event-location": "Biblioteca Pública Municipal Francisco Ayala (Vicálvaro)",
+   "references": {
+    "@id": ""
+   },
+   "relation": {
+    "@id": "https://datos.madrid.es/egob/catalogo/tipo/entidadesyorganismos/167128-biblioteca-publica-municipal-francisco-ayala-vicalvaro-.json"
+   },
+   "address": {
+    "district": {
+     "@id": "https://datos.madrid.es/egob/kos/Provincia/Madrid/Municipio/Madrid/Distrito/Vicalvaro"
+    },
+    "area": {
+     "@id": "https://datos.madrid.es/egob/kos/Provincia/Madrid/Municipio/Madrid/Distrito/Vicalvaro/Barrio/Valdebernardo",
+     "locality": "MADRID",
+     "postal-code": "28032",
+     "street-address": "BULEVAR INDALECIO PRIETO 21"
+    }
+   },
+   "location": {
+    "latitude": 40.39982891410407,
+    "longitude": -3.621281890570377
+   },
+   "organization": {
+    "organization-name": "Biblioteca Pública Municipal Francisco Ayala (Vicálvaro)",
+    "accesibility": "1,6"
+   }
+  },
+  {
+   "@id": "https://datos.madrid.es/egob/catalogo/tipo/evento/50482879-cineforum-isabel-sanchez-ex-machina-.json",
+   "@type": "https://datos.madrid.es/egob/kos/actividades/CineActividadesAudiovisuales",
+   "id": "50482879",
+   "title": "Cinefórum Isabel Sánchez: 'Ex Machina'",
+   "description": "",
+   "free": 1,
+   "price": "",
+   "dtstart": "2026-12-18 18:00:00.0",
+   "dtend": "2026-12-18 23:59:00.0",
+   "time": "18:00",
+   "excluded-days": "",
+   "uid": "50482879",
+   "link": "http://www.madrid.es/sites/v/index.jsp?vgnextchannel=ca9671ee4a9eb410VgnVCM100000171f5a0aRCRD&vgnextoid=598b0ff6125c1a10VgnVCM100000891ecb1aRCRD",
+   "event-location": "Biblioteca Pública Municipal Mario Vargas Llosa (Centro)",
+   "references": {
+    "@id": "http://www.madrid.es/sites/v/index.jsp?vgnextchannel=ca9671ee4a9eb410VgnVCM100000171f5a0aRCRD&vgnextoid=56387fed23939910VgnVCM200000f921e388RCRD"
+   },
+   "relation": {
+    "@id": "https://datos.madrid.es/egob/catalogo/tipo/entidadesyorganismos/7697128-biblioteca-publica-municipal-mario-vargas-llosa-centro-.json"
+   },
+   "address": {
+    "district": {
+     "@id": "https://datos.madrid.es/egob/kos/Provincia/Madrid/Municipio/Madrid/Distrito/Centro"
+    },
+    "area": {
+     "@id": "https://datos.madrid.es/egob/kos/Provincia/Madrid/Municipio/Madrid/Distrito/Centro/Barrio/Justicia",
+     "locality": "MADRID",
+     "postal-code": "28004",
+     "street-address": "CALLE BARCELO 4"
+    }
+   },
+   "location": {
+    "latitude": 40.426642215368176,
+    "longitude": -3.699722994908341
+   },
+   "organization": {
+    "organization-name": "Biblioteca Pública Municipal Mario Vargas Llosa (Centro)",
+    "accesibility": "1,6"
+   }
+  },
+  {
+   "@id": "https://datos.madrid.es/egob/catalogo/tipo/evento/50499421-entrega-premios-xviii-edicion-certamen-literario-leopoldo-luis.json",
+   "@type": "https://datos.madrid.es/egob/kos/actividades/CineActividadesAudiovisuales",
+   "id": "50499421",
+   "title": "Entrega de premios de la XVIII Edición del Certamen Literario Leopoldo de Luis",
+   "description": "",
+   "free": 1,
+   "price": "",
+   "dtstart": "2026-12-16 19:00:00.0",
+   "dtend": "2026-12-16 23:59:00.0",
+   "time": "19:00",
+   "excluded-days": "",
+   "uid": "50499421",
+   "link": "http://www.madrid.es/sites/v/index.jsp?vgnextchannel=ca9671ee4a9eb410VgnVCM100000171f5a0aRCRD&vgnextoid=9c596be978b22a10VgnVCM200000f921e388RCRD",
+   "event-location": "Junta Municipal del Distrito de Tetuán",
+   "references": {
+    "@id": "http://www.madrid.es/sites/v/index.jsp?vgnextchannel=ca9671ee4a9eb410VgnVCM100000171f5a0aRCRD&vgnextoid=944d5d5d23781a10VgnVCM200000f921e388RCRD"
+   },
+   "relation": {
+    "@id": "https://datos.madrid.es/egob/catalogo/tipo/entidadesyorganismos/12734995-junta-municipal-distrito-tetuan.json"
+   },
+   "address": {
+    "district": {
+     "@id": "https://datos.madrid.es/egob/kos/Provincia/Madrid/Municipio/Madrid/Distrito/Tetuan"
+    },
+    "area": {
+     "@id": "https://datos.madrid.es/egob/kos/Provincia/Madrid/Municipio/Madrid/Distrito/Tetuan/Barrio/Almenara",
+     "locality": "MADRID",
+     "postal-code": "28020",
+     "street-address": "CALLE BRAVO MURILLO 357"
+    }
+   },
+   "location": {
+    "latitude": 40.46512470562675,
+    "longitude": -3.693686385782941
+   },
+   "organization": {
+    "organization-name": "Junta Municipal del Distrito de Tetuán",
+    "accesibility": "1"
+   }
+  },
+  {
+   "@id": "https://datos.madrid.es/egob/catalogo/tipo/evento/50495026-cine-infantil-iron-boy.json",
+   "@type": "https://datos.madrid.es/egob/kos/actividades/CineActividadesAudiovisuales",
+   "id": "50495026",
+   "title": "Cine infantil. Iron boy",
+   "description": "Director: Louis Clichy. Recomendada a partir de 7 años. Las sesiones estarán presentadas y moderadas por Luis Miguel Rodríguez y Miguel Ángel Rodríguez.",
+   "free": 1,
+   "price": "",
+   "dtstart": "2026-12-19 12:00:00.0",
+   "dtend": "2026-12-19 23:59:00.0",
+   "time": "12:00",
+   "excluded-days": "",
+   "audience": "Niños",
+   "uid": "50495026",
+   "link": "http://www.madrid.es/sites/v/index.jsp?vgnextchannel=ca9671ee4a9eb410VgnVCM100000171f5a0aRCRD&vgnextoid=e718b586cdd02a10VgnVCM200000f921e388RCRD",
+   "event-location": "Centro Cultural Buero Vallejo (San Blas - Canillejas)",
+   "references": {
+    "@id": "http://www.madrid.es/sites/v/index.jsp?vgnextchannel=ca9671ee4a9eb410VgnVCM100000171f5a0aRCRD&vgnextoid=da1970db6da41910VgnVCM2000001f4a900aRCRD"
+   },
+   "relation": {
+    "@id": "https://datos.madrid.es/egob/catalogo/tipo/entidadesyorganismos/1943-centro-cultural-buero-vallejo-san-blas-canillejas-.json"
+   },
+   "address": {
+    "district": {
+     "@id": "https://datos.madrid.es/egob/kos/Provincia/Madrid/Municipio/Madrid/Distrito/SanBlas-Canillejas"
+    },
+    "area": {
+     "@id": "https://datos.madrid.es/egob/kos/Provincia/Madrid/Municipio/Madrid/Distrito/SanBlas-Canillejas/Barrio/Canillejas",
+     "locality": "MADRID",
+     "postal-code": "28022",
+     "street-address": "CALLE BOLTAÑA 27"
+    }
+   },
+   "location": {
+    "latitude": 40.44477474902185,
+    "longitude": -3.6129105844633775
+   },
+   "organization": {
+    "organization-name": "Centro Cultural Buero Vallejo (San Blas - Canillejas)",
+    "accesibility": "1"
+   }
+  },
+  {
+   "@id": "https://datos.madrid.es/egob/catalogo/tipo/evento/50493315-ciclo-3-3-cine-arantxa-echevarria-familia-perfecta.json",
+   "@type": "https://datos.madrid.es/egob/kos/actividades/CineActividadesAudiovisuales",
+   "id": "50493315",
+   "title": "Ciclo 3/3 de cine Arantxa Echevarría. La familia perfecta",
+   "description": "Arantxa Echevarría. Duración: 110 minutos. A partir de 7 años. Lucía cree llevar una vida modélica y tenerlo todo bajo control. Desde que se casó, volcó todos sus esfuerzos en el cuidado de su familia ideal. Pero todo comienza a derrumbarse cuando aparece Sara, la novia de su hijo, una joven libre y deslenguada que pertenece a una familia política muy diferente de la que Lucía siempre había imaginado para él. A partir de ese momento, Lucía descubrirá que la familia perfecta no era exactamente lo que ella pensaba.",
+   "free": 1,
+   "price": "",
+   "dtstart": "2026-12-23 18:30:00.0",
+   "dtend": "2026-12-23 23:59:00.0",
+   "time": "18:30",
+   "excluded-days": "",
+   "uid": "50493315",
+   "link": "http://www.madrid.es/sites/v/index.jsp?vgnextchannel=ca9671ee4a9eb410VgnVCM100000171f5a0aRCRD&vgnextoid=4a2e87ab39c02a10VgnVCM100000891ecb1aRCRD",
+   "event-location": "Centro Sociocultural Francisco Fatou (Villa de Vallecas)",
+   "references": {
+    "@id": "http://www.madrid.es/sites/v/index.jsp?vgnextchannel=ca9671ee4a9eb410VgnVCM100000171f5a0aRCRD&vgnextoid=c70fe07d5bf61910VgnVCM1000001d4a900aRCRD"
+   },
+   "relation": {
+    "@id": "https://datos.madrid.es/egob/catalogo/tipo/entidadesyorganismos/1944-centro-sociocultural-francisco-fatou-villa-vallecas-.json"
+   },
+   "address": {
+    "district": {
+     "@id": "https://datos.madrid.es/egob/kos/Provincia/Madrid/Municipio/Madrid/Distrito/VillaDeVallecas"
+    },
+    "area": {
+     "@id": "https://datos.madrid.es/egob/kos/Provincia/Madrid/Municipio/Madrid/Distrito/VillaDeVallecas/Barrio/CascoHVallecas",
+     "locality": "MADRID",
+     "postal-code": "28031",
+     "street-address": "CALLE MANUEL VELEZ 10"
+    }
+   },
+   "location": {
+    "latitude": 40.37959032098656,
+    "longitude": -3.62310875744905
+   },
+   "organization": {
+    "organization-name": "Centro Sociocultural Francisco Fatou (Villa de Vallecas)",
+    "accesibility": "1"
+   }
+  },
+  {
+   "@id": "https://datos.madrid.es/egob/catalogo/tipo/evento/50486400-actividad-familiar-ding-dong.json",
+   "@type": "https://datos.madrid.es/egob/kos/actividades/TeatroPerformance",
+   "id": "50486400",
+   "title": "Actividad familiar «Ding Dong»",
+   "description": "Actividad familiar «Ding Dong»    Cía. Arte Olimpia    Dos duendes navideños se quedan a cargo del último regalo en el taller secreto de Papá Noel. Uno es organizado y disciplinado; el otro, juguetón y algo torpe. Entre enredos, juegos y destrezas circenses, deberán aprender a trabajar juntos para completar su misión. Un espectáculo familiar lleno de humor y magia que combina clown, acrobacias, malabares y números aéreos, y que nos recuerda que el verdadero regalo de la Navidad está en compartir la alegría.",
+   "free": 1,
+   "price": "",
+   "dtstart": "2026-12-29 18:00:00.0",
+   "dtend": "2026-12-29 23:59:00.0",
+   "time": "18:00",
+   "excluded-days": "",
+   "audience": "Niños",
+   "uid": "50486400",
+   "link": "http://www.madrid.es/sites/v/index.jsp?vgnextchannel=ca9671ee4a9eb410VgnVCM100000171f5a0aRCRD&vgnextoid=e83777364f4d1a10VgnVCM100000891ecb1aRCRD",
+   "event-location": "",
+   "references": {
+    "@id": "http://www.madrid.es/sites/v/index.jsp?vgnextchannel=ca9671ee4a9eb410VgnVCM100000171f5a0aRCRD&vgnextoid=5ea6daba65bc4910VgnVCM1000001d4a900aRCRD"
+   }
+  }
+ ]
+}

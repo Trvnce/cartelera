@@ -25,6 +25,7 @@ const _table = <(String, CinemaGroup)>[
   ('equis', CinemaGroup.arthouse),
   ('casa de america', CinemaGroup.arthouse),
   ('artistic metropol', CinemaGroup.arthouse),
+  ('reina sofia', CinemaGroup.arthouse),
   ('renoir', CinemaGroup.original),
   ('princesa', CinemaGroup.original),
   ('golem', CinemaGroup.original),

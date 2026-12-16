@@ -23,6 +23,7 @@ import 'sources/equis.dart';
 import 'sources/filmoteca.dart';
 import 'sources/golem.dart';
 import 'sources/la_rambla.dart';
+import 'sources/madrid_agenda.dart';
 import 'sources/mk2_palacio.dart';
 import 'sources/ocine.dart';
 import 'sources/odeon.dart';
@@ -30,6 +31,7 @@ import 'sources/palacio_prensa.dart';
 import 'sources/pce.dart';
 import 'sources/pillalas.dart';
 import 'sources/plaza_coslada.dart';
+import 'sources/reina_sofia.dart';
 import 'sources/renoir.dart';
 import 'sources/reservaentradas.dart';
 import 'sources/source.dart';
@@ -40,7 +42,7 @@ import 'sources/verdi.dart';
 final allSources = <Source>[
   filmoteca, cineteca, renoir, golem, embajadores, verdi, cba, academia,
   berlanga, equis, casamerica, pce, artistic, callao, mk2Palacio, capitol, palacioPrensa, condeDuque, zoco,
-  reston, plazaCoslada, laRambla, spazio, ...odeonSources, ...ocineSources, ...ecarteleraSources,
+  reston, plazaCoslada, laRambla, spazio, reinaSofia, madridAgenda, ...odeonSources, ...ocineSources, ...ecarteleraSources,
 ];
 
 /// Lee todas las fuentes desde el móvil. Cada fuente va por su lado (en paralelo) y
