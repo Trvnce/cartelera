@@ -41,18 +41,28 @@ class Net {
 
   /// Una petición fallida no se queda en la caché: si no, reintentarla dentro de la
   /// misma actualización devolvería el mismo error sin volver a preguntar a la web.
-  Future<Uint8List> getBytes(String url) {
-    return _cache.putIfAbsent(url, () => _fetch(url).catchError((Object e, StackTrace st) {
-          _cache.remove(url);
+  ///
+  /// [headers] se añaden a los de siempre (p. ej. `Origin` para una API que solo responde
+  /// a la web del cine). Con [post], la petición es un POST sin cuerpo (Ocine).
+  Future<Uint8List> getBytes(String url, {Map<String, String>? headers, bool post = false}) {
+    final key = post ? 'POST $url' : url;
+    return _cache.putIfAbsent(key, () => _fetch(url, headers: headers, post: post).catchError((Object e, StackTrace st) {
+          _cache.remove(key);
           return Future<Uint8List>.error(e, st);
         }));
   }
 
-  Future<String> getText(String url) async => decode(await getBytes(url));
+  Future<String> getText(String url, {Map<String, String>? headers, bool post = false}) async =>
+      decode(await getBytes(url, headers: headers, post: post));
 
-  Future<dynamic> getJson(String url) async => jsonDecode(await getText(url));
+  Future<dynamic> getJson(String url, {Map<String, String>? headers, bool post = false}) async =>
+      jsonDecode(await getText(url, headers: headers, post: post));
 
-  Future<Uint8List> _fetch(String url) async {
+  /// Envía un formulario (POST con [fields]). Sin caché: cada envío depende del anterior.
+  Future<String> postForm(String url, Map<String, String> fields) async =>
+      decode(await _fetch(url, post: true, body: fields));
+
+  Future<Uint8List> _fetch(String url, {Map<String, String>? headers, bool post = false, Map<String, String>? body}) async {
     final host = Uri.parse(url).host;
     // Encola por web: la siguiente petición al mismo host espera a la anterior + hueco.
     final prev = _hostQueue[host] ?? Future<void>.value();
@@ -60,10 +70,12 @@ class Net {
     _hostQueue[host] = done.future;
     await prev;
     try {
-      final resp = await _client.get(Uri.parse(url), headers: {
+      final h = {
         'Accept-Language': 'es-ES,es;q=0.9',
         'Accept': 'text/html,application/json,application/pdf,*/*',
-      }).timeout(timeout);
+        ...?headers,
+      };
+      final resp = await (post ? _client.post(Uri.parse(url), headers: h, body: body) : _client.get(Uri.parse(url), headers: h)).timeout(timeout);
       if (resp.statusCode >= 400) {
         throw HttpException('HTTP ${resp.statusCode}', uri: Uri.parse(url));
       }

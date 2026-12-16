@@ -3,6 +3,7 @@ import 'package:html/dom.dart';
 import '../model.dart';
 import '../net.dart';
 import '../text.dart';
+import 'reservaentradas.dart';
 import 'source.dart';
 
 /// Cines Callao: /cartelera-de-cine/ es una página hecha a mano (WordPress + Divi): una
@@ -18,8 +19,8 @@ import 'source.dart';
 /// queda para ciclo, versión y ficha, y para las películas que ReservaEntradas aún no tiene.
 const _base = 'https://cinescallao.es';
 const _url = '$_base/cartelera-de-cine/';
-const _re = 'https://www.reservaentradas.com';
-const _reHome = '$_re/cine/madrid/callao/';
+final _reHome = reHome('callao');
+final _reSessions = RegExp(r'/sesiones/madrid/callao/([^/?#]+)/(\d+)');
 const cinemaCallao = 'Cines Callao';
 
 (double, String) callaoPrice(DateTime s, {bool is3d = false}) => is3d
@@ -30,85 +31,14 @@ const cinemaCallao = 'Cines Callao';
         _ => (8.00, 'Viernes, sábado, domingo y festivos'),
       };
 
-/// Un pase leído de ReservaEntradas.
-class CallaoShow {
-  CallaoShow(this.start, this.room, this.format, this.ticketUrl, this.free, this.total);
-  final DateTime start;
-  final String? room;
-  final String format; // «DIGITAL», «3D»…
-  final String? ticketUrl;
-  final int? free; // butacas libres
-  final int? total;
-  bool get is3d => format.toUpperCase().contains('3D');
-}
-
-/// Película de ReservaEntradas con sus pases (solo los de hoy en adelante).
-class CallaoReFilm {
-  CallaoReFilm(this.title, this.durationMin, this.poster, this.shows);
-  final String title;
-  final int? durationMin;
-  final String? poster;
-  final List<CallaoShow> shows;
-}
-
-final _reSessions = RegExp(r'/sesiones/madrid/callao/([^/?#]+)/(\d+)');
+typedef CallaoShow = ReShow;
+typedef CallaoReFilm = ReFilm;
 
 /// Páginas de sesiones de ReservaEntradas enlazadas desde [docs], una por id.
-List<String> callaoSessionPages(List<Document> docs) {
-  final byId = <String, String>{};
-  for (final d in docs) {
-    for (final a in d.querySelectorAll('a[href]')) {
-      final m = _reSessions.firstMatch(a.attributes['href']!);
-      if (m != null) byId.putIfAbsent(m.group(2)!, () => '$_re/sesiones/madrid/callao/${m.group(1)}/${m.group(2)}/');
-    }
-  }
-  return byId.values.toList();
-}
+List<String> callaoSessionPages(List<Document> docs) => reSessionPages('callao', docs);
 
 /// Lee una página de sesiones de ReservaEntradas. [t] es hoy.
-CallaoReFilm? callaoReFilm(Document doc, DateTime t) {
-  final title = txt(doc.querySelector('h2.hidden-xs') ?? doc.querySelector('h2'));
-  if (title.isEmpty) return null;
-  final shows = <CallaoShow>[];
-  final panes = {for (final p in doc.querySelectorAll('div.tab-pane')) p.id: p};
-  for (final a in doc.querySelectorAll('ul.nav-tabs a[data-toggle="tab"]')) {
-    final m = RegExp(r'(\d{1,2})\s*/\s*(\d{1,2})').firstMatch(txt(a));
-    final pane = panes[(a.attributes['href'] ?? '').replaceFirst('#', '')];
-    if (m == null || pane == null) continue;
-    final dd = int.parse(m.group(1)!), mm = int.parse(m.group(2)!);
-    if (mm < 1 || mm > 12 || dd < 1 || dd > 31) continue;
-    final d = DateTime(inferYear(mm, dd, t), mm, dd);
-    if (d.isBefore(t)) continue;
-    var format = '';
-    for (final el in pane.querySelectorAll('p, .session-container')) {
-      if (el.localName == 'p') {
-        format = txt(el);
-        continue;
-      }
-      final link = el.querySelector('a');
-      final hm = RegExp(r'\d{1,2}[:.]\d{2}').firstMatch(txt(link));
-      if (link == null || hm == null) continue;
-      final info = txt(parseHtml(el.attributes['popover-content'] ?? '').body);
-      final room = RegExp(r'Sala:\s*(\S+)').firstMatch(info)?.group(1);
-      final seats = RegExp(r'Plazas disponibles:\s*(\d+)\s*/\s*(\d+)').firstMatch(info);
-      shows.add(CallaoShow(
-        at(d, hm.group(0)!),
-        room == null ? null : 'Sala $room',
-        format,
-        link.attributes['href'],
-        seats == null ? null : int.parse(seats.group(1)!),
-        seats == null ? null : int.parse(seats.group(2)!),
-      ));
-    }
-  }
-  final dur = RegExp(r'(\d{2,3})\s*min\.').firstMatch(txt(doc.body));
-  return CallaoReFilm(
-    tidyTitle(title),
-    dur == null ? null : int.parse(dur.group(1)!),
-    doc.querySelector('meta[property="og:image"]')?.attributes['content'],
-    shows..sort((a, b) => a.start.compareTo(b.start)),
-  );
-}
+CallaoReFilm? callaoReFilm(Document doc, DateTime t) => reFilm(doc, t);
 
 final _day = RegExp(
     r'(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\s*(\d{1,2})\s*/\s*(\d{1,2})((?:[\s,\-–y]*\d{1,2}[:.]\d{2}\s*h?)+)',

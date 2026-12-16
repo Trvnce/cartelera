@@ -76,6 +76,9 @@ Después, abre `web/index.html` en el navegador (no hace falta servidor).
 | `artistic` | Artistic Metropol | API de su calendario WordPress (un evento por pase, sin los privados) | sí | — |
 | `callao` | Cines Callao | horarios de ReservaEntradas (sala, butacas, 3D, compra directa) + /cartelera-de-cine/ y ficha (ciclo, versión, director) | sí | tarifa por día |
 | `mk2palacio` | mk2 Palacio de Hielo | /es/cartelera (una página, ~8 días + eventos sueltos; VOSE marcada) | no | — |
+| `plazacoslada` | Cines Plaza Coslada | tienda sacatuentrada (/es/hoy trae todos los días) + ficha (versión, director) | no | — |
+| `larambla` | Cines La Rambla (Coslada) | venta de Kinetike, día a día (formulario) + ficha (versión) | sí | — |
+| `spazio` | Spazio Cines (Parla) | spaziocines.es, portada + ficha; solo el día en curso | sí | — |
 | `ecartelera` | mk2 Cine Paz, Yelmo Ideal, Cinesa Príncipe Pío, Kinépolis Ciudad de la Imagen, Yelmo Rivas H2O | eCartelera, una página por cine y día | no | tarifa publicada en eCartelera |
 
 Las tarifas calculadas (Renoir, Golem, Círculo, Callao, eCartelera) no conocen festivos ni descuentos personales.

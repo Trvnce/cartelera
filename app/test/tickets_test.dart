@@ -64,6 +64,23 @@ Session _s(
   start: DateTime.now().add(from),
 );
 
+/// Borra la carpeta de la prueba. La pantalla de la entrada lee su archivo de verdad, y esa
+/// lectura solo avanza dejando pasar tiempo real ([WidgetTester.runAsync]) y pintando; hasta
+/// que termina, Windows no deja borrar un archivo abierto.
+Future<void> _deleteWhenFree(WidgetTester tester, Directory dir) async {
+  await tester.pumpWidget(const SizedBox());
+  for (var i = 0; ; i++) {
+    try {
+      dir.deleteSync(recursive: true);
+      return;
+    } on FileSystemException {
+      if (i == 100) rethrow;
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+    }
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -234,7 +251,6 @@ void main() {
       addTearDown(tester.view.reset);
       SharedPreferences.setMockInitialValues({});
       final dir = Directory.systemTemp.createTempSync('tickets');
-      addTearDown(() => dir.deleteSync(recursive: true));
       final mine = _s(
         'Una película con un título larguísimo de verdad',
         const Duration(hours: 3),
@@ -430,6 +446,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('ticket-time')));
       await tester.pumpAndSettle();
       expect(find.byType(TimePickerDialog), findsOneWidget);
+      await _deleteWhenFree(tester, dir);
     });
   }
 

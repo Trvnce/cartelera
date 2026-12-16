@@ -52,6 +52,17 @@ String? detectVersion(List<String?> texts) {
   return null;
 }
 
+/// Versión según la ficha oficial de la copia: idioma hablado («Doblada Castellano»,
+/// «ORIGINAL OTRAS») y subtítulos («Castellano», «SIN SUBTITULOS»). Original en otro idioma
+/// y sin subtítulos no es creíble en una sala comercial: se deja sin versión.
+String? spokenVersion(String? spoken, String? subtitles) {
+  final s = (spoken ?? '').toLowerCase();
+  if (s.contains('doblad')) return 'DOBLADA';
+  if (!s.contains('original')) return null;
+  if (s.contains('castellano') || s.contains('español')) return 'ES';
+  return (subtitles ?? '').toLowerCase().contains('castellano') ? 'VOSE' : null;
+}
+
 /// Quita «(VOSE)», «(V.O.S.E.)», «(DOBLADA AL ESPAÑOL)», «(OCAP)»… del título.
 String stripVersion(String title) => clean(title.replaceAll(
     RegExp(r'\s*[\(\[](v\.?\s?o\.?\s?s?\.?\s?e?\.?|vose|vos|vo|doblada[^)\]]*|ocap|cast|v\.e\.)[\)\]]\s*', caseSensitive: false),
@@ -98,4 +109,21 @@ final _num = RegExp(r'\d+');
 int? firstInt(String? s) {
   final m = _num.firstMatch(s ?? '');
   return m == null ? null : int.parse(m.group(0)!);
+}
+
+/// Hora de Madrid (sin depender de la zona del móvil) de un instante en segundos Unix.
+/// Horario de verano europeo: del último domingo de marzo al último de octubre, a la 01:00 UTC.
+DateTime madridFromEpoch(int seconds) {
+  final u = DateTime.fromMillisecondsSinceEpoch(seconds * 1000, isUtc: true);
+  DateTime lastSunday(int month) {
+    var d = DateTime.utc(u.year, month + 1, 1).subtract(const Duration(days: 1));
+    while (d.weekday != DateTime.sunday) {
+      d = d.subtract(const Duration(days: 1));
+    }
+    return DateTime.utc(d.year, d.month, d.day, 1);
+  }
+
+  final summer = !u.isBefore(lastSunday(3)) && u.isBefore(lastSunday(10));
+  final l = u.add(Duration(hours: summer ? 2 : 1));
+  return DateTime(l.year, l.month, l.day, l.hour, l.minute);
 }
