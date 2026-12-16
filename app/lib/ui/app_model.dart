@@ -430,8 +430,9 @@ class AppModel extends ChangeNotifier {
     if (m != null && m.found) {
       // Con la ficha segura, el póster de TMDB (limpio y a buena resolución), salvo en
       // programas y eventos, cuya imagen del cine lleva la información del pase. Con la
-      // ficha dudosa, solo la del cine. La otra queda de reserva por si no carga.
-      final tmdb = m.confident ? m.posterUrl : null;
+      // ficha dudosa, la del cine; y si el cine no da ninguna (el Ayuntamiento nunca la da),
+      // la de TMDB, que es la de la misma ficha que ya se enseña. La otra queda de reserva.
+      final tmdb = m.confident || f.poster == null ? m.posterUrl : null;
       if (tmdb != null && !f.isEvent) {
         f.posterAlt = f.poster;
         f.poster = tmdb;

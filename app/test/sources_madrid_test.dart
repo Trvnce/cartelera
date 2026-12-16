@@ -312,6 +312,61 @@ void main() {
       expect(got.first.source, 'yelmo:ideal');
     });
 
+    test('preventas: la película que no está «en cartel» se completa con «próximamente»', () {
+      final movies = jsonDecode(fx('yelmo_movies.json')) as Map<String, dynamic>;
+      final board = <String, dynamic>{
+        'data': {
+          'billboardByCinema': {
+            'schedules': [
+              {
+                'cinemaId': 'ideal-madrid',
+                'movieId': 'el-viaje-de-chihiro-ghibli',
+                'dates': [
+                  {
+                    'date': '2026-12-20',
+                    'languages': [
+                      {
+                        'language': 'SUB ESP',
+                        'showtimes': [
+                          {'sessionId': '1', 'datetime': '2026-12-20T18:00:00', 'screen': 'Sala 2', 'format': {'name': '2D'}},
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      };
+      expect(yelmoMissingMovies(movies, board), {'el-viaje-de-chihiro-ghibli'});
+      final soon = <String, dynamic>{
+        'data': {
+          'movies': {
+            'edges': [
+              {
+                'node': {
+                  'id': 'el-viaje-de-chihiro-ghibli',
+                  'name': 'El Viaje de Chihiro ',
+                  'originalName': 'Sen to Chihiro no kamikakushi',
+                  'length': '125 min',
+                  'media': [
+                    {'code': 'poster', 'sizes': {'large': 'https://pimcore-content.cinepolis.com/Chihiro/720x1022.jpg'}},
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      };
+      final all = mergeYelmoMovies(movies, soon);
+      expect(yelmoMissingMovies(all, board), isEmpty);
+      final got = yelmoSessions(all, board, 'yelmo:ideal', 'ideal-madrid', 'Yelmo Ideal', hoy);
+      expect(got.single.title, 'El Viaje de Chihiro');
+      expect(got.single.poster, 'https://pimcore-content.cinepolis.com/Chihiro/720x1022.jpg');
+      expect(got.single.version, 'VOSE');
+    });
+
     test('respuesta sin horarios: error claro', () {
       expect(() => yelmoSessions(const {}, const {'data': null}, 'yelmo:ideal', 'ideal-madrid', 'Yelmo Ideal', hoy), throwsException);
     });

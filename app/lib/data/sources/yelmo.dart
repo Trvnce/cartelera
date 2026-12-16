@@ -49,6 +49,24 @@ String? yelmoVersion(String? language, {required bool sameTitle}) => switch ((la
       _ => null,
     };
 
+List<Map<String, dynamic>> _edges(Map<String, dynamic> movies) =>
+    ((movies['data']?['movies']?['edges']) as List? ?? const []).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
+
+/// Películas con pases en la cartelera del cine que no vienen en la lista de películas.
+Set<String> yelmoMissingMovies(Map<String, dynamic> movies, Map<String, dynamic> billboard) {
+  final known = {for (final e in _edges(movies)) if (e['node'] is Map) '${e['node']['id']}'};
+  final schedules = billboard['data']?['billboardByCinema']?['schedules'];
+  if (schedules is! List) return const {};
+  return {for (final s in schedules.whereType<Map>()) if (!known.contains('${s['movieId']}')) '${s['movieId']}'};
+}
+
+/// Une dos respuestas de películas (en cartel y próximos estrenos).
+Map<String, dynamic> mergeYelmoMovies(Map<String, dynamic> a, Map<String, dynamic> b) => {
+      'data': {
+        'movies': {'edges': [..._edges(a), ..._edges(b)]},
+      },
+    };
+
 /// Pases de un cine a partir de las dos respuestas. [t] es hoy.
 List<Session> yelmoSessions(
     Map<String, dynamic> movies, Map<String, dynamic> billboard, String sourceId, String cinemaId, String cinema, DateTime t) {
@@ -115,6 +133,18 @@ Source _source(String cinemaId, String name) => Source(
         final board = await ask(_billboardQuery,
             {'countryId': 'ES', 'cinemaId': cinemaId, 'timezone': 'Europe/Madrid', 'isAbsoluteExperiencePath': true});
         if (board['errors'] != null) throw Exception('La API de Yelmo ha respondido con error');
+        // Las preventas y los reestrenos (p. ej. «El viaje de Chihiro») tienen pases pero no
+        // están en «now-playing», sino en «coming-soon»: sin esto salían sin cartel y con el
+        // título sacado del identificador.
+        if (yelmoMissingMovies(movies, board).isNotEmpty) {
+          try {
+            final soon = await ask(_moviesQuery,
+                {'countryId': 'ES', 'category': 'coming-soon', 'cinemas': cinemaId, 'limit': 100, 'isAbsoluteMediaPath': true});
+            return yelmoSessions(mergeYelmoMovies(movies, soon), board, _id(cinemaId), cinemaId, name, today());
+          } catch (_) {
+            // Sin la lista de próximos estrenos, esos pases salen igual, sin cartel.
+          }
+        }
         return yelmoSessions(movies, board, _id(cinemaId), cinemaId, name, today());
       },
     );

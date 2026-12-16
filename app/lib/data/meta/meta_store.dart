@@ -223,26 +223,54 @@ class MetaStore extends ChangeNotifier {
       }
 
       // Letterboxd: slug (para cruzar la watchlist por la web) y nota media.
-      final lbPending = [
-        for (final f in films)
-          if (_meta[f.filmKey]?.tmdbId != null &&
-              (_meta[f.filmKey]!.lbCheckedAt == null || now.difference(_meta[f.filmKey]!.lbCheckedAt!) > _lbTtl))
-            f.filmKey,
-      ];
+      // Se pregunta de una en una (Letterboxd no quiere prisas), así que el orden importa:
+      // primero las que nunca se han mirado, por próximo pase; después las que toca
+      // refrescar. Si no, una película nueva con el pase lejos (las del Ayuntamiento, a
+      // meses vista) esperaba tras el repaso semanal de toda la cartelera.
+      final fresh = <String>[], stale = <String>[];
+      for (final f in films) {
+        final m = _meta[f.filmKey];
+        if (m?.tmdbId == null) continue;
+        if (m!.lbCheckedAt == null) {
+          // La misma película con otro título en otro cine ya está mirada: se copia.
+          final twin = _lbTwin(m.tmdbId!);
+          if (twin != null) {
+            _meta[f.filmKey] = m.withLetterboxd(slug: twin.lbSlug, rating: twin.lbRating, at: twin.lbCheckedAt!);
+            _revision++;
+            continue;
+          }
+          fresh.add(f.filmKey);
+        } else if (now.difference(m.lbCheckedAt!) > _lbTtl) {
+          stale.add(f.filmKey);
+        }
+      }
+      final lbPending = [...fresh, ...stale];
       if (lbPending.isNotEmpty) {
         final web = _webFactory();
         try {
           var n = 0;
+          var failures = 0;
+          final done = <int, FilmMeta>{};
           for (final k in lbPending) {
             final m = _meta[k]!;
+            final same = done[m.tmdbId];
+            if (same != null) {
+              _meta[k] = m.withLetterboxd(slug: same.lbSlug, rating: same.lbRating, at: same.lbCheckedAt!);
+              _revision++;
+              continue;
+            }
             try {
               final r = await web.film(m.tmdbId!);
               _meta[k] = m.withLetterboxd(slug: r?.slug, rating: r?.rating, at: DateTime.now());
+              done[m.tmdbId!] = _meta[k]!;
               _revision++;
+              failures = 0;
             } on LetterboxdException catch (e) {
               if (e.status == 403 || e.status == 429) break; // nos frenan: otra vez será
+              if (++failures >= 3) break;
             } catch (_) {
-              break; // sin red
+              // Un corte suelto no para la tanda; tres seguidos, sí (sin red).
+              if (++failures >= 3) break;
             }
             if (++n % 6 == 0) {
               notifyListeners();
@@ -259,6 +287,14 @@ class MetaStore extends ChangeNotifier {
       busy = syncingLetterboxd;
       notifyListeners();
     }
+  }
+
+  /// Otra ficha de la misma película de TMDB ya mirada en Letterboxd, si la hay.
+  FilmMeta? _lbTwin(int tmdbId) {
+    for (final m in _meta.values) {
+      if (m.tmdbId == tmdbId && m.lbCheckedAt != null) return m;
+    }
+    return null;
   }
 
   /// Quita las fichas de películas que ya no están en cartelera desde hace tiempo.
