@@ -62,7 +62,11 @@ class Net {
   Future<String> postForm(String url, Map<String, String> fields) async =>
       decode(await _fetch(url, post: true, body: fields));
 
-  Future<Uint8List> _fetch(String url, {Map<String, String>? headers, bool post = false, Map<String, String>? body}) async {
+  /// POST con un cuerpo JSON (APIs GraphQL). Sin caché, como [postForm].
+  Future<dynamic> postJson(String url, Object body, {Map<String, String>? headers}) async =>
+      jsonDecode(decode(await _fetch(url, post: true, body: jsonEncode(body), headers: {'Content-Type': 'application/json', ...?headers})));
+
+  Future<Uint8List> _fetch(String url, {Map<String, String>? headers, bool post = false, Object? body}) async {
     final host = Uri.parse(url).host;
     // Encola por web: la siguiente petición al mismo host espera a la anterior + hueco.
     final prev = _hostQueue[host] ?? Future<void>.value();
