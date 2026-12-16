@@ -52,6 +52,17 @@ String? detectVersion(List<String?> texts) {
   return null;
 }
 
+/// Versión según la ficha oficial de la copia: idioma hablado («Doblada Castellano»,
+/// «ORIGINAL OTRAS») y subtítulos («Castellano», «SIN SUBTITULOS»). Original en otro idioma
+/// y sin subtítulos no es creíble en una sala comercial: se deja sin versión.
+String? spokenVersion(String? spoken, String? subtitles) {
+  final s = (spoken ?? '').toLowerCase();
+  if (s.contains('doblad')) return 'DOBLADA';
+  if (!s.contains('original')) return null;
+  if (s.contains('castellano') || s.contains('español')) return 'ES';
+  return (subtitles ?? '').toLowerCase().contains('castellano') ? 'VOSE' : null;
+}
+
 /// Quita «(VOSE)», «(V.O.S.E.)», «(DOBLADA AL ESPAÑOL)», «(OCAP)»… del título.
 String stripVersion(String title) => clean(title.replaceAll(
     RegExp(r'\s*[\(\[](v\.?\s?o\.?\s?s?\.?\s?e?\.?|vose|vos|vo|doblada[^)\]]*|ocap|cast|v\.e\.)[\)\]]\s*', caseSensitive: false),

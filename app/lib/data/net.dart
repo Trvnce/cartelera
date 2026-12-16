@@ -58,7 +58,11 @@ class Net {
   Future<dynamic> getJson(String url, {Map<String, String>? headers, bool post = false}) async =>
       jsonDecode(await getText(url, headers: headers, post: post));
 
-  Future<Uint8List> _fetch(String url, {Map<String, String>? headers, bool post = false}) async {
+  /// Envía un formulario (POST con [fields]). Sin caché: cada envío depende del anterior.
+  Future<String> postForm(String url, Map<String, String> fields) async =>
+      decode(await _fetch(url, post: true, body: fields));
+
+  Future<Uint8List> _fetch(String url, {Map<String, String>? headers, bool post = false, Map<String, String>? body}) async {
     final host = Uri.parse(url).host;
     // Encola por web: la siguiente petición al mismo host espera a la anterior + hueco.
     final prev = _hostQueue[host] ?? Future<void>.value();
@@ -71,7 +75,7 @@ class Net {
         'Accept': 'text/html,application/json,application/pdf,*/*',
         ...?headers,
       };
-      final resp = await (post ? _client.post(Uri.parse(url), headers: h) : _client.get(Uri.parse(url), headers: h)).timeout(timeout);
+      final resp = await (post ? _client.post(Uri.parse(url), headers: h, body: body) : _client.get(Uri.parse(url), headers: h)).timeout(timeout);
       if (resp.statusCode >= 400) {
         throw HttpException('HTTP ${resp.statusCode}', uri: Uri.parse(url));
       }

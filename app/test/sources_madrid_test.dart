@@ -4,13 +4,17 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:cartelera/data/engine.dart';
+import 'package:cartelera/data/model.dart';
 import 'package:cartelera/data/sources/capitol.dart';
+import 'package:cartelera/data/sources/la_rambla.dart';
 import 'package:cartelera/data/sources/ocine.dart';
 import 'package:cartelera/data/sources/odeon.dart';
 import 'package:cartelera/data/sources/palacio_prensa.dart';
 import 'package:cartelera/data/sources/pillalas.dart';
+import 'package:cartelera/data/sources/plaza_coslada.dart';
 import 'package:cartelera/data/sources/reservaentradas.dart';
 import 'package:cartelera/data/sources/source.dart';
+import 'package:cartelera/data/sources/spazio.dart';
 import 'package:cartelera/data/text.dart';
 import 'package:cartelera/ui/filters/cinema_groups.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,7 +28,7 @@ void main() {
     expect(ids.toSet().length, ids.length);
     expect(ids, containsAll(['capitol', 'palacioprensa', 'condeduque', 'reston', 'zoco', 'odeon:sambil',
       'odeon:alcala-norte', 'odeon:gran-plaza-2', 'odeon:tres-cantos', 'ocine:xmadrid', 'ocine:caleido', 'ocine:eboli',
-      'ocine:quadernillos']));
+      'ocine:quadernillos', 'plazacoslada', 'larambla', 'spazio']));
   });
 
   test('grupos de cines en los filtros', () {
@@ -33,6 +37,9 @@ void main() {
     expect(cinemaGroupOf('Palacio de la Prensa'), CinemaGroup.chains);
     expect(cinemaGroupOf('Restón Cinema (Valdemoro)'), CinemaGroup.chains);
     expect(cinemaGroupOf('Ocine Plaza Éboli (Pinto)'), CinemaGroup.chains);
+    expect(cinemaGroupOf('Cines La Rambla (Coslada)'), CinemaGroup.chains);
+    expect(cinemaGroupOf('Cines Plaza Coslada'), CinemaGroup.chains);
+    expect(cinemaGroupOf('Spazio Cines (Parla)'), CinemaGroup.chains);
   });
 
   test('hora de Madrid desde segundos Unix (invierno y verano)', () {
@@ -180,6 +187,95 @@ void main() {
       expect(got.first.ticketUrl, 'https://www.pillalas.com/pase/majadahonda/cines-zoco-de-majadahonda/club-kid/1100430/');
       expect(got.first.poster, 'https://media.pillalas.com/imagenes/9cfdd53a.jpg');
       expect(got.first.durationMin, 121);
+    });
+  });
+
+  test('versión según la ficha de la copia', () {
+    expect(spokenVersion('Doblada Castellano', 'Sin Subtítulos'), 'DOBLADA');
+    expect(spokenVersion('ORIGINAL CASTELLANO', 'SIN SUBTITULOS'), 'ES');
+    expect(spokenVersion('Original Otras Lenguas', 'Castellano'), 'VOSE');
+    expect(spokenVersion('Original Catalan', 'Sin Subtítulos'), null);
+    expect(spokenVersion(null, null), null);
+  });
+
+  group('Plaza Coslada', () {
+    final cards = plazaCosladaCards(parseHtml(fx('coslada.html')));
+
+    test('pases de todos los días, sin los «Comprar» ocultos, con datos de la ficha', () {
+      final (card, url) = cards.first;
+      expect(url, 'https://cinesplazacoslada.sacatuentrada.es/es/detalles/yellow-letters-1');
+      final got = plazaCosladaSessions(card, url, plazaCosladaInfo(parseHtml(fx('coslada_film.html'))));
+      expect(got.map((s) => (s.title, s.start, s.version)), [
+        ('Cartas de Estado (Yellow Letters)', DateTime(2026, 12, 17, 17), 'VOSE'),
+        ('Cartas de Estado (Yellow Letters)', DateTime(2026, 12, 17, 18, 30), 'VOSE'),
+        ('Cartas de Estado (Yellow Letters)', DateTime(2026, 12, 17, 20), 'VOSE'),
+      ]);
+      expect((got.first.director, got.first.year, got.first.durationMin), ('Ilker Çatak', 2025, 128));
+      expect(got.first.ticketUrl, startsWith('https://cinesplazacoslada.sacatuentrada.es/es/pelicula/numeradas/yellow-letters-1/'));
+    });
+
+    test('sin ficha, los pases salen igual y el título va sin «(Dolby Atmos)»', () {
+      final got = plazaCosladaSessions(cards.last.$1, null, const {});
+      expect(got.map((s) => (s.title, s.start, s.version)), [
+        ('Noche de paz 2', DateTime(2026, 12, 16, 17, 30), null),
+        ('Noche de paz 2', DateTime(2026, 12, 16, 19, 45), null),
+        ('Noche de paz 2', DateTime(2026, 12, 17, 19, 30), null),
+      ]);
+    });
+  });
+
+  group('La Rambla (Coslada)', () {
+    test('pases del día con sala, versión de la ficha y enlace que abre fuera de la sesión', () {
+      final doc = parseHtml(fx('rambla.html'));
+      expect(ramblaDay(doc), DateTime(2026, 12, 16));
+      final (id, s) = ramblaSessions(doc, {'3834': 'ES'}).single;
+      expect((id, s.title, s.start, s.room, s.version, s.durationMin),
+          ('3834', 'Burundanga', DateTime(2026, 12, 16, 20, 10), 'Sala 5', 'ES', 88));
+      expect(s.ticketUrl, 'https://kinetike.com:83/views/sesionesFuturas.aspx?idPelicula=3834&cine=RAMBLA');
+      expect(s.poster, 'https://kinetike.com:83/Imagenes/peliculas/197424.jpg');
+    });
+
+    test('prefijos del título y espectáculos en directo', () {
+      List<(String, Session)> withTitle(String t) =>
+          ramblaSessions(parseHtml(fx('rambla.html').replaceFirst('alt="BURUNDANGA"', 'alt="$t"')));
+      final vose = withTitle('EN VOSE -- ROSE').single.$2;
+      expect((vose.title, vose.version), ('Rose', 'VOSE'));
+      final tresD = withTitle('EN 3D --- VENGADORES: DOOMSDAY').single.$2;
+      expect(tresD.title, 'Vengadores: Doomsday');
+      expect(tresD.tags, ['3D']);
+      expect(withTitle('EL MUSICAL DE LOS CUENTOS'), isEmpty);
+    });
+
+    test('formulario del día siguiente', () {
+      final (url, fields) = ramblaNextDay(parseHtml(fx('rambla.html')))!;
+      expect(url, startsWith('https://kinetike.com:83/views/peliculas.aspx?s='));
+      expect(fields['__VIEWSTATE'], 'abc/+=');
+      expect(fields, containsPair('imgSiguiente.x', '5'));
+    });
+  });
+
+  group('Spazio', () {
+    test('solo las fichas en cartelera, no las de «Próximamente»', () {
+      expect(spazioFilmPages(parseHtml(fx('spazio.html'))),
+          ['https://www.spaziocines.es/e/spazio-cines/ahora-los-suegros-son-ellos/158/95826']);
+    });
+
+    test('pases con sala, también varias horas en una línea', () {
+      final html = fx('spazio_film.html').replaceFirst('Sala 1: 19:45', 'Sala 1: 19:45 y 21:45');
+      final got = spazioSessions(parseHtml(html), 'https://x/', hoy);
+      expect(got.map((s) => (s.title, s.start, s.room, s.durationMin)), [
+        ('Ahora los suegros son ellos', DateTime(2026, 12, 16, 18), 'Sala 5', 105),
+        ('Ahora los suegros son ellos', DateTime(2026, 12, 16, 19, 45), 'Sala 1', 105),
+        ('Ahora los suegros son ellos', DateTime(2026, 12, 16, 21, 45), 'Sala 1', 105),
+      ]);
+    });
+
+    test('una tilde cortada en la sinopsis no pierde los pases', () {
+      final bytes = utf8.encode(fx('spazio_film.html'));
+      final i = bytes.indexOf(0xC3);
+      final broken = [...bytes.sublist(0, i + 1), 0x2E, ...bytes.sublist(i + 2)];
+      expect(() => utf8.decode(broken), throwsFormatException);
+      expect(spazioSessions(spazioPage(broken), 'https://x/', hoy), hasLength(2));
     });
   });
 }
