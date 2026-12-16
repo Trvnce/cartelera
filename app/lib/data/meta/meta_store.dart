@@ -27,17 +27,26 @@ class MetaStore extends ChangeNotifier {
     LetterboxdWeb Function()? web,
     Future<Directory> Function()? dir,
     Future<bool> Function()? bridgeAvailable,
+    Future<Set<int>?> Function()? bridgeWatchlist,
+    Future<Set<int>?> Function()? bridgeWatched,
+    Future<String?> Function()? bridgeUsername,
   })  : _key = apiKey,
         _tmdbFactory = tmdb ?? TmdbClient.new,
         _webFactory = web ?? LetterboxdWeb.new,
         _dir = dir ?? getApplicationSupportDirectory,
-        _bridgeAvailable = bridgeAvailable ?? LetterboxdBridge.available;
+        _bridgeAvailable = bridgeAvailable ?? LetterboxdBridge.available,
+        _bridgeWatchlist = bridgeWatchlist ?? LetterboxdBridge.watchlist,
+        _bridgeWatched = bridgeWatched ?? LetterboxdBridge.watched,
+        _bridgeUsername = bridgeUsername ?? LetterboxdBridge.username;
 
   final String _key;
   final TmdbClient Function(String key) _tmdbFactory;
   final LetterboxdWeb Function() _webFactory;
   final Future<Directory> Function() _dir;
   final Future<bool> Function() _bridgeAvailable;
+  final Future<Set<int>?> Function() _bridgeWatchlist;
+  final Future<Set<int>?> Function() _bridgeWatched;
+  final Future<String?> Function() _bridgeUsername;
 
   bool get tmdbEnabled => _key.isNotEmpty;
 
@@ -284,7 +293,7 @@ class MetaStore extends ChangeNotifier {
   Future<String?> connectApp() async {
     await detectBridge();
     if (!bridge) return 'No se encuentra la app de Letterboxd con el puente, o no tiene la sesión iniciada';
-    final name = await LetterboxdBridge.username();
+    final name = await _bridgeUsername();
     letterboxd = LetterboxdState(username: name, viaApp: true);
     notifyListeners();
     return syncLetterboxd(force: true);
@@ -298,42 +307,61 @@ class MetaStore extends ChangeNotifier {
 
   /// Relee la watchlist y las vistas (cada 12 h como mucho, salvo [force]). Devuelve el
   /// error que enseñar, o null.
+  ///
+  /// Si la app de Letterboxd parcheada está en el móvil se usa siempre, aunque la cuenta se
+  /// conectara antes con el usuario público: así no depende de que la web deje leer. Si la
+  /// app no responde y hay usuario, se prueba con la web.
   Future<String?> syncLetterboxd({bool force = false}) async {
     await load();
-    final s = letterboxd;
+    var s = letterboxd;
     if (!s.connected || syncingLetterboxd) return null;
+    if (!s.viaApp) {
+      final had = bridge;
+      bridge = await _bridgeAvailable();
+      if (bridge != had) notifyListeners();
+      if (bridge) {
+        // Pasa a la app: lo leído hasta ahora de la web ya no vale como referencia.
+        s = s.copyWith(viaApp: true, username: s.username ?? await _bridgeUsername());
+        letterboxd = s;
+        force = true;
+      }
+    }
     if (!force && s.syncedAt != null && DateTime.now().difference(s.syncedAt!) < _syncTtl) return null;
     syncingLetterboxd = true;
     busy = true;
     notifyListeners();
     try {
       if (s.viaApp) {
-        final wl = await LetterboxdBridge.watchlist();
-        if (wl == null) {
+        final wl = await _bridgeWatchlist();
+        if (wl != null) {
+          final seen = await _bridgeWatched() ?? s.watchedTmdb;
+          letterboxd = s.copyWith(watchlistTmdb: wl, watchedTmdb: seen, syncedAt: DateTime.now(), error: null);
+          return null;
+        }
+        if (s.username == null) {
           letterboxd = s.copyWith(error: 'La app de Letterboxd no respondió');
           return letterboxd.error;
         }
-        final seen = await LetterboxdBridge.watched() ?? s.watchedTmdb;
-        letterboxd = s.copyWith(watchlistTmdb: wl, watchedTmdb: seen, syncedAt: DateTime.now(), error: null);
-      } else {
-        final web = _webFactory();
+        // La app no contesta (desinstalada, sin sesión…): se sigue con el perfil público.
+        s = s.copyWith(viaApp: false);
+      }
+      final web = _webFactory();
+      try {
+        final wl = await web.watchlist(s.username!);
+        // Las vistas pesan más (pueden ser miles): si fallan, se conservan las anteriores.
+        var seen = s.watchedSlugs;
         try {
-          final wl = await web.watchlist(s.username!);
-          // Las vistas pesan más (pueden ser miles): si fallan, se conservan las anteriores.
-          var seen = s.watchedSlugs;
-          try {
-            seen = await web.watched(s.username!);
-          } catch (_) {}
-          letterboxd = s.copyWith(watchlistSlugs: wl, watchedSlugs: seen, syncedAt: DateTime.now(), error: null);
-        } on LetterboxdException catch (e) {
-          letterboxd = s.copyWith(error: e.message);
-          return e.message;
-        } catch (_) {
-          letterboxd = s.copyWith(error: 'Sin conexión con Letterboxd');
-          return letterboxd.error;
-        } finally {
-          web.close();
-        }
+          seen = await web.watched(s.username!);
+        } catch (_) {}
+        letterboxd = s.copyWith(watchlistSlugs: wl, watchedSlugs: seen, syncedAt: DateTime.now(), error: null);
+      } on LetterboxdException catch (e) {
+        letterboxd = s.copyWith(error: e.message);
+        return e.message;
+      } catch (_) {
+        letterboxd = s.copyWith(error: 'Sin conexión con Letterboxd');
+        return letterboxd.error;
+      } finally {
+        web.close();
       }
       return null;
     } finally {
