@@ -48,7 +48,13 @@ class LetterboxdWeb {
     if (code == 404) return null;
     if (code != 200) throw LetterboxdException(code);
     final url = RegExp(r'<meta property="og:url" content="https://letterboxd\.com/film/([^/"]+)/').firstMatch(body);
-    if (url == null) return null; // «TMDB Import Result»: no la tienen
+    if (url == null) {
+      // «TMDB Import Result»: no la tienen. Cualquier otra página (una comprobación
+      // anti-robots, un aviso) no dice nada: se reintenta más tarde en vez de dar la
+      // película por inexistente durante una semana.
+      if (body.contains('TMDB Import Result')) return null;
+      throw LetterboxdException(code);
+    }
     final data2 = RegExp(r'<meta name="twitter:data2" content="([\d.]+) out of 5"').firstMatch(body);
     return (slug: url.group(1)!, rating: data2 == null ? null : double.tryParse(data2.group(1)!));
   }
