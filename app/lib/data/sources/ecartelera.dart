@@ -19,14 +19,11 @@ const _base = 'https://www.ecartelera.com/cines/';
 const _daysAhead = 10;
 /// Cada cine es una fuente propia (se puede desactivar por separado):
 /// id → (página en eCartelera, nombre, sala de versión original).
+// Yelmo Ideal y Rivas H2O se leen ya de la API de Yelmo (yelmo.dart, 16-12-2026).
 const _cinemas = <String, (String, String, bool)>{
   'paz': ('40,0,1.html', 'mk2 Cine Paz', true),
-  'ideal': ('54,0,1.html', 'Yelmo Cines Ideal', true),
   'principepio': ('53,0,1.html', 'Cinesa Príncipe Pío', false),
   'kinepolis': ('56,0,1.html', 'Kinépolis Ciudad de la Imagen', false),
-  // eCartelera aún lo llama «Yelmo Cines Rivas Futura» (barrio del C. C. H2O); comprobado el
-  // 08-12-2026 contra la cartelera del cine: mismos títulos y horas. Es el único cine de Rivas.
-  'rivas': ('519,0,1.html', 'Yelmo Cines Rivas H2O', false),
 };
 const _weekdays = {'lunes': 1, 'martes': 2, 'miercoles': 3, 'miércoles': 3, 'jueves': 4, 'viernes': 5, 'sabado': 6, 'sábado': 6, 'domingo': 7};
 

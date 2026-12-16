@@ -14,6 +14,7 @@ import 'package:cartelera/data/sources/pillalas.dart';
 import 'package:cartelera/data/sources/plaza_coslada.dart';
 import 'package:cartelera/data/sources/reservaentradas.dart';
 import 'package:cartelera/data/sources/source.dart';
+import 'package:cartelera/data/sources/yelmo.dart';
 import 'package:cartelera/data/sources/spazio.dart';
 import 'package:cartelera/data/text.dart';
 import 'package:cartelera/ui/filters/cinema_groups.dart';
@@ -276,6 +277,43 @@ void main() {
       final broken = [...bytes.sublist(0, i + 1), 0x2E, ...bytes.sublist(i + 2)];
       expect(() => utf8.decode(broken), throwsFormatException);
       expect(spazioSessions(spazioPage(broken), 'https://x/', hoy), hasLength(2));
+    });
+  });
+
+  group('Yelmo (API de Cinépolis)', () {
+    test('11 cines de Madrid; Ideal y Rivas ya no salen por eCartelera', () {
+      final ids = allSources.map((s) => s.id).toList();
+      expect(ids.where((i) => i.startsWith('yelmo:')).length, 11);
+      expect(ids, containsAll(['yelmo:ideal', 'yelmo:la-vaguada', 'yelmo:lesix-luxury-cineyelmo']));
+      expect(ids, isNot(contains('ecartelera:ideal')));
+      expect(ids, isNot(contains('ecartelera:rivas')));
+    });
+
+    test('versión por idioma del pase', () {
+      expect(yelmoVersion('SUB ESP', sameTitle: false), 'VOSE');
+      expect(yelmoVersion('ESP', sameTitle: false), 'DOBLADA');
+      expect(yelmoVersion('ESP', sameTitle: true), 'ES');
+      expect(yelmoVersion('ORI', sameTitle: false), 'VO');
+      expect(yelmoVersion('COR', sameTitle: false), isNull);
+    });
+
+    test('pases con sala, versión, cartel y compra', () {
+      final got = yelmoSessions(jsonDecode(fx('yelmo_movies.json')) as Map<String, dynamic>,
+          jsonDecode(fx('yelmo_billboard.json')) as Map<String, dynamic>, 'yelmo:ideal', 'ideal-madrid', 'Yelmo Ideal', hoy);
+      expect(got.map((s) => (s.title, s.start, s.room, s.version, s.tags.join(','))), [
+        ('La bola negra', DateTime(2026, 12, 16, 17, 5), 'Sala 1', 'ES', ''),
+        ('Vengadores: Doomsday', DateTime(2026, 12, 17, 18, 30), 'Sala 3', 'VOSE', ''),
+        ('Vengadores: Doomsday', DateTime(2026, 12, 17, 20), 'Sala 4', 'DOBLADA', '3D'),
+      ]); // el pase del 15 ya pasó
+      expect(got[1].ticketUrl,
+          'https://cineyelmo.com/es/asientos?country=es&cinema=ideal-madrid&selected=ideal-madrid&movie=vengadores-doomsday&session=39400');
+      expect(got[1].poster, endsWith('/VengadoresDoomsday/Es/720x1022.jpg'));
+      expect(got[1].durationMin, 165);
+      expect(got.first.source, 'yelmo:ideal');
+    });
+
+    test('respuesta sin horarios: error claro', () {
+      expect(() => yelmoSessions(const {}, const {'data': null}, 'yelmo:ideal', 'ideal-madrid', 'Yelmo Ideal', hoy), throwsException);
     });
   });
 }
