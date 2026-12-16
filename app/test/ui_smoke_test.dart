@@ -315,13 +315,13 @@ void main() {
       expect(find.text('Tiempo de espera agotado'), findsOneWidget);
 
       // Desactivar una fuente la quita de la cartelera y se recuerda.
-      final paz = find.text('mk2 Cine Paz (vía eCartelera)');
-      await tester.scrollUntilVisible(paz, 300, scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).last);
-      await tester.ensureVisible(paz);
+      final kinepolis = find.text('Kinépolis Ciudad de la Imagen (vía eCartelera)');
+      await tester.scrollUntilVisible(kinepolis, 300, scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).last);
+      await tester.ensureVisible(kinepolis);
       await tester.pumpAndSettle();
-      await tester.tap(paz);
+      await tester.tap(kinepolis);
       await tester.pumpAndSettle();
-      expect(model.isSourceEnabled('ecartelera:paz'), isFalse);
+      expect(model.isSourceEnabled('ecartelera:kinepolis'), isFalse);
       expect(find.text('Desactivada'), findsOneWidget);
     });
   }

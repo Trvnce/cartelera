@@ -64,7 +64,7 @@ class CarteleraRepository extends ChangeNotifier {
 
   /// Fuentes que la app ya no lee. Lo que quedara de ellas en la cartelera guardada se quita
   /// al abrir, sin esperar a la próxima actualización.
-  static const retiredSources = {'ecartelera:toledo', 'ecartelera:ideal', 'ecartelera:rivas', 'ecartelera:kinepolis'};
+  static const retiredSources = {'ecartelera:toledo', 'ecartelera:ideal', 'ecartelera:rivas'};
 
   static Snapshot _withoutRetired(Snapshot s) {
     if (!s.sources.any((f) => retiredSources.contains(f.id)) &&

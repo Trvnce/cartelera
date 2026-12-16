@@ -6,7 +6,6 @@ import 'dart:io';
 import 'package:cartelera/data/engine.dart';
 import 'package:cartelera/data/model.dart';
 import 'package:cartelera/data/sources/capitol.dart';
-import 'package:cartelera/data/sources/kinepolis.dart';
 import 'package:cartelera/data/sources/la_rambla.dart';
 import 'package:cartelera/data/sources/ocine.dart';
 import 'package:cartelera/data/sources/odeon.dart';
@@ -278,44 +277,6 @@ void main() {
       final broken = [...bytes.sublist(0, i + 1), 0x2E, ...bytes.sublist(i + 2)];
       expect(() => utf8.decode(broken), throwsFormatException);
       expect(spazioSessions(spazioPage(broken), 'https://x/', hoy), hasLength(2));
-    });
-  });
-
-  group('Kinépolis (cartelera dentro de su web)', () {
-    test('dos cines de Madrid; ya no sale por eCartelera', () {
-      final ids = allSources.map((s) => s.id).toList();
-      expect(ids, containsAll(['kinepolis:ciudad-de-la-imagen', 'kinepolis:diversia']));
-      expect(ids, isNot(contains('ecartelera:kinepolis')));
-      expect(cinemaGroupOf('Kinépolis Diversia (Alcobendas)'), CinemaGroup.chains);
-    });
-
-    test('versión por los atributos del pase', () {
-      expect(kinepolisVersion('2D,English,es', 'EN'), 'VOSE');
-      expect(kinepolisVersion('2D,nosubt,Spanish', 'EN'), 'DOBLADA');
-      expect(kinepolisVersion('2D,nosubt,Spanish', 'ES'), 'ES');
-      expect(kinepolisVersion('2D,en,English', 'EN'), 'VO');
-    });
-
-    test('solo pases de cine, con hora de Madrid, sala, versión, cartel y compra', () {
-      final settings = kinepolisSettings(fx('kinepolis.html'));
-      final mad = kinepolisSessions(settings, 'KMAD', 'kinepolis:ciudad-de-la-imagen', 'Kinépolis Ciudad de la Imagen', hoy);
-      // Fuera: el concierto (BTS) y el espectáculo en directo (Kinepolis Live). KineForum es cine.
-      expect(mad.map((s) => (s.title, s.start, s.room, s.version)), [
-        ('Vengadores: Doomsday', DateTime(2026, 12, 18, 15, 10), 'Sala 16', 'VOSE'),
-        ('Vengadores: Doomsday', DateTime(2026, 12, 19, 16, 15), 'Sala 20', 'DOBLADA'),
-        ('Love Actually', DateTime(2026, 12, 17, 19), 'Sala 3', 'VOSE'),
-      ]);
-      expect(mad.first.ticketUrl, 'https://kinepolis.es/direct-vista-redirect/222008/0/KMAD/0');
-      expect(mad[1].poster,
-          'https://cdn.kinepolis.es/images/ES/65459BAD-CA99-4711-A97B-E049A5FA94D2/HO00006382/0000013412/Vengadores:_Doomsday.jpg');
-      expect(mad.first.durationMin, 150);
-
-      final div = kinepolisSessions(settings, 'KALCO', 'kinepolis:diversia', 'Kinépolis Diversia', hoy);
-      expect(div.map((s) => (s.title, s.room, s.version, s.tags.join(','))), [('Vengadores: Doomsday', 'Sala 11', 'DOBLADA', '3D')]);
-    });
-
-    test('sin la cartelera dentro, error claro', () {
-      expect(() => kinepolisSettings('<html></html>'), throwsException);
     });
   });
 
