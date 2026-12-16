@@ -49,7 +49,8 @@ List<Session> odeonSessions(String html, String slug, String sourceId, String ci
         if (s['is_shown_online'] == false) continue;
         final format = clean(s['format_name'] as String?);
         final version = detectVersion([format, rawTitle]) ?? (_spanish.contains(lang) ? 'ES' : 'DOBLADA');
-        final room = clean(s['auditorium_name'] as String?).replaceFirstMapped(RegExp(r'Sala 0(\d)'), (m) => 'Sala ${m[1]}');
+        final room = clean(s['auditorium_name'] as String?)
+            .replaceFirstMapped(RegExp(r'^sala\s*0*(\d+)', caseSensitive: false), (m) => 'Sala ${m[1]}');
         out.add(Session(
           source: sourceId,
           cinema: cinema,
