@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:cartelera/data/engine.dart';
 import 'package:cartelera/data/model.dart';
 import 'package:cartelera/data/sources/capitol.dart';
+import 'package:cartelera/data/sources/cinesa.dart';
 import 'package:cartelera/data/sources/la_rambla.dart';
 import 'package:cartelera/data/sources/ocine.dart';
 import 'package:cartelera/data/sources/odeon.dart';
@@ -277,6 +278,37 @@ void main() {
       final broken = [...bytes.sublist(0, i + 1), 0x2E, ...bytes.sublist(i + 2)];
       expect(() => utf8.decode(broken), throwsFormatException);
       expect(spazioSessions(spazioPage(broken), 'https://x/', hoy), hasLength(2));
+    });
+  });
+
+  group('Cinesa (API de Vista)', () {
+    test('14 cines de Madrid; Príncipe Pío ya no sale por eCartelera', () {
+      final ids = allSources.map((s) => s.id).toList();
+      expect(ids.where((i) => i.startsWith('cinesa:')).length, 14);
+      expect(ids, containsAll(['cinesa:principe-pio', 'cinesa:manoteras', 'cinesa:oasiz']));
+      expect(ids, isNot(contains('ecartelera:principepio')));
+      expect(cinemaGroupOf('Cinesa Manoteras'), CinemaGroup.chains);
+    });
+
+    test('el permiso de acceso sale de la página', () {
+      expect(cinesaToken('<script>window.initialData = {"api":{"apiUrl":"x","authToken":"abc.def.ghi"}};</script>'), 'abc.def.ghi');
+      expect(() => cinesaToken('<html></html>'), throwsException);
+    });
+
+    test('solo pases de cine, con sala, versión, director, cartel y compra', () {
+      final day = (jsonDecode(fx('cinesa_day.json')) as Map).cast<String, dynamic>();
+      final pio = cinesaSessions([day], '027', 'cinesa:principe-pio', 'Cinesa Príncipe Pío', hoy);
+      expect(pio.map((s) => (s.title, s.start, s.room, s.version, s.director, s.durationMin)), [
+        ('Vengadores: Doomsday', DateTime(2026, 12, 17, 15, 15), 'Sala 1', 'VOSE', 'Anthony Russo, Joe Russo', 150),
+      ]);
+      expect(pio.single.ticketUrl, 'https://www.cinesa.es/compra/butacas/?showtimeId=027-52887');
+      expect(pio.single.poster, 'https://film-cdn.moviexchange.com/api/cdn/release/31e81090-e9e4-4e85-8217-ccb11e0e1221/media/Poster?width=400');
+      // Manoteras: el ballet (evento) se quita.
+      final man = cinesaSessions([day], '124', 'cinesa:manoteras', 'Cinesa Manoteras', hoy);
+      expect(man.map((s) => (s.title, s.room, s.version, s.tags.join(','))), [
+        ('Vengadores: Doomsday', 'Sala 1', null, '3D'),
+        ('Ahora los suegros son ellos', 'Sala 3', null, ''),
+      ]);
     });
   });
 

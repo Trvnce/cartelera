@@ -316,7 +316,7 @@ void main() {
 
       // Desactivar una fuente la quita de la cartelera y se recuerda.
       final kinepolis = find.text('Kinépolis Ciudad de la Imagen (vía eCartelera)');
-      await tester.scrollUntilVisible(kinepolis, 300, scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).last);
+      await tester.scrollUntilVisible(kinepolis, 600, scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).last);
       await tester.ensureVisible(kinepolis);
       await tester.pumpAndSettle();
       await tester.tap(kinepolis);

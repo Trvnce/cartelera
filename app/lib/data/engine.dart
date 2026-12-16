@@ -35,13 +35,14 @@ import 'sources/reservaentradas.dart';
 import 'sources/source.dart';
 import 'sources/spazio.dart';
 import 'sources/verdi.dart';
+import 'sources/cinesa.dart';
 import 'sources/yelmo.dart';
 
 /// Todas las fuentes, en el orden en que se enseñan.
 final allSources = <Source>[
   filmoteca, cineteca, renoir, golem, embajadores, verdi, cba, academia,
   berlanga, equis, casamerica, pce, artistic, callao, mk2Palacio, capitol, palacioPrensa, condeDuque, zoco,
-  reston, plazaCoslada, laRambla, spazio, ...odeonSources, ...ocineSources, ...yelmoSources,
+  reston, plazaCoslada, laRambla, spazio, ...odeonSources, ...ocineSources, ...yelmoSources, ...cinesaSources,
   ...ecarteleraSources,
 ];
 

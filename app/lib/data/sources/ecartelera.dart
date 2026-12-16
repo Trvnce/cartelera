@@ -19,10 +19,10 @@ const _base = 'https://www.ecartelera.com/cines/';
 const _daysAhead = 10;
 /// Cada cine es una fuente propia (se puede desactivar por separado):
 /// id → (página en eCartelera, nombre, sala de versión original).
-// Yelmo Ideal y Rivas H2O se leen ya de la API de Yelmo (yelmo.dart, 16-12-2026).
+// Yelmo Ideal y Rivas H2O se leen ya de la API de Yelmo (yelmo.dart, 16-12-2026) y
+// Cinesa Príncipe Pío de la de Cinesa (cinesa.dart).
 const _cinemas = <String, (String, String, bool)>{
   'paz': ('40,0,1.html', 'mk2 Cine Paz', true),
-  'principepio': ('53,0,1.html', 'Cinesa Príncipe Pío', false),
   'kinepolis': ('56,0,1.html', 'Kinépolis Ciudad de la Imagen', false),
 };
 const _weekdays = {'lunes': 1, 'martes': 2, 'miercoles': 3, 'miércoles': 3, 'jueves': 4, 'viernes': 5, 'sabado': 6, 'sábado': 6, 'domingo': 7};
