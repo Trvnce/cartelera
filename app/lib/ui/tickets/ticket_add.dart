@@ -22,6 +22,8 @@ Future<bool> pickAndAddTicket(
   Session? chosen,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
+  if (_picking) return false; // dos toques seguidos abrían dos veces el selector
+  _picking = true;
   try {
     // Con «cualquier archivo»: no todos los móviles saben filtrar por .pkpass.
     final f = gallery ? await FilePicker.pickFile(type: FileType.image) : await FilePicker.pickFile(type: FileType.any);
@@ -34,8 +36,12 @@ Future<bool> pickAndAddTicket(
       ..hideCurrentSnackBar()
       ..showSnackBar(const SnackBar(content: Text('No se ha podido abrir ese archivo')));
     return false;
+  } finally {
+    _picking = false;
   }
 }
+
+bool _picking = false;
 
 /// Lee el archivo de una entrada (PDF, imagen o pase de Wallet) y abre «Revisa la entrada».
 ///
@@ -65,6 +71,10 @@ Future<bool> addTicketFile(
       say('Ese archivo no es una entrada: elige un PDF, una imagen o un pase de Wallet.');
       return false;
     }
+    // Leer un PDF o una captura puede tardar unos segundos: que se vea que está en ello.
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('Leyendo la entrada…'), duration: Duration(seconds: 30)));
     final TicketRead? read;
     if (ext == 'pdf') {
       read = await readTicketPdf(bytes, model.now);
@@ -77,6 +87,7 @@ Future<bool> addTicketFile(
     } else {
       read = await readTicketImage(bytes, name, model.now);
     }
+    messenger.hideCurrentSnackBar();
     final image = ext != 'pdf' && ext != 'pkpass';
     Iterable<String> titles(String key) {
       final m = model.meta.of(key);

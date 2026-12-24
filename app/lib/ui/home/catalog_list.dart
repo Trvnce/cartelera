@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../app_model.dart';
 import '../filters/filter_state.dart';
 import '../format.dart';
+import '../motion.dart';
 import '../theme.dart';
 import '../widgets/glyphs.dart';
 import '../widgets/status_strip.dart';
@@ -46,10 +47,14 @@ class CatalogList extends StatelessWidget {
     required this.posterKey,
     required this.bottomPadding,
     this.topPadding = 0,
+    this.onRefresh,
   });
 
   final AppModel model;
   final ScrollController controller;
+
+  /// Volver a leer la cartelera (con la lista vacía hay un botón para ello).
+  final Future<void> Function()? onRefresh;
 
   /// Hueco de arriba para la cabecera, que se esconde al bajar y deja la lista debajo.
   final double topPadding;
@@ -97,6 +102,7 @@ class CatalogList extends StatelessWidget {
                     ),
                     Semantics(
                       button: true,
+                      onTap: onOpenSort,
                       label: 'Orden: ${sortLabel(model.filters.sort)}',
                       excludeSemantics: true,
                       child: InkWell(
@@ -129,7 +135,7 @@ class CatalogList extends StatelessWidget {
                 ),
               ),
             if (films.isEmpty)
-              SliverToBoxAdapter(child: EmptyResults(model: model))
+              SliverToBoxAdapter(child: EmptyResults(model: model, onRefresh: onRefresh))
             else
               SliverList.builder(
                 itemCount: rows,
@@ -185,6 +191,7 @@ class FiltersRow extends StatelessWidget {
     final n = model.active.length;
     return Semantics(
       button: true,
+      onTap: onTap,
       label: n == 0 ? 'Filtros' : 'Filtros, $n activos',
       hint: filtersSummary(model),
       excludeSemantics: true,
@@ -217,14 +224,16 @@ class FiltersRow extends StatelessWidget {
   }
 }
 
-/// Lista vacía: con filtros, el botón para quitarlos.
+/// Lista vacía: con filtros, el botón para quitarlos; sin ellos, el de actualizar.
 class EmptyResults extends StatelessWidget {
-  const EmptyResults({super.key, required this.model});
+  const EmptyResults({super.key, required this.model, this.onRefresh});
   final AppModel model;
+  final Future<void> Function()? onRefresh;
 
   @override
   Widget build(BuildContext context) {
     final filtered = model.active.isNotEmpty;
+    final refreshing = model.repo.refreshing;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 60, 16, 60),
       child: Column(
@@ -236,18 +245,22 @@ class EmptyResults extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           MonoText(
-            filtered ? 'Ningún pase cumple todo a la vez.' : 'Tira hacia abajo para actualizar la cartelera.',
+            filtered
+                ? 'Ningún pase cumple todo a la vez.'
+                : refreshing
+                ? 'Leyendo las webs de los cines…'
+                : 'Puede que haga falta volver a leer las webs de los cines.',
             maxLines: 3,
           ),
-          if (filtered) ...[
+          if (filtered || (onRefresh != null && !refreshing)) ...[
             const SizedBox(height: 14),
-            InkWell(
-              onTap: () => model.setFilters(model.filters.cleared()),
-              child: const SizedBox(
-                height: 44,
+            Pressable(
+              onTap: filtered ? () => model.setFilters(model.filters.cleared()) : onRefresh,
+              child: SizedBox(
+                height: 48,
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: MonoText('Quitar los filtros', color: AppColors.amber),
+                  child: MonoText(filtered ? 'Quitar los filtros' : 'Actualizar la cartelera', color: AppColors.amber),
                 ),
               ),
             ),
@@ -292,6 +305,7 @@ class WatchlistBanner extends StatelessWidget {
           Expanded(
             child: Semantics(
               button: true,
+              onTap: () => onOpen(f),
               label: 'De tu watchlist de Letterboxd, ya hay sesión: ${f.title}. $line',
               excludeSemantics: true,
               child: InkWell(

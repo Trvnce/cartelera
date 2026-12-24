@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../flight.dart';
+import '../motion.dart';
 import '../theme.dart';
 import '../widgets/glyphs.dart';
 
@@ -33,24 +34,19 @@ class BottomBar extends StatelessWidget {
           children: [
             for (var i = 0; i < tabs.length; i++)
               Expanded(
-                child: Semantics(
-                  button: true,
+                child: Pressable(
                   selected: i == index,
                   label: '${tabs[i].label}, ${tabs[i].info}',
-                  excludeSemantics: true,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => onTap(i),
-                    child: Container(
-                      decoration: BoxDecoration(border: Border(right: i < tabs.length - 1 ? hairline : BorderSide.none)),
-                      padding: const EdgeInsets.fromLTRB(4, 9, 4, 8),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          MonoText(tabs[i].info),
-                          _TabPill(label: tabs[i].label, selected: i == index),
-                        ],
-                      ),
+                  onTap: () => onTap(i),
+                  child: Container(
+                    decoration: BoxDecoration(border: Border(right: i < tabs.length - 1 ? hairline : BorderSide.none)),
+                    padding: const EdgeInsets.fromLTRB(4, 9, 4, 8),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        MonoText(tabs[i].info),
+                        _TabPill(label: tabs[i].label, selected: i == index),
+                      ],
                     ),
                   ),
                 ),

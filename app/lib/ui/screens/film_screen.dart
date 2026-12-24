@@ -8,6 +8,7 @@ import '../../data/model.dart';
 import '../app_model.dart';
 import '../flight.dart';
 import '../format.dart';
+import '../motion.dart';
 import '../slide_route.dart';
 import '../theme.dart';
 import '../tickets/ticket_drawer.dart';
@@ -112,7 +113,10 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
   final _drawerKey = GlobalKey<TicketDrawerState>();
 
   Film? _film;
-  int? _sel;
+
+  /// Pase elegido. Se guarda el pase y no su posición: al caducar uno anterior o llegar otro
+  /// de una lectura nueva, la lista se corre y la posición señalaría a otra sesión.
+  Session? _sel;
   bool _closing = false;
   _ClosePlan? _close;
   ({Rect rect, double clipTop, double clipBottom, bool far})? _open;
@@ -224,6 +228,7 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
     final model = widget.model;
     HapticFeedback.lightImpact();
     final watching = model.isFilmWatched(widget.filmKey);
+    final before = model.alerts; // con sus cines elegidos, por si se deshace
     final granted = await model.toggleFilmAlert(widget.filmKey, film.title);
     if (!mounted) return;
     if (!granted) return showPermissionDenied(context);
@@ -237,15 +242,23 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
                 : 'Te avisaremos cuando ${film.title} llegue a un cine',
           ),
           persist: false,
-          action: SnackBarAction(label: 'Deshacer', onPressed: () => model.toggleFilmAlert(widget.filmKey, film.title)),
+          action: SnackBarAction(label: 'Deshacer', onPressed: () => model.restoreAlerts(before)),
         ),
       );
   }
 
+  /// El pase elegido tal como está ahora en la cartelera (null si ya no está). Si una lectura
+  /// nueva solo le ha cambiado la sala, sigue siendo el mismo.
+  Session? _pickedIn(Film film) {
+    final want = _sel;
+    if (want == null) return null;
+    return film.sessions.where((s) => s.key == want.key).firstOrNull ??
+        film.sessions.where((s) => s.slot == want.slot).firstOrNull;
+  }
+
   void _tickets(Film film) {
-    final i = _sel;
-    if (i == null || i >= film.sessions.length) return _scrollToSessions();
-    final s = film.sessions[i];
+    final s = _pickedIn(film);
+    if (s == null) return _scrollToSessions();
     final url = [s.ticketUrl, s.infoUrl].firstWhere((u) => u != null && u.trim().isNotEmpty, orElse: () => null);
     if (url == null) {
       ScaffoldMessenger.of(context)
@@ -289,6 +302,10 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
       builder: (context, _) {
         final all = widget.model.sessionsOfFilm(widget.filmKey);
         if (all.isNotEmpty) _film = widget.model.decorate(Film(widget.filmKey, all));
+        // Con la ficha abierta ha empezado su último pase: no se ofrecen sesiones pasadas.
+        if (all.isEmpty && !_closing && (_film?.sessions.every((s) => s.start.isBefore(widget.model.now)) ?? false)) {
+          _film = null;
+        }
         final film = _film;
         if (film == null) return _gone(context);
         _pickInitial(film);
@@ -310,8 +327,8 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
     _picked = true;
     final want = widget.session;
     if (want == null) return;
-    final i = film.sessions.indexWhere((s) => s.cinema == want.cinema && s.start == want.start && s.room == want.room);
-    if (i >= 0) _sel = i;
+    _sel = want;
+    _sel = _pickedIn(film);
   }
 
   Widget _gone(BuildContext context) => Scaffold(
@@ -353,7 +370,7 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
     final ctaH = 12 + 64 + 16 + pad.bottom + TicketDrawer.handleH;
     final fav = model.isFavorite(widget.filmKey);
     // El pase elegido; sin elegir, la píldora lleva a las sesiones en lugar de proponer uno.
-    final picked = _sel != null && _sel! < film.sessions.length ? film.sessions[_sel!] : null;
+    final picked = _pickedIn(film);
     // Si el pase elegido ya tiene entrada guardada, la píldora la enseña en vez de vender.
     final pickedTicket = picked == null ? null : model.tickets.forSession(picked);
 
@@ -380,11 +397,10 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
         _CinemaGroup(
           name: g.$1,
           sessions: g.$2,
-          film: film,
           now: now,
-          selected: _sel,
+          selected: picked,
           hasTicket: (s) => model.tickets.forSession(s) != null,
-          onSelect: (i) => setState(() => _sel = _sel == i ? null : i),
+          onSelect: (s) => setState(() => _sel = identical(s, picked) ? null : s),
         ),
     ];
 
@@ -531,48 +547,40 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
                     children: [
                       _BackButton(onTap: () => Navigator.of(context).maybePop()),
                       const Spacer(),
-                      Semantics(
-                        button: true,
+                      Pressable(
+                        key: const ValueKey('ticket-add'),
                         label: 'Añadir mi entrada de esta película',
-                        excludeSemantics: true,
-                        child: GestureDetector(
-                          key: const ValueKey('ticket-add'),
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => _drawerKey.currentState?.toggle(),
-                          child: const SizedBox(
-                            width: 48,
-                            height: 48,
-                            child: Center(child: GlyphIcon(Glyph.plus, size: 22)),
-                          ),
+                        haptic: false, // vibra la hoja al abrirse
+                        onTap: () => _drawerKey.currentState?.toggle(),
+                        child: const SizedBox(
+                          width: 48,
+                          height: 48,
+                          child: Center(child: GlyphIcon(Glyph.plus, size: 22)),
                         ),
                       ),
-                      Semantics(
-                        button: true,
+                      Pressable(
                         selected: fav,
                         label: fav ? 'Quitar de favoritas' : 'Guardar en favoritas',
-                        excludeSemantics: true,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () {
-                            HapticFeedback.lightImpact();
-                            toggleFavoriteWithFeedback(context, model, widget.filmKey, film.title);
-                          },
-                          child: SizedBox(
-                            width: 48,
-                            height: 48,
-                            child: Center(
-                              child: AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 180),
-                                transitionBuilder: (child, a) => ScaleTransition(
-                                  scale: Tween(begin: 0.6, end: 1.0).animate(CurvedAnimation(parent: a, curve: Curves2.pop)),
-                                  child: FadeTransition(opacity: a, child: child),
-                                ),
-                                child: GlyphIcon(
-                                  fav ? Glyph.heartFilled : Glyph.heart,
-                                  key: ValueKey(fav),
-                                  size: 22,
-                                  color: fav ? AppColors.amber : AppColors.cream,
-                                ),
+                        haptic: false,
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          toggleFavoriteWithFeedback(context, model, widget.filmKey, film.title);
+                        },
+                        child: SizedBox(
+                          width: 48,
+                          height: 48,
+                          child: Center(
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 180),
+                              transitionBuilder: (child, a) => ScaleTransition(
+                                scale: Tween(begin: 0.6, end: 1.0).animate(CurvedAnimation(parent: a, curve: Curves2.pop)),
+                                child: FadeTransition(opacity: a, child: child),
+                              ),
+                              child: GlyphIcon(
+                                fav ? Glyph.heartFilled : Glyph.heart,
+                                key: ValueKey(fav),
+                                size: 22,
+                                color: fav ? AppColors.amber : AppColors.cream,
                               ),
                             ),
                           ),
@@ -623,74 +631,72 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Semantics(
-                        button: true,
+                      child: Pressable(
+                        scale: 0.97,
+                        dimmed: 0.8,
                         label: picked == null
                             ? 'Elegir pase: ir a las sesiones'
                             : pickedTicket != null
                             ? 'Ver mi entrada: ${fmtDayShort(picked.start, now)} ${fmtTime(picked.start)}, ${picked.cinema}'
                             : 'Comprar entradas: ${fmtDayShort(picked.start, now)} ${fmtTime(picked.start)}, ${picked.cinema}',
-                        excludeSemantics: true,
-                        child: GestureDetector(
-                          onTap: pickedTicket == null
-                              ? () => _tickets(film)
-                              : () => Navigator.of(context).push(
-                                  SlidePageRoute<void>(
-                                    builder: (_) => TicketScreen(model: model, ticketId: pickedTicket.id, linkToFilm: false),
-                                  ),
-                                ),
-                          child: Container(
-                            height: 64,
-                            padding: const EdgeInsets.symmetric(horizontal: 20),
-                            decoration: const ShapeDecoration(color: AppColors.amber, shape: StadiumBorder()),
-                            child: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 220),
-                              switchInCurve: Curves.easeOutCubic,
-                              switchOutCurve: Curves.easeInCubic,
-                              transitionBuilder: (child, a) => FadeTransition(
-                                opacity: a,
-                                child: SlideTransition(
-                                  position: Tween(begin: const Offset(0, 0.25), end: Offset.zero).animate(a),
-                                  child: child,
+                        onTap: pickedTicket == null
+                            ? () => _tickets(film)
+                            : () => Navigator.of(context).push(
+                                SlidePageRoute<void>(
+                                  builder: (_) => TicketScreen(model: model, ticketId: pickedTicket.id, linkToFilm: false),
                                 ),
                               ),
-                              layoutBuilder: (current, previous) =>
-                                  Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
-                              child: Column(
-                                // Cambia de contenido con el pase elegido (o al quitarlo).
-                                key: ValueKey(picked == null ? -1 : (pickedTicket != null ? -2 - _sel! : _sel)),
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  // En móviles estrechos (360) encoge antes que cortarse.
-                                  FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    alignment: Alignment.centerLeft,
-                                    child: Text(
-                                      picked == null
-                                          ? 'ELIGE UN PASE ↓'
-                                          : pickedTicket != null
-                                          ? 'VER MI ENTRADA →'
-                                          : 'COMPRAR ENTRADAS →',
-                                      textScaler: TextScaler.noScaling,
-                                      maxLines: 1,
-                                      style: AppType.tight(19, weight: 700, tracking: -0.02, color: AppColors.onAmber),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  MonoText(
+                        child: Container(
+                          height: 64,
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          decoration: const ShapeDecoration(color: AppColors.amber, shape: StadiumBorder()),
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 220),
+                            switchInCurve: Curves.easeOutCubic,
+                            switchOutCurve: Curves.easeInCubic,
+                            transitionBuilder: (child, a) => FadeTransition(
+                              opacity: a,
+                              child: SlideTransition(
+                                position: Tween(begin: const Offset(0, 0.25), end: Offset.zero).animate(a),
+                                child: child,
+                              ),
+                            ),
+                            layoutBuilder: (current, previous) =>
+                                Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
+                            child: Column(
+                              // Cambia de contenido con el pase elegido (o al quitarlo).
+                              key: ValueKey(picked == null ? '' : '${pickedTicket != null}|${picked.key}'),
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // En móviles estrechos (360) encoge antes que cortarse.
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
                                     picked == null
-                                        ? '${plural(film.sessions.length, 'pase', 'pases')} · '
-                                              '${plural(film.cinemas.length, 'cine', 'cines')}'
-                                        : [
-                                            '${fmtDayShort(picked.start, now)} ${fmtTime(picked.start)}',
-                                            picked.cinema,
-                                            ?fmtPrice(picked.priceEur),
-                                          ].join(' · '),
-                                    color: AppColors.onAmber,
+                                        ? 'ELIGE UN PASE ↓'
+                                        : pickedTicket != null
+                                        ? 'VER MI ENTRADA →'
+                                        : 'COMPRAR ENTRADAS →',
+                                    textScaler: TextScaler.noScaling,
+                                    maxLines: 1,
+                                    style: AppType.tight(19, weight: 700, tracking: -0.02, color: AppColors.onAmber),
                                   ),
-                                ],
-                              ),
+                                ),
+                                const SizedBox(height: 4),
+                                MonoText(
+                                  picked == null
+                                      ? '${plural(film.sessions.length, 'pase', 'pases')} · '
+                                            '${plural(film.cinemas.length, 'cine', 'cines')}'
+                                      : [
+                                          '${fmtDayShort(picked.start, now)} ${fmtTime(picked.start)}',
+                                          picked.cinema,
+                                          ?fmtPrice(picked.priceEur),
+                                        ].join(' · '),
+                                  color: AppColors.onAmber,
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -852,11 +858,11 @@ class _FilmScreenState extends State<FilmScreen> with TickerProviderStateMixin {
     ),
   );
 
-  /// Sesiones por cine, en el orden de su primer pase. Cada una con su índice en la película.
-  List<(String, List<int>)> _groups(Film film) {
-    final map = <String, List<int>>{};
-    for (var i = 0; i < film.sessions.length; i++) {
-      (map[film.sessions[i].cinema] ??= []).add(i);
+  /// Sesiones por cine, en el orden de su primer pase.
+  List<(String, List<Session>)> _groups(Film film) {
+    final map = <String, List<Session>>{};
+    for (final s in film.sessions) {
+      (map[s.cinema] ??= []).add(s);
     }
     return [for (final e in map.entries) (e.key, e.value)];
   }
@@ -895,31 +901,27 @@ class _BackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Volver a la cartelera',
-      excludeSemantics: true,
-      child: Tooltip(
-        message: 'Atrás',
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: SizedBox(
-            height: 44,
-            child: Padding(
-              padding: const EdgeInsets.only(left: 6, right: 14),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const GlyphIcon(Glyph.chevronLeft, size: 18, stroke: 1.9),
-                  const SizedBox(width: 6),
-                  Text(
-                    'CARTELERA',
-                    textScaler: TextScaler.noScaling,
-                    style: AppType.tight(15, weight: 600, tracking: -0.01),
-                  ),
-                ],
-              ),
+    return Tooltip(
+      message: 'Atrás',
+      excludeFromSemantics: true,
+      child: Pressable(
+        label: 'Volver a la cartelera',
+        onTap: onTap,
+        child: SizedBox(
+          height: 48,
+          child: Padding(
+            padding: const EdgeInsets.only(left: 6, right: 14),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const GlyphIcon(Glyph.chevronLeft, size: 18, stroke: 1.9),
+                const SizedBox(width: 6),
+                Text(
+                  'CARTELERA',
+                  textScaler: TextScaler.noScaling,
+                  style: AppType.tight(15, weight: 600, tracking: -0.01),
+                ),
+              ],
             ),
           ),
         ),
@@ -986,12 +988,7 @@ class _FactCells extends StatelessWidget {
     return Expanded(
       child: onTap == null
           ? body
-          : Semantics(
-              button: true,
-              label: 'Buscar el tráiler',
-              excludeSemantics: true,
-              child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: body),
-            ),
+          : Pressable(label: 'Buscar el tráiler', onTap: onTap, child: body),
     );
   }
 }
@@ -1058,44 +1055,39 @@ class _RatingCells extends StatelessWidget {
           children: [
             for (var i = 0; i < cells.length; i++)
               Expanded(
-                child: Semantics(
-                  button: true,
+                child: Pressable(
                   label: 'Nota en ${cells[i].label}: ${fmtRating(cells[i].value)} sobre ${cells[i].scale}',
-                  excludeSemantics: true,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => openUrl(context, cells[i].url),
-                    child: Container(
-                      padding: EdgeInsets.fromLTRB(i == 0 ? 0 : 10, 11, 4, 12),
-                      decoration: BoxDecoration(border: Border(left: i == 0 ? BorderSide.none : hairline)),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
+                  onTap: () => openUrl(context, cells[i].url),
+                  child: Container(
+                    padding: EdgeInsets.fromLTRB(i == 0 ? 0 : 10, 11, 4, 12),
+                    decoration: BoxDecoration(border: Border(left: i == 0 ? BorderSide.none : hairline)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            if (cells[i].label == 'Letterboxd') ...[
+                              const LetterboxdMark(size: 7),
+                              const SizedBox(width: 6),
+                            ],
+                            Flexible(child: MonoText(cells[i].label)),
+                          ],
+                        ),
+                        const SizedBox(height: 7),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
                             children: [
-                              if (cells[i].label == 'Letterboxd') ...[
-                                const LetterboxdMark(size: 7),
-                                const SizedBox(width: 6),
-                              ],
-                              Flexible(child: MonoText(cells[i].label)),
+                              Text(fmtRating(cells[i].value), style: AppType.tight(21, weight: 600, tracking: -0.03)),
+                              const SizedBox(width: 3),
+                              MonoText('/${cells[i].scale}'),
                             ],
                           ),
-                          const SizedBox(height: 7),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.baseline,
-                              textBaseline: TextBaseline.alphabetic,
-                              children: [
-                                Text(fmtRating(cells[i].value), style: AppType.tight(21, weight: 600, tracking: -0.03)),
-                                const SizedBox(width: 3),
-                                MonoText('/${cells[i].scale}'),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -1114,7 +1106,6 @@ class _CinemaGroup extends StatelessWidget {
   const _CinemaGroup({
     required this.name,
     required this.sessions,
-    required this.film,
     required this.now,
     required this.selected,
     required this.onSelect,
@@ -1124,23 +1115,22 @@ class _CinemaGroup extends StatelessWidget {
   /// ¿Hay entrada guardada para este pase?
   final bool Function(Session) hasTicket;
   final String name;
-  final List<int> sessions;
-  final Film film;
+  final List<Session> sessions;
   final DateTime now;
-  final int? selected;
-  final ValueChanged<int> onSelect;
+  final Session? selected;
+  final ValueChanged<Session> onSelect;
 
   @override
   Widget build(BuildContext context) {
-    final list = [for (final i in sessions) film.sessions[i]];
-    final prices = [for (final s in list) ?s.priceEur]..sort();
+    final prices = [for (final s in sessions) ?s.priceEur]..sort();
     final price = prices.isEmpty
         ? 'Precio sin publicar'
         : prices.first == prices.last
         ? fmtPrice(prices.first)!
         : 'De ${fmtPrice(prices.first)} a ${fmtPrice(prices.last)}';
-    final sel = selected != null && sessions.contains(selected) ? film.sessions[selected!] : null;
+    final sel = sessions.where((s) => identical(s, selected)).firstOrNull;
     final selNote = [
+      if (sel != null && sel.stale) 'La web del cine no ha confirmado hoy este pase: míralo antes de ir',
       if (sel?.note != null && sel!.note!.trim().isNotEmpty) sel.note!.trim(),
       if (sel?.priceNote != null && sel!.priceNote!.trim().isNotEmpty) sel.priceNote!.trim(),
       if (sel?.cycle != null && sel!.cycle!.trim().isNotEmpty) sel.cycle!.trim(),
@@ -1180,11 +1170,11 @@ class _CinemaGroup extends StatelessWidget {
                     Expanded(
                       child: r * cols + c < sessions.length
                           ? _SessionTile(
-                              session: film.sessions[sessions[r * cols + c]],
+                              session: sessions[r * cols + c],
                               now: now,
-                              on: selected == sessions[r * cols + c],
+                              on: identical(selected, sessions[r * cols + c]),
                               last: c == cols - 1,
-                              ticket: hasTicket(film.sessions[sessions[r * cols + c]]),
+                              ticket: hasTicket(sessions[r * cols + c]),
                               onTap: () => onSelect(sessions[r * cols + c]),
                             )
                           : DecoratedBox(
@@ -1238,53 +1228,52 @@ class _SessionTile extends StatelessWidget {
     final tag =
         s.tags.where(Session.specialTags.contains).firstOrNull ?? (s.cycle?.trim().isNotEmpty ?? false ? 'ciclo' : '');
     final ink = on ? AppColors.onAmber : AppColors.muted;
-    return Semantics(
-      button: true,
+    return Pressable(
       selected: on,
-      label: '${fmtDayShort(s.start, now)} ${fmtTime(s.start)}. ${sub.isEmpty ? '' : '$sub. '}$tag${ticket ? '. Tienes entrada' : ''}',
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          constraints: const BoxConstraints(minHeight: 92),
-          padding: const EdgeInsets.fromLTRB(8, 9, 8, 10),
-          decoration: BoxDecoration(
-            color: on ? AppColors.amber : AppColors.bg,
-            border: Border(top: hairline, right: last ? BorderSide.none : hairline),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              MonoText(fmtDayShort(s.start, now), color: ink),
-              const SizedBox(height: 4),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  fmtTime(s.start),
-                  textScaler: TextScaler.noScaling,
-                  style: AppType.tight(
-                    29,
-                    weight: 600,
-                    tracking: -0.035,
-                    color: on ? AppColors.onAmber : AppColors.cream,
-                  ),
+      onTap: onTap,
+      label: '${fmtDayShort(s.start, now)} ${fmtTime(s.start)}. ${sub.isEmpty ? '' : '$sub. '}$tag${s.stale ? '. Sin confirmar hoy' : ''}${ticket ? '. Tienes entrada' : ''}',
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        constraints: const BoxConstraints(minHeight: 92),
+        padding: const EdgeInsets.fromLTRB(8, 9, 8, 10),
+        decoration: BoxDecoration(
+          color: on ? AppColors.amber : AppColors.bg,
+          border: Border(top: hairline, right: last ? BorderSide.none : hairline),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            MonoText(fmtDayShort(s.start, now), color: ink),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                fmtTime(s.start),
+                textScaler: TextScaler.noScaling,
+                style: AppType.tight(
+                  29,
+                  weight: 600,
+                  tracking: -0.035,
+                  color: on ? AppColors.onAmber : AppColors.cream,
                 ),
               ),
+            ),
+            const SizedBox(height: 4),
+            MonoText(sub.isEmpty ? 'Sala sin indicar' : sub, color: ink, maxLines: 2),
+            if (tag.isNotEmpty) ...[
               const SizedBox(height: 4),
-              MonoText(sub.isEmpty ? 'Sala sin indicar' : sub, color: ink, maxLines: 2),
-              if (tag.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                MonoText(tag, color: on ? AppColors.onAmber : AppColors.amber),
-              ],
-              if (ticket) ...[
-                const SizedBox(height: 4),
-                MonoText('Tienes entrada', color: on ? AppColors.onAmber : AppColors.amber, maxLines: 2),
-              ],
+              MonoText(tag, color: on ? AppColors.onAmber : AppColors.amber),
             ],
-          ),
+            if (s.stale) ...[
+              const SizedBox(height: 4),
+              MonoText('Sin confirmar hoy', color: ink, maxLines: 2),
+            ],
+            if (ticket) ...[
+              const SizedBox(height: 4),
+              MonoText('Tienes entrada', color: on ? AppColors.onAmber : AppColors.amber, maxLines: 2),
+            ],
+          ],
         ),
       ),
     );
@@ -1299,29 +1288,28 @@ class _Bell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = on ? AppColors.onAmber : AppColors.cream;
-    return Semantics(
-      button: true,
+    return Pressable(
       selected: on,
+      scale: 0.95,
+      dimmed: 0.8,
+      haptic: false, // ya vibra al cambiar
       label: on ? 'Dejar de avisarme' : 'Avisarme de pases nuevos',
-      excludeSemantics: true,
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          width: 86,
-          height: 64,
-          decoration: ShapeDecoration(
-            color: on ? AppColors.cream : const Color(0x21FFFFFF),
-            shape: const StadiumBorder(),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              GlyphIcon(Glyph.bell, color: ink),
-              const SizedBox(height: 4),
-              MonoText(on ? 'Avisando' : 'Avísame', color: ink, size: 9),
-            ],
-          ),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        width: 86,
+        height: 64,
+        decoration: ShapeDecoration(
+          color: on ? AppColors.cream : const Color(0x21FFFFFF),
+          shape: const StadiumBorder(),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            GlyphIcon(Glyph.bell, color: ink),
+            const SizedBox(height: 4),
+            MonoText(on ? 'Avisando' : 'Avísame', color: ink, size: 9),
+          ],
         ),
       ),
     );

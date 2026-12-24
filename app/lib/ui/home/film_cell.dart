@@ -117,6 +117,8 @@ class FilmCell extends StatelessWidget {
     return Semantics(
       button: true,
       label: '${f.title}${favorite ? ', favorita' : ''}${f.inWatchlist ? ', en tu watchlist' : ''}. ${fmtWhen(next.start, now)}. ${next.cinema}',
+      onTap: onTap,
+      onLongPress: onLongPress,
       onLongPressHint: favorite ? 'Quitar de favoritas' : 'Guardar en favoritas',
       excludeSemantics: true,
       child: InkWell(

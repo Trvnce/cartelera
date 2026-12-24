@@ -154,6 +154,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     _vb.addListener(_onStage);
+    model.addListener(_syncSearch);
     // Versión nueva en GitHub (Android): se mira con calma, cuando ya se ve la app.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Future<void>.delayed(const Duration(seconds: 2), () {
@@ -164,6 +165,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    model.removeListener(_syncSearch);
     _vb.dispose();
     _navT.dispose();
     _nav.dispose();
@@ -433,6 +435,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _setTab(t, dir: dx < 0 ? 1 : -1);
   }
 
+  /// La búsqueda también puede cambiar desde fuera (un aviso que abre un cine, «Quitar los
+  /// filtros»): el campo abierto enseña siempre la que manda.
+  void _syncSearch() {
+    if (_searching && _search.text != model.filters.query) _search.text = model.filters.query;
+  }
+
   void _openSearch() {
     setState(() => _searching = true);
     _search.text = model.filters.query;
@@ -503,7 +511,33 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     ),
   );
 
-  Future<void> _refresh() => model.refresh();
+  /// Actualizar a mano: al terminar dice cómo ha ido (leer todas las webs tarda y el dedo ya
+  /// está en otra cosa).
+  Future<void> _refresh() async {
+    if (model.repo.refreshing) return;
+    await model.refresh();
+    if (!mounted || model.repo.refreshing || model.repo.snapshot == null) return;
+    final error = model.repo.lastError;
+    final failed = model.repo.snapshot!.sources.where((s) => !s.ok && model.isSourceEnabled(s.id)).length;
+    HapticFeedback.selectionClick();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            error ??
+                (failed == 0
+                    ? 'Cartelera al día: ${plural(model.upcoming.length, 'pase', 'pases')} por delante'
+                    : 'Cartelera actualizada, pero ${plural(failed, 'web no ha respondido', 'webs no han respondido')} bien'),
+          ),
+          behavior: SnackBarBehavior.floating,
+          margin: snackMargin(_geo?.navH ?? 0),
+          duration: const Duration(seconds: 4),
+          persist: false,
+          action: error == null && failed == 0 ? null : SnackBarAction(label: 'Ver', onPressed: _openSources),
+        ),
+      );
+  }
 
   // ── Pintado ──────────────────────────────────────────────────────────────────────
 
@@ -598,10 +632,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                 topPadding: g.headerBottom,
                                 controller: _listScroll,
                                 onOpenFilm: _openFilm,
-                                onLongPress: (f) => toggleFavoriteWithFeedback(context, model, f.key, f.title),
+                                onLongPress: (f) => toggleFavoriteWithFeedback(context, model, f.key, f.title, lift: g.navH),
                                 onOpenFilters: () => _go(g.top),
                                 onOpenSort: () => _go(g.stopFor(1)),
                                 onOpenSources: _openSources,
+                                onRefresh: _refresh,
                                 hidden: _flying,
                                 posterKey: _posterKey,
                                 // Con la hoja abierta, sitio para subir lo que tapa.
@@ -654,6 +689,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               AgendaView(
                 model: model,
                 controller: _agendaScroll,
+                onRefresh: _refresh,
                 onOpenFilm: (s) => _openFilmKey(s.filmKey, session: s),
                 bottomPadding: g.navH + 24,
                 onOpenFilters: () {
@@ -665,6 +701,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             _tabView(g, 2, FavoritesView(
                 model: model,
                 controller: _favScroll,
+                onRefresh: _refresh,
                 onOpenFilm: _openFilmKey,
                 bottomPadding: g.navH + 24,
               )),
@@ -745,6 +782,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       child: FilterSheet(
                         model: model,
                         revealed: _revealed,
+                        maxReveal: g.rest - g.top,
                         controller: _sheetScroll,
                         full: _level == 5 && _mode == StageMode.up,
                       ),
@@ -1075,7 +1113,7 @@ class _SheetClipper extends CustomClipper<Rect> {
   bool shouldReclip(_SheetClipper old) => old.vb != vb || !old.g.same(g);
 }
 
-/// Botón de icono de la cabecera (42 × 44).
+/// Botón de icono de la cabecera (48 × 48).
 class _IconButton extends StatefulWidget {
   const _IconButton({required this.glyph, required this.label, required this.onTap, this.spinning = false});
   final Glyph glyph;
@@ -1123,15 +1161,21 @@ class _IconButtonState extends State<_IconButton> with SingleTickerProviderState
         enabled: widget.onTap != null,
         label: widget.label,
         excludeSemantics: true,
+        onTap: widget.onTap,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
+          onTap: widget.onTap == null
+              ? null
+              : () {
+                  HapticFeedback.selectionClick();
+                  widget.onTap!();
+                },
           onTapDown: (_) => setState(() => _down = true),
           onTapUp: (_) => setState(() => _down = false),
           onTapCancel: () => setState(() => _down = false),
           child: SizedBox(
-            width: 42,
-            height: 44,
+            width: 48,
+            height: 48,
             child: Center(
               child: RotationTransition(
                 turns: _spin,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'adaptive.dart';
+import 'theme.dart';
 
 /// Movimiento de la interfaz en Android (Material 3). En iOS no se usa nada de esto: allí
 /// mandan las transiciones y los controles nativos.
@@ -109,6 +110,93 @@ class _PressScaleState extends State<PressScale> {
   }
 }
 
+/// Botón dibujado a mano (sin tinta de Material) que responde al dedo: se atenúa y, si
+/// [scale] es menor que 1, se hunde un poco mientras está pulsado, y vibra muy suave al
+/// tocarlo. Un toque rapidísimo también se ve: la pulsación termina de bajar antes de subir.
+/// Con [label] se anuncia entero al lector de pantalla, que puede pulsarlo.
+class Pressable extends StatefulWidget {
+  const Pressable({
+    super.key,
+    required this.child,
+    required this.onTap,
+    this.label,
+    this.selected,
+    this.scale = 1,
+    this.dimmed = 0.55,
+    this.haptic = true,
+  });
+
+  final Widget child;
+
+  /// null = no se puede pulsar ahora (ni responde ni vibra).
+  final VoidCallback? onTap;
+  final String? label;
+  final bool? selected;
+  final double scale;
+
+  /// Opacidad con el dedo encima.
+  final double dimmed;
+  final bool haptic;
+
+  @override
+  State<Pressable> createState() => _PressableState();
+}
+
+class _PressableState extends State<Pressable> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 70),
+    reverseDuration: const Duration(milliseconds: 180),
+  );
+  late final _opacity = _c.drive(Tween(begin: 1.0, end: widget.dimmed));
+  late final _scale = _c.drive(Tween(begin: 1.0, end: widget.scale));
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _up() {
+    if (_c.status == AnimationStatus.forward) {
+      _c.forward().then((_) {
+        if (mounted) _c.reverse();
+      });
+    } else {
+      _c.reverse();
+    }
+  }
+
+  void _tap() {
+    if (widget.haptic) HapticFeedback.selectionClick();
+    widget.onTap!();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final on = widget.onTap != null;
+    Widget child = FadeTransition(opacity: _opacity, child: widget.child);
+    if (widget.scale < 1 && !reduceMotion(context)) child = ScaleTransition(scale: _scale, child: child);
+    return Semantics(
+      button: true,
+      enabled: on,
+      selected: widget.selected,
+      label: widget.label,
+      onTap: on ? _tap : null,
+      excludeSemantics: widget.label != null,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: on ? _tap : null,
+        onTapDown: on ? (_) => _c.forward() : null,
+        onTapUp: on ? (_) => _up() : null,
+        onTapCancel: on ? _up : null,
+        child: child,
+      ),
+    );
+  }
+}
+
 /// Como [IndexedStack] (las pestañas conservan su estado y su scroll), pero en Android el
 /// cambio es un «fade through» de Material 3: la saliente se apaga y la entrante aparece
 /// creciendo un poco. En iOS cambia en seco, como la barra de pestañas nativa.
@@ -206,6 +294,29 @@ class SwapIcon extends StatelessWidget {
       switchInCurve: Curves.easeOutBack,
       switchOutCurve: Curves.easeIn,
       transitionBuilder: (c, a) => ScaleTransition(scale: a, child: FadeTransition(opacity: a, child: c)),
+      child: child,
+    );
+  }
+}
+
+/// Tirar hacia abajo en lo alto de una lista para actualizar. Leer todas las webs tarda: el
+/// círculo solo confirma el gesto y se va, y la cabecera sigue diciendo «Actualizando…».
+class PullToRefresh extends StatelessWidget {
+  const PullToRefresh({super.key, required this.onRefresh, required this.child});
+  final Future<void> Function()? onRefresh;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (onRefresh == null) return child;
+    return RefreshIndicator(
+      color: AppColors.amber,
+      backgroundColor: AppColors.surfaceHighest,
+      onRefresh: () {
+        HapticFeedback.selectionClick();
+        onRefresh!();
+        return Future<void>.delayed(const Duration(milliseconds: 700));
+      },
       child: child,
     );
   }

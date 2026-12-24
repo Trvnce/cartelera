@@ -4,6 +4,7 @@ import 'package:cupertino_native_better/cupertino_native_better.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 
 import 'motion.dart';
 import 'theme.dart';
@@ -300,7 +301,10 @@ class AdaptiveSwitchTile extends StatelessWidget {
         title: title,
         subtitle: subtitle,
         value: value,
-        onChanged: onChanged,
+        onChanged: (v) {
+          HapticFeedback.selectionClick();
+          onChanged(v);
+        },
       );
     }
     return ListTile(
