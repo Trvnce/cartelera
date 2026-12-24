@@ -134,8 +134,8 @@ Future<Snapshot> refreshAll({
 
     running.add('Pósters');
     report();
-    final dir = await getApplicationSupportDirectory();
     try {
+      final dir = await getApplicationSupportDirectory();
       await fillPosters(sessions, net, File('${dir.path}/posters.json'), budget: posterBudget)
           .timeout(posterBudget + const Duration(seconds: 30));
     } catch (_) {}

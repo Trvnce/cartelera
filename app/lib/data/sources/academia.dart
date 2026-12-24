@@ -26,11 +26,12 @@ List<Session> academiaSessions(Document doc, DateTime t) {
     } else if (RegExp(r'^\s*hoy\b', caseSensitive: false).hasMatch(f)) {
       d = t;
     } else if (RegExp(r'^\s*ma[ñn]ana\b', caseSensitive: false).hasMatch(f)) {
-      d = t.add(const Duration(days: 1));
+      d = plusDays(t, 1);
     } else {
       continue;
     }
-    if (d.isBefore(t)) continue;
+    final start = tryAt(d, hm.group(1)!);
+    if (start == null || d.isBefore(t)) continue;
     final sub = txt(act.querySelector('.listadoActividades-actividad-subtitulo'));
     final exclusive = sub.toLowerCase().contains('exclusiv');
     final link = act.querySelector('a.listadoActividades-actividad-enlace')?.attributes['href'];
@@ -38,7 +39,7 @@ List<Session> academiaSessions(Document doc, DateTime t) {
       source: 'academia',
       cinema: 'Academia de Cine',
       title: name,
-      start: at(d, hm.group(1)!),
+      start: start,
       room: 'Sala de proyecciones',
       tags: exclusive ? ['solo académicos'] : [],
       note: exclusive || sub.isEmpty ? null : sub,

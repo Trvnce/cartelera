@@ -42,7 +42,9 @@ List<Session> doreSessions(Document doc) {
     final raw = txt(titleEl);
     final ym = RegExp(r'\((\d{4})\)\s*$').firstMatch(raw);
     final title = ym != null ? clean(raw.substring(0, ym.start)) : raw;
-    final d = DateTime.parse(card.attributes['data-fecha']!);
+    final d = DateTime.tryParse(card.attributes['data-fecha']!);
+    final start = d == null ? null : tryAt(d, m.group(1)!);
+    if (start == null) continue;
     final cat = txt(card.querySelector('.categoria p'));
     final cycle = cat.isNotEmpty ? cat : clean(m.group(3));
     final links = card.querySelectorAll('.enlaces a');
@@ -56,7 +58,7 @@ List<Session> doreSessions(Document doc) {
       cinema: 'Cine Doré (Filmoteca)',
       title: title,
       rawTitle: raw,
-      start: at(d, m.group(1)!),
+      start: start,
       room: m.group(2) != null ? clean(m.group(2)) : null,
       year: ym != null ? int.parse(ym.group(1)!) : null,
       director: doreDirector(txt(card.querySelector('h3.subtitulo'))),
@@ -84,17 +86,14 @@ final filmoteca = Source(
         .whereType<int>()
         .fold(1, (a, b) => b > a ? b : a);
     final seen = {for (final s in out) s.key};
+    final reader = PageReader();
     for (var p = 2; p <= pages && p <= _maxPages; p++) {
-      final List<Session> got;
-      try {
-        got = doreSessions(parseHtml(await net.getText('$_page$p')));
-      } catch (_) {
-        continue; // una página que falla no tumba el resto del mes
-      }
-      for (final s in got) {
+      // Una página que falla no tumba el resto del mes.
+      final got = await reader.read(() async => doreSessions(parseHtml(await net.getText('$_page$p'))));
+      for (final s in got ?? const <Session>[]) {
         if (seen.add(s.key)) out.add(s);
       }
     }
-    return out;
+    return reader.finish(out, 'páginas del Doré');
   },
 );

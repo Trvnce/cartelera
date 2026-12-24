@@ -39,13 +39,15 @@ List<Session> capitolSessions(Document doc, String url, DateTime t) {
       final label = txt(a.querySelector('span') ?? a);
       final hm = RegExp(r'\d{1,2}[:.]\d{2}').firstMatch(label);
       if (hm == null) continue;
+      final start = tryAt(d, hm.group(0)!);
+      if (start == null) continue;
       final extra = RegExp(r'\(([^)]*)\)').firstMatch(label)?.group(1) ?? '';
       out.add(Session(
         source: 'capitol',
         cinema: cinemaCapitol,
         title: title,
         rawTitle: rawTitle,
-        start: at(d, hm.group(0)!),
+        start: start,
         version: detectVersion([extra, rawTitle]),
         durationMin: dur,
         tags: [if (RegExp(r'\b3D\b', caseSensitive: false).hasMatch(extra)) '3D'],
@@ -68,17 +70,10 @@ final capitol = Source(
     final pages = capitolFilmPages(list);
     if (pages.isEmpty) throw Exception('La cartelera de Capitol ya no tiene la forma esperada');
     final out = <Session>[];
-    var failed = 0;
+    final reader = PageReader();
     for (final url in pages) {
-      try {
-        out.addAll(capitolSessions(parseHtml(await net.getText(url)), url, t));
-      } catch (_) {
-        failed++;
-      }
+      out.addAll(await reader.read(() async => capitolSessions(parseHtml(await net.getText(url)), url, t)) ?? const []);
     }
-    if (failed > 0 && failed * 2 >= pages.length) {
-      throw PartialRead(out, 'No cargaron $failed de ${pages.length} películas de Capitol');
-    }
-    return out;
+    return reader.finish(out, 'películas de Capitol');
   },
 );

@@ -81,17 +81,20 @@ final renoir = Source(
   url: '$_base/',
   fetch: (Net net) async {
     final out = <Session>[];
+    final reader = PageReader();
     for (final slug in _cinemas.keys) {
-      final firstHtml = await net.getText('$_base/cine/$slug/cartelera/');
+      final firstHtml = await reader.read(() => net.getText('$_base/cine/$slug/cartelera/'));
+      if (firstHtml == null) continue;
       final dates = RegExp(r'cartelera/\?fecha=(\d{4}-\d{2}-\d{2})').allMatches(firstHtml).map((m) => m.group(1)!).toSet().toList()..sort();
       final t = today();
       if (dates.isEmpty) dates.add(t.toIso8601String().substring(0, 10));
       for (final ds in dates) {
         final d = DateTime.parse(ds);
-        final html = d == t ? firstHtml : await net.getText('$_base/cine/$slug/cartelera/?fecha=$ds');
-        out.addAll(_parseDay(parseHtml(html), slug, d));
+        final day = await reader.read(() async =>
+            _parseDay(parseHtml(d == t ? firstHtml : await net.getText('$_base/cine/$slug/cartelera/?fecha=$ds')), slug, d));
+        out.addAll(day ?? const []);
       }
     }
-    return out;
+    return reader.finish(out, 'días de los Renoir');
   },
 );

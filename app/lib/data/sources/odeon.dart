@@ -34,14 +34,14 @@ List<Session> odeonSessions(String html, String slug, String sourceId, String ci
     for (final s in (props['inertia__shows'] as List? ?? const []).cast<Map<String, dynamic>>()) '${s['id']}': s,
   };
   final out = <Session>[];
-  for (final g in (props['inertia__sessions'] as List? ?? const []).cast<Map<String, dynamic>>()) {
+  eachItem<Map<String, dynamic>>(props['inertia__sessions'] as List? ?? const [], (g) {
     final show = shows['${g['show_id']}'];
-    if (show == null) continue;
+    if (show == null) return;
     final rawTitle = clean(show['title'] as String?);
     final title = tidyTitle(stripVersion(rawTitle));
     final lang = show['og_language_id'];
     final days = g['sessions'];
-    if (days is! Map) continue;
+    if (days is! Map) return;
     for (final list in days.values) {
       for (final s in (list as List).cast<Map<String, dynamic>>()) {
         final start = DateTime.tryParse((s['showtime'] ?? s['time'] ?? '').toString().replaceFirst(' ', 'T'));
@@ -68,7 +68,7 @@ List<Session> odeonSessions(String html, String slug, String sourceId, String ci
         ));
       }
     }
-  }
+  });
   return out;
 }
 

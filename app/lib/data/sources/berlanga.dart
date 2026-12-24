@@ -23,10 +23,12 @@ final berlanga = Source(
   fetch: (Net net) async {
     final t = today();
     final out = <Session>[];
+    final reader = PageReader();
     for (final act in (await net.getJson(_api) as List).cast<Map<String, dynamic>>()) {
       final title = tidyTitle(txt(parseHtml((act['title'] as Map)['rendered'] as String).body));
       final link = act['link'] as String;
-      final doc = parseHtml(await net.getText(link));
+      final doc = await reader.read(() async => parseHtml(await net.getText(link)));
+      if (doc == null) continue;
       final bar = doc.querySelector('.barra-nar-ficha');
       if (bar == null) continue;
       final barText = txt(bar);
@@ -53,12 +55,14 @@ final berlanga = Source(
         // también devuelve actividades antiguas), no es del año que viene.
         final d = DateTime(inferYear(mon, day, t), mon, day);
         if (d.isBefore(t) || d.difference(t).inDays > 150) continue;
+        final start = tryAt(d, m.group(3)!);
+        if (start == null) continue;
         final note = [kind, if (talk != null) clean(talk), if (soldOut) 'Entradas agotadas en web'].whereType<String>().join(' · ');
         out.add(Session(
           source: 'berlanga',
           cinema: 'Sala Berlanga',
           title: title,
-          start: at(d, m.group(3)!),
+          start: start,
           room: 'Sala única',
           version: detectVersion([fields.join(' ')]),
           year: year,
@@ -71,6 +75,6 @@ final berlanga = Source(
         ));
       }
     }
-    return out;
+    return reader.finish(out, 'fichas de la Berlanga');
   },
 );

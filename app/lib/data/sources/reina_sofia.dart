@@ -27,11 +27,11 @@ List<Session> parseReinaSofia(dynamic json, DateTime from) {
   for (final p in paragraphs) {
     final acts = (((p as Map?)?['entity'] as Map?)?['activities'] as Map?)?['data'];
     if (acts is! List) continue;
-    for (final a in acts.whereType<Map>()) {
+    eachItem<Map>(acts, (a) {
       final cats = [for (final c in (a['categories'] as List? ?? const [])) '${(c as Map?)?['entity']?['id'] ?? ''}'];
-      if (!cats.contains('31')) continue;
+      if (!cats.contains('31')) return;
       final path = '${a['url']?['path'] ?? ''}';
-      if (path.isEmpty || !seen.add(path)) continue;
+      if (path.isEmpty || !seen.add(path)) return;
       final titleHtml = '${a['title']?['value'] ?? ''}';
       final full = _plain(titleHtml);
       final films = [for (final em in hp.parseFragment(titleHtml).querySelectorAll('em')) clean(em.text)]
@@ -64,7 +64,7 @@ List<Session> parseReinaSofia(dynamic json, DateTime from) {
           ));
         }
       }
-    }
+    });
   }
   return out;
 }

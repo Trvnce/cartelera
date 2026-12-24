@@ -33,7 +33,8 @@ List<Session> _parseDay(Document doc, DateTime d) {
     final img = box.querySelector('img.bordeCartel');
     final fmt = box.querySelectorAll('img').map((i) => i.attributes['alt'] ?? '').where((x) => x == '35mm' || x == '70mm').toList();
     for (final t in box.querySelectorAll('a.horaXXXL')) {
-      final start = at(d, txt(t));
+      final start = tryAt(d, txt(t));
+      if (start == null) continue;
       final (price, pnote) = _price(start);
       out.add(Session(
         source: 'golem',
@@ -64,10 +65,12 @@ final golem = Source(
     final t = today();
     final out = _parseDay(parseHtml(first), t);
     final days = RegExp(r'golem-madrid/(\d{8})').allMatches(first).map((m) => m.group(1)!).toSet().toList()..sort();
+    final reader = PageReader();
     for (final ds in days) {
       final d = DateTime(int.parse(ds.substring(0, 4)), int.parse(ds.substring(4, 6)), int.parse(ds.substring(6)));
-      if (d != t) out.addAll(_parseDay(parseHtml(await net.getText('$_url/$ds')), d));
+      if (d == t) continue;
+      out.addAll(await reader.read(() async => _parseDay(parseHtml(await net.getText('$_url/$ds')), d)) ?? const []);
     }
-    return out;
+    return reader.finish(out, 'días de Golem');
   },
 );

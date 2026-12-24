@@ -36,12 +36,14 @@ List<Session> spazioSessions(Document doc, String url, DateTime t) {
     final day = int.parse(m[1]!), month = int.parse(m[2]!);
     final d = DateTime(inferYear(month, day, t), month, day);
     for (final h in RegExp(r'\d{1,2}:\d{2}').allMatches(s.substring(m.end))) {
+      final start = tryAt(d, h[0]!);
+      if (start == null) continue;
       out.add(Session(
         source: 'spazio',
         cinema: _name,
         title: tidyTitle(stripVersion(rawTitle)),
         rawTitle: rawTitle,
-        start: at(d, h[0]!),
+        start: start,
         room: m[3] == null ? null : clean(m[3]),
         version: detectVersion([rawTitle]),
         durationMin: firstInt(RegExp(r'(\d+)\s*min').firstMatch(info)?.group(1)),
@@ -65,15 +67,10 @@ final spazio = Source(
     if (doc.querySelector('.pelis') == null) throw Exception('La web de Spazio ya no tiene la forma esperada');
     final pages = spazioFilmPages(doc);
     final out = <Session>[];
-    var failed = 0;
+    final reader = PageReader();
     for (final url in pages) {
-      try {
-        out.addAll(spazioSessions(spazioPage(await net.getBytes(url)), url, today()));
-      } catch (_) {
-        failed++;
-      }
+      out.addAll(await reader.read(() async => spazioSessions(spazioPage(await net.getBytes(url)), url, today())) ?? const []);
     }
-    if (failed > 0) throw PartialRead(out, 'Spazio no cargó $failed de ${pages.length} películas');
-    return out;
+    return reader.finish(out, 'películas de Spazio');
   },
 );

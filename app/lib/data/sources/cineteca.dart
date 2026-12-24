@@ -28,7 +28,7 @@ final cineteca = Source(
   url: '$_base/programacion',
   fetch: (Net net) async {
     final t = today();
-    final end = t.add(const Duration(days: 7));
+    final end = plusDays(t, 7);
     final films = <String, Map<String, Object?>>{};
     for (var page = 0; page < 8; page++) {
       final doc = parseHtml(await net.getText('$_base/programacion?to=${_ymd(t)}&since=${_ymd(end)}&page=$page'));
@@ -56,8 +56,10 @@ final cineteca = Source(
     }
 
     final out = <Session>[];
+    final reader = PageReader();
     for (final e in films.entries) {
-      final doc = parseHtml(await net.getText(e.key));
+      final doc = await reader.read(() async => parseHtml(await net.getText(e.key)));
+      if (doc == null) continue;
       final box = doc.querySelector('.sb-sessions__items');
       if (box == null) continue;
       final buy = doc.querySelector('.field--name-field-ticketing-links a');
@@ -95,12 +97,13 @@ final cineteca = Source(
           final rooms = el.querySelectorAll('.sb-sessions__date-hours-space');
           for (var i = 0; i < hours.length; i++) {
             final d = DateTime(inferYear(month, day), month, day);
-            if (d.isBefore(t)) continue;
+            final start = tryAt(d, txt(hours[i]));
+            if (start == null || d.isBefore(t)) continue;
             out.add(Session(
               source: 'cineteca',
               cinema: 'Cineteca Madrid',
               title: e.value['title'] as String,
-              start: at(d, txt(hours[i])),
+              start: start,
               room: i < rooms.length ? txt(rooms[i]) : null,
               year: year,
               director: director,
@@ -117,6 +120,6 @@ final cineteca = Source(
         }
       }
     }
-    return out;
+    return reader.finish(out, 'películas de Cineteca');
   },
 );

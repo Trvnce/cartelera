@@ -41,6 +41,8 @@ final embajadores = Source(
         if (dd == null || mm == null || mm < 1 || mm > 12 || hora == null || !RegExp(r'\d{1,2}[:.]\d{2}').hasMatch(hora)) continue;
         final d = DateTime(inferYear(mm, dd), mm, dd);
         if (d.isBefore(t)) continue;
+        final start = tryAt(d, hora);
+        if (start == null) continue;
         final recinto = clean(p.attributes['data-recinto']);
         final s = Session(
           source: 'embajadores',
@@ -48,7 +50,7 @@ final embajadores = Source(
           title: title,
           rawTitle: raw,
           cycle: cycle,
-          start: at(d, hora),
+          start: start,
           room: _room(p.attributes['data-sala']),
           version: version,
           director: director,

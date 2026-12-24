@@ -56,21 +56,24 @@ final artistic = Source(
   url: _web,
   fetch: (Net net) async {
     final t = today();
-    final end = t.add(const Duration(days: _days));
+    final end = plusDays(t, _days);
     String two(int n) => n.toString().padLeft(2, '0');
     String day(DateTime d) => '${d.year}-${two(d.month)}-${two(d.day)}';
     String? url = '$_api?per_page=50&start_date=${day(t)}%2000:00:00&end_date=${day(end)}%2023:59:59';
     final out = <Session>[];
+    final reader = PageReader();
     for (var page = 0; url != null && page < _maxPages; page++) {
-      final data = await net.getJson(url) as Map<String, dynamic>;
+      final here = url;
+      final data = await reader.read(() async => await net.getJson(here) as Map<String, dynamic>);
+      if (data == null) break; // sin esta no se sabe cuál es la siguiente
       final events = data['events'];
       if (events is! List) throw Exception('La API de Artistic Metropol ya no tiene la forma esperada');
-      for (final e in events.cast<Map<String, dynamic>>()) {
+      eachItem<Map<String, dynamic>>(events, (e) {
         final s = artisticSession(e);
         if (s != null) out.add(s);
-      }
+      });
       url = data['next_rest_url'] as String?;
     }
-    return out;
+    return reader.finish(out, 'páginas de Artistic Metropol');
   },
 );

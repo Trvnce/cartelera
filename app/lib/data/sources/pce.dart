@@ -54,7 +54,8 @@ List<Session> pceSessions(Document doc, DateTime t) {
         final dd = int.parse(m.group(2)!), mm = int.parse(m.group(3)!);
         if (mm < 1 || mm > 12 || dd < 1 || dd > 31) continue;
         final d = DateTime(inferYear(mm, dd, t), mm, dd);
-        if (!d.isBefore(t)) starts.add(at(d, m.group(4)!));
+        final start = tryAt(d, m.group(4)!);
+        if (start != null && !d.isBefore(t)) starts.add(start);
       }
     }
     for (final start in starts.toList()..sort()) {

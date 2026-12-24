@@ -41,11 +41,11 @@ List<Session> palacioSessions(Map<String, dynamic> event, Map<String, dynamic> d
   final sessions = data['sessions'];
   if (sessions is! Map) return const [];
   final out = <Session>[];
-  for (final s in sessions.values.cast<Map<String, dynamic>>()) {
+  eachItem<Map<String, dynamic>>(sessions.values, (s) {
     final secs = s['startSession'];
-    if (secs is! int) continue;
+    if (secs is! int) return;
     final start = madridFromEpoch(secs);
-    if (start.isBefore(t)) continue;
+    if (start.isBefore(t)) return;
     final room = clean(((s['venue'] as Map?)?['room'] as Map?)?['name'] as String?);
     out.add(Session(
       source: 'palacioprensa',
@@ -64,7 +64,7 @@ List<Session> palacioSessions(Map<String, dynamic> event, Map<String, dynamic> d
       infoUrl: url,
       poster: event['image'] as String?,
     ));
-  }
+  });
   return out;
 }
 
@@ -77,18 +77,12 @@ final palacioPrensa = Source(
     final events = palacioFilmEvents(
         await net.getJson('$_api/events/01?combinedsalesentities=20,99,105', headers: _headers) as Map<String, dynamic>);
     final out = <Session>[];
-    var failed = 0;
+    final reader = PageReader();
     for (final e in events.values) {
-      try {
-        final data = await net.getJson('$_api/sessions/${e['id']}/short/01', headers: _headers) as Map<String, dynamic>;
-        out.addAll(palacioSessions(e, data, t));
-      } catch (_) {
-        failed++;
-      }
+      out.addAll(await reader.read(() async => palacioSessions(
+              e, await net.getJson('$_api/sessions/${e['id']}/short/01', headers: _headers) as Map<String, dynamic>, t)) ??
+          const []);
     }
-    if (failed > 0 && failed * 2 >= events.length) {
-      throw PartialRead(out, 'No cargaron $failed de ${events.length} películas del Palacio de la Prensa');
-    }
-    return out;
+    return reader.finish(out, 'películas del Palacio de la Prensa');
   },
 );

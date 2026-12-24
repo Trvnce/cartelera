@@ -41,13 +41,14 @@ List<Session> plazaCosladaSessions(Element card, String? infoUrl, Map<String, St
     if (m == null) continue;
     final d = DateTime(2000 + int.parse(m[3]!), int.parse(m[2]!), int.parse(m[1]!));
     for (final a in times.querySelectorAll('a')) {
-      if (!RegExp(r'^\d{1,2}[:.]\d{2}$').hasMatch(txt(a))) continue;
+      final start = RegExp(r'^\d{1,2}[:.]\d{2}$').hasMatch(txt(a)) ? tryAt(d, txt(a)) : null;
+      if (start == null) continue;
       out.add(Session(
         source: 'plazacoslada',
         cinema: _name,
         title: title,
         rawTitle: rawTitle,
-        start: at(d, txt(a)),
+        start: start,
         version: version,
         director: director.isEmpty ? null : director,
         year: firstInt(info['año de producción']),
