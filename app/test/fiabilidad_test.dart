@@ -132,4 +132,10 @@ void main() {
     expect(dir.listSync(), hasLength(1));
     await dir.delete(recursive: true);
   });
+
+  test('un salto de línea suelto en un texto no deja sin leer el JSON entero', () {
+    final j = decodeJson('{\n\t"a": "Centro Ouka Leele.\nAula \\"2\\"",\n "b": 3}') as Map;
+    expect(j, {'a': 'Centro Ouka Leele. Aula "2"', 'b': 3});
+    expect(() => decodeJson('<html>caído</html>'), throwsFormatException);
+  });
 }

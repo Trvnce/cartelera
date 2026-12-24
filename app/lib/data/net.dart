@@ -56,7 +56,7 @@ class Net {
       decode(await getBytes(url, headers: headers, post: post));
 
   Future<dynamic> getJson(String url, {Map<String, String>? headers, bool post = false}) async =>
-      jsonDecode(await getText(url, headers: headers, post: post));
+      decodeJson(await getText(url, headers: headers, post: post));
 
   /// Envía un formulario (POST con [fields]). Sin caché: cada envío depende del anterior.
   Future<String> postForm(String url, Map<String, String> fields) async =>
@@ -103,4 +103,32 @@ class Net {
     0x20ac, 0x81, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021, 0x02c6, 0x2030, 0x0160, 0x2039, 0x0152, 0x8d, 0x017d, 0x8f, //
     0x90, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0x9d, 0x017e, 0x0178,
   ];
+}
+
+/// Lee un JSON aunque traiga saltos de línea o tabuladores sueltos dentro de los textos
+/// (inválidos, pero la agenda del Ayuntamiento los manda a veces, y uno solo dejaba sin leer
+/// los cientos de actividades restantes). Solo se repasa si no se puede leer tal cual.
+dynamic decodeJson(String body) {
+  try {
+    return jsonDecode(body);
+  } on FormatException {
+    final out = StringBuffer();
+    var inText = false, escaped = false;
+    for (final c in body.codeUnits) {
+      if (inText && c < 0x20) {
+        out.write(escaped ? 'n' : ' ');
+        escaped = false;
+        continue;
+      }
+      out.writeCharCode(c);
+      if (escaped) {
+        escaped = false;
+      } else if (inText && c == 0x5C) {
+        escaped = true;
+      } else if (c == 0x22) {
+        inText = !inText;
+      }
+    }
+    return jsonDecode(out.toString());
+  }
 }
