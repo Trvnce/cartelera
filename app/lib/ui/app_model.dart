@@ -35,6 +35,7 @@ class AppModel extends ChangeNotifier {
   static const _kFilters = 'ui.filters.v1';
   static const _kTab = 'ui.tab';
   static const _kFavorites = 'favorites.v1';
+  static const _kMissing = 'films.missing.v1';
   static const _kDisabledSources = 'sources.disabled.v1';
   static const _kWatchlistSeen = 'watchlist.seen.v1';
   static const _kTicketCalendar = 'tickets.calendar.v1';
@@ -68,7 +69,7 @@ class AppModel extends ChangeNotifier {
   int staleCount = 0;
 
   /// Películas guardadas (por `filmKey`). Solo se guardan las claves: cuando una
-  /// película deja de tener pases en una cartelera recién leída, su clave se borra
+  /// película deja de salir en la cartelera (ver [missingGrace]), su clave se borra
   /// y, si no queda ninguna, también la entrada de preferencias.
   Set<String> favorites = {};
 
@@ -77,9 +78,13 @@ class AppModel extends ChangeNotifier {
 
   bool isFavorite(String filmKey) => favorites.contains(filmKey);
 
-  void toggleFavorite(String filmKey) {
+  void toggleFavorite(String filmKey) => setFavorite(filmKey, !isFavorite(filmKey));
+
+  /// Deja la película guardada o sin guardar, esté como esté (para «Deshacer»).
+  void setFavorite(String filmKey, bool on) {
+    if (on == isFavorite(filmKey)) return;
     favorites = {...favorites};
-    if (!favorites.remove(filmKey)) favorites.add(filmKey);
+    on ? favorites.add(filmKey) : favorites.remove(filmKey);
     _saveFavorites();
     _recompute();
   }
@@ -242,6 +247,21 @@ class AppModel extends ChangeNotifier {
     return _setAlerts(alerts.copyWith(sources: sources), asking: adding);
   }
 
+  /// Vuelve a dejar los avisos como estaban (para «Deshacer»), con los cines elegidos.
+  Future<void> restoreAlerts(AlertPrefs before) => _setAlerts(before);
+
+  /// ¿Deja Android que la app enseñe notificaciones? Con los avisos puestos y las
+  /// notificaciones quitadas en los ajustes del móvil no llega nada, y hay que decirlo.
+  bool notificationsAllowed = true;
+
+  Future<void> checkNotifications() async {
+    if (!alertsSupported) return;
+    final on = await AlertNotifier.enabled();
+    if (on == notificationsAllowed) return;
+    notificationsAllowed = on;
+    notifyListeners();
+  }
+
   Future<void> setAlertInterval(Duration d) => _setAlerts(alerts.copyWith(interval: d));
 
   /// Avisos de las películas de la watchlist de Letterboxd que lleguen a la cartelera.
@@ -288,6 +308,7 @@ class AppModel extends ChangeNotifier {
     if (p != null) await a.write(p);
     if (!alertsSupported) return true;
     final granted = asking ? await AlertNotifier.requestPermission() : true;
+    if (asking) unawaited(checkNotifications());
     await AlertScheduler.sync(a);
     return granted;
   }
@@ -317,6 +338,10 @@ class AppModel extends ChangeNotifier {
       _tab = (_prefs!.getInt(_kTab) ?? 0).clamp(0, tabCount - 1);
       favorites = {...?_prefs!.getStringList(_kFavorites)};
       watchlistSeen = {...?_prefs!.getStringList(_kWatchlistSeen)};
+      _missing = {
+        for (final m in _prefs!.getStringList(_kMissing) ?? const <String>[])
+          if (m.contains(' ')) m.substring(m.indexOf(' ') + 1): DateTime.tryParse(m.substring(0, m.indexOf(' '))) ?? now,
+      };
       ticketCalendar = _prefs!.getBool(_kTicketCalendar) ?? false;
       final known = {for (final s in allSources) s.id};
       disabledSources = {...?_prefs!.getStringList(_kDisabledSources)}.intersection(known);
@@ -340,12 +365,23 @@ class AppModel extends ChangeNotifier {
     // Los pases que van empezando desaparecen solos.
     _minute = Timer.periodic(const Duration(minutes: 1), (_) => _recompute());
     if (repo.isStale) unawaited(refresh());
+    _lifecycle = AppLifecycleListener(onResume: () => unawaited(_onResume()), onHide: _saveFiltersNow);
     if (alertsSupported) {
-      // Al volver a la app, lo que haya guardado la comprobación en segundo plano.
-      _lifecycle = AppLifecycleListener(onResume: () => unawaited(repo.reloadIfChanged()));
+      unawaited(checkNotifications());
       // Reprograma la tarea (p. ej., tras instalar una versión nueva).
       if (!alerts.isEmpty) unawaited(AlertScheduler.sync(alerts));
     }
+  }
+
+  /// Al volver a la app, que puede llevar horas o días abierta por detrás: lo que haya guardado
+  /// la comprobación en segundo plano, fuera los pases que ya han empezado y, si la cartelera
+  /// está vieja, se actualiza igual que al abrirla.
+  Future<void> _onResume() async {
+    await repo.reloadIfChanged();
+    _recompute();
+    unawaited(checkNotifications());
+    unawaited(meta.syncLetterboxd());
+    if (repo.isStale && !repo.refreshing) unawaited(refresh());
   }
 
   void _onRepo() {
@@ -355,8 +391,7 @@ class AppModel extends ChangeNotifier {
     if (!identical(snap, _lastSnapshot)) {
       // Cartelera nueva salida de una actualización (no la cargada del disco al abrir).
       if (_wasRefreshing && snap != null) {
-        _pruneFavoritesAfterRefresh(snap);
-        _pruneWatchlistSeen(snap);
+        _pruneAfterRefresh(snap);
       }
       _wasRefreshing = repo.refreshing;
       _recompute();
@@ -453,9 +488,19 @@ class AppModel extends ChangeNotifier {
     _filters = f;
     _recompute();
     _saveDebounce?.cancel();
-    _saveDebounce = Timer(const Duration(milliseconds: 400), () {
-      _prefs?.setString(_kFilters, _filters.encode());
-    });
+    _saveDebounce = Timer(const Duration(milliseconds: 400), _saveFiltersNow);
+  }
+
+  void _saveFiltersNow() {
+    _saveDebounce?.cancel();
+    _prefs?.setString(_kFilters, _filters.encode());
+  }
+
+  /// Enseña la cartelera buscando un cine (al tocar un aviso suyo), sin tocar los filtros
+  /// guardados: si alguno lo tapa, se ve puesto y se puede quitar.
+  void showCinema(String cinema) {
+    setTab(0);
+    setFilters(_filters.copyWith(query: cinema));
   }
 
   void setTab(int t) {
@@ -505,26 +550,46 @@ class AppModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Tras cada actualización: una favorita sigue guardada mientras la película aparezca
-  /// en lo que se acaba de leer (cualquier cine, cualquier día). Si la lectura ya no la
-  /// encuentra, se borra su clave. Ni el paso de las horas, ni la búsqueda, ni los
-  /// filtros borran nunca una favorita: solo una lectura nueva de las webs.
-  void _pruneFavoritesAfterRefresh(Snapshot fresh) {
-    if (favorites.isEmpty) return;
-    final present = {for (final s in fresh.sessions) s.filmKey};
-    final gone = favorites.difference(present);
-    if (gone.isEmpty) return;
-    favorites = favorites.difference(gone);
-    _saveFavorites();
-  }
+  /// Películas guardadas (favoritas o ya vistas en el aviso de la watchlist) que no salen en
+  /// las últimas lecturas, y desde cuándo.
+  Map<String, DateTime> _missing = {};
 
-  void _pruneWatchlistSeen(Snapshot fresh) {
-    if (watchlistSeen.isEmpty) return;
+  /// Días que se espera a una película que ha dejado de salir antes de olvidarla. Hay cines que
+  /// solo publican los pases de hoy: una actualización de noche ya no los trae, y al día
+  /// siguiente vuelven. Mientras tanto no se ve en Favoritas, porque no tiene pases.
+  static const missingGrace = Duration(days: 3);
+
+  /// Tras cada actualización: una favorita sigue guardada mientras la película aparezca
+  /// en lo que se acaba de leer (cualquier cine, cualquier día). Si las lecturas dejan de
+  /// encontrarla [missingGrace] días seguidos, se borra su clave. Ni el paso de las horas, ni
+  /// la búsqueda, ni los filtros borran nunca una favorita: solo las lecturas de las webs. Lo
+  /// mismo con lo ya visto del aviso de la watchlist.
+  void _pruneAfterRefresh(Snapshot fresh) {
     final present = {for (final s in fresh.sessions) s.filmKey};
-    final kept = watchlistSeen.intersection(present);
-    if (kept.length == watchlistSeen.length) return;
-    watchlistSeen = kept;
-    _saveWatchlistSeen();
+    final n = now;
+    final missing = <String, DateTime>{
+      for (final k in {...favorites, ...watchlistSeen})
+        if (!present.contains(k)) k: _missing[k] ?? n,
+    };
+    final gone = {for (final e in missing.entries) if (n.difference(e.value) >= missingGrace) e.key};
+    if (gone.isNotEmpty) {
+      missing.removeWhere((k, _) => gone.contains(k));
+      if (favorites.any(gone.contains)) {
+        favorites = favorites.difference(gone);
+        _saveFavorites();
+      }
+      if (watchlistSeen.any(gone.contains)) {
+        watchlistSeen = watchlistSeen.difference(gone);
+        _saveWatchlistSeen();
+      }
+    }
+    if (mapEquals(missing, _missing)) return;
+    _missing = missing;
+    if (missing.isEmpty) {
+      _prefs?.remove(_kMissing); // sin residuos
+    } else {
+      _prefs?.setStringList(_kMissing, [for (final e in missing.entries) '${e.value.toIso8601String()} ${e.key}']);
+    }
   }
 
   /// Todos los pases por delante de una película, cumplan o no los filtros.

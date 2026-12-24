@@ -6,6 +6,7 @@ import 'package:html/dom.dart';
 
 import 'model.dart';
 import 'net.dart';
+import 'safe_file.dart';
 import 'sources/source.dart';
 
 /// Completa el póster de los pases que no lo traen. La imagen de la web del propio cine
@@ -17,7 +18,7 @@ const _vertical = {'embajadores': 0, 'golem': 1, 'renoir': 2, 'ecartelera': 3, '
 const _maxFetch = 160;
 
 /// Versión del formato de la caché: al cambiar cómo se elige la imagen, se relee todo.
-const _cacheVersion = '2';
+const _cacheVersion = '3';
 
 Future<void> fillPosters(List<Session> sessions, Net net, File cacheFile,
     {Duration budget = const Duration(seconds: 100)}) async {
@@ -40,9 +41,11 @@ Future<void> fillPosters(List<Session> sessions, Net net, File cacheFile,
     await Future.wait(toFetch.take(_maxFetch).map((url) async {
       try {
         cache[url] = pagePoster(parseHtml(await net.getText(url)), url)?.encode();
-      } catch (_) {
-        cache[url] = null;
-      }
+      } on HttpException catch (e) {
+        // La ficha ya no existe: no se vuelve a pedir. Cualquier otro fallo (sin red, web
+        // caída) no se apunta, para volver a intentarlo la próxima vez.
+        if (e.message == 'HTTP 404' || e.message == 'HTTP 410') cache[url] = null;
+      } catch (_) {}
     })).timeout(budget);
   } on TimeoutException catch (_) {}
 
@@ -82,7 +85,7 @@ Future<void> fillPosters(List<Session> sessions, Net net, File cacheFile,
     s.poster ??= wide[s.filmKey];
   }
   try {
-    await cacheFile.writeAsString(jsonEncode(cache));
+    await writeSafely(cacheFile, jsonEncode(cache));
   } catch (_) {}
 }
 

@@ -50,10 +50,15 @@ final allSources = <Source>[
 /// Lee todas las fuentes desde el móvil. Cada fuente va por su lado (en paralelo) y
 /// [Net] espacia las peticiones a una misma web. Una fuente rota no tumba a las demás:
 /// de ella se conserva lo último bueno de [previous], marcado como `stale`.
+///
+/// Con [budget], ninguna fuente espera más allá de ese tiempo desde el principio (la tarea en
+/// segundo plano tiene un máximo que pone Android); [posterBudget] es el tope de los pósters.
 Future<Snapshot> refreshAll({
   Snapshot? previous,
   required void Function(RefreshProgress p) onProgress,
   List<Source>? sources,
+  Duration? budget,
+  Duration posterBudget = const Duration(seconds: 100),
 }) async {
   final list = sources ?? allSources;
   final net = await Net.create();
@@ -61,6 +66,15 @@ Future<Snapshot> refreshAll({
   final running = <String>{for (final s in list) s.name};
   final finished = <SourceStatus>[];
   final sessions = <Session>[];
+  final clock = Stopwatch()..start();
+  // Fuentes leídas bien pero con alguna página perdida: se conservan sus pases de antes.
+  final incomplete = <String>{};
+
+  Duration limitOf(Source src) {
+    if (budget == null) return src.timeout;
+    final left = budget - clock.elapsed;
+    return left < src.timeout ? (left.isNegative ? Duration.zero : left) : src.timeout;
+  }
 
   void report() => onProgress(RefreshProgress(
         total: list.length + 1, // +1: pósters
@@ -75,12 +89,17 @@ Future<Snapshot> refreshAll({
   final before = {for (final f in previous?.sources ?? const <SourceStatus>[]) f.id: f};
   Future<({List<Session> got, String? error, bool transient})> read(Source src) async {
     try {
-      final got = cleanSessions(await src.fetch(net).timeout(src.timeout)).map(classify).toList();
+      final got = cleanSessions(await src.fetch(net).timeout(limitOf(src))).map(classify).toList();
       if (got.isEmpty && !src.emptyIsOk) {
         return (got: got, error: 'La web respondió pero no se leyó ningún pase (¿ha cambiado?)', transient: false);
       }
       return (got: got, error: dropWarning(before[src.id], got.length), transient: false);
     } on PartialRead catch (e) {
+      if (e.minor && e.sessions.isNotEmpty) {
+        incomplete.add(src.id);
+        final got = cleanSessions(e.sessions).map(classify).toList();
+        return (got: got, error: dropWarning(before[src.id], got.length), transient: false);
+      }
       return (got: cleanSessions(e.sessions).map(classify).toList(), error: e.message, transient: false);
     } catch (e) {
       return (got: <Session>[], error: _short(e), transient: _isTransient(e));
@@ -106,7 +125,7 @@ Future<Snapshot> refreshAll({
     // Segundo intento para lo que falló por la red o por tiempo: pasa, sobre todo, si el
     // sistema ha dormido la app a mitad de lectura y, al despertar, todas las esperas
     // han vencido de golpe.
-    if (retry.isNotEmpty) {
+    if (retry.isNotEmpty && (budget == null || budget - clock.elapsed > const Duration(seconds: 40))) {
       await Future<void>.delayed(const Duration(seconds: 2));
       running.addAll(retry.map((s) => s.name));
       report();
@@ -117,20 +136,21 @@ Future<Snapshot> refreshAll({
     report();
     final dir = await getApplicationSupportDirectory();
     try {
-      await fillPosters(sessions, net, File('${dir.path}/posters.json')).timeout(const Duration(seconds: 150));
+      await fillPosters(sessions, net, File('${dir.path}/posters.json'), budget: posterBudget)
+          .timeout(posterBudget + const Duration(seconds: 30));
     } catch (_) {}
     running.remove('Pósters');
   } finally {
     net.close();
   }
 
-  // De las fuentes que fallaron o avisaron hoy, lo último que se supo (solo pases futuros
-  // que no hayan vuelto a salir).
-  final failed = {for (final f in finished) if (!f.ok) f.id};
+  // De las fuentes que fallaron, avisaron o se quedaron a medias hoy, lo último que se supo
+  // (solo pases futuros que no hayan vuelto a salir, aunque sea en otra sala).
+  final failed = {...incomplete, for (final f in finished) if (!f.ok) f.id};
   if (previous != null && failed.isNotEmpty) {
-    final have = {for (final s in sessions) s.key};
+    final have = {for (final s in sessions) s.slot};
     for (final s in previous.sessions) {
-      if (failed.contains(s.source) && s.start.isAfter(now) && have.add(s.key)) {
+      if (failed.contains(s.source) && s.start.isAfter(now) && !have.contains(s.slot)) {
         s.stale = true;
         sessions.add(s);
       }
@@ -163,6 +183,8 @@ String? dropWarning(SourceStatus? prev, int count) {
 
 bool _isTransient(Object e) {
   if (e is TimeoutException || e is SocketException || e is http.ClientException) return true;
+  // La conexión segura se cortó a medias (red mala), salvo que el certificado sea el problema.
+  if (e is HandshakeException) return !e.toString().contains('CERTIFICATE_VERIFY_FAILED');
   if (e is HttpException) {
     final code = int.tryParse(RegExp(r'^HTTP (\d{3})').firstMatch(e.message)?.group(1) ?? '');
     return code == null || code >= 500 || code == 429;
@@ -172,7 +194,8 @@ bool _isTransient(Object e) {
 
 String _short(Object e) {
   final s = e.toString().replaceFirst(RegExp(r'^(Exception|HttpException|SocketException|HandshakeException|ClientException):\s*'), '');
-  if (e is HandshakeException || s.contains('CERTIFICATE_VERIFY_FAILED')) return 'Certificado de la web no válido para el móvil';
-  if (e is SocketException || s.contains('Failed host lookup')) return 'Sin conexión con la web';
+  if (s.contains('CERTIFICATE_VERIFY_FAILED')) return 'Certificado de la web no válido para el móvil';
+  if (e is TimeoutException) return 'La web ha tardado demasiado en contestar';
+  if (e is HandshakeException || e is SocketException || s.contains('Failed host lookup')) return 'Sin conexión con la web';
   return s.length > 160 ? '${s.substring(0, 160)}…' : s;
 }

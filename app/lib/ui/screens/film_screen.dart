@@ -70,6 +70,7 @@ class FilmScreen extends StatefulWidget {
   }) {
     final reduce = WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
     return PageRouteBuilder<void>(
+      settings: RouteSettings(name: 'film:$filmKey'), // para no apilar dos veces la misma
       opaque: false,
       transitionDuration: Duration(milliseconds: reduce ? 1 : openMs.round()),
       reverseTransitionDuration: Duration(milliseconds: reduce ? 1 : closeMs.round()),

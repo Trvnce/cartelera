@@ -38,13 +38,21 @@ Session _s(String title, Duration from) => Session(
 
 Snapshot _snap(List<Session> s) => Snapshot(generatedAt: DateTime.now(), sources: const [], sessions: s);
 
+/// Modelo con el reloj adelantado a voluntad.
+class _Clocked extends AppModel {
+  _Clocked(super.repo);
+  Duration ahead = Duration.zero;
+  @override
+  DateTime get now => DateTime.now().add(ahead);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('una favorita se mantiene mientras sigue en cartel y se borra sin residuos cuando desaparece', () async {
+  test('una favorita se mantiene mientras sigue en cartel y se borra sin residuos cuando deja de salir', () async {
     SharedPreferences.setMockInitialValues({});
     final repo = _FakeRepo(_snap([_s('Alien', const Duration(hours: 2)), _s('Ordet', const Duration(hours: 3))]));
-    final m = AppModel(repo);
+    final m = _Clocked(repo);
     await m.init();
 
     m.toggleFavorite(normTitle('Alien'));
@@ -56,19 +64,39 @@ void main() {
     await repo.refresh();
     expect(m.favorites, {'alien', 'ordet'});
 
-    // Una actualización que sigue trayendo Alien (otro día) pero ya no Ordet.
+    // Una actualización que sigue trayendo Alien (otro día) pero ya no Ordet: deja de verse,
+    // aunque se recuerda unos días por si vuelve (hay cines que solo publican los de hoy).
     repo.failNext = false;
     repo.next = _snap([_s('Alien', const Duration(days: 4))]);
+    await repo.refresh();
+    expect(m.favoriteFilms.map((f) => f.title), ['Alien']);
+    expect(m.favorites, {'alien', 'ordet'});
+
+    // Al día siguiente vuelve a salir: sigue siendo favorita, y la cuenta empieza de cero.
+    m.ahead = const Duration(days: 1);
+    repo.next = _snap([_s('Alien', const Duration(days: 4)), _s('Ordet', const Duration(days: 2))]);
+    await repo.refresh();
+    expect(m.favoriteFilms.map((f) => f.title), ['Ordet', 'Alien']);
+
+    // Pasa los días de cortesía sin salir: se olvida del todo.
+    repo.next = _snap([_s('Alien', const Duration(days: 9))]);
+    await repo.refresh();
+    m.ahead = const Duration(days: 5);
+    repo.next = _snap([_s('Alien', const Duration(days: 9))]);
     await repo.refresh();
     expect(m.favorites, {'alien'});
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getStringList('favorites.v1'), ['alien']);
 
     // Cuando tampoco está Alien, no queda ni la entrada en preferencias.
-    repo.next = _snap([_s('Vertigo', const Duration(hours: 1))]);
+    repo.next = _snap([_s('Vertigo', const Duration(days: 20))]);
+    await repo.refresh();
+    m.ahead = const Duration(days: 9);
+    repo.next = _snap([_s('Vertigo', const Duration(days: 20))]);
     await repo.refresh();
     expect(m.favorites, isEmpty);
     expect(prefs.containsKey('favorites.v1'), isFalse);
+    expect(prefs.containsKey('films.missing.v1'), isFalse);
     expect(jsonEncode(prefs.getKeys().toList()).contains('favorites'), isFalse);
   });
 

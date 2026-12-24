@@ -30,7 +30,21 @@ void main() {
 
 final _navigator = GlobalKey<NavigatorState>();
 
-/// Notificaciones de pases nuevos: al pulsar una se abre la ficha de esa película.
+/// Abre una pantalla desde un aviso. Si ya es la que se está viendo no se apila otra igual
+/// (tocar varias veces el aviso de una entrada dejaba varias, una encima de otra).
+void _openNamed(String name, Route<void> Function(RouteSettings) build) {
+  final nav = _navigator.currentState;
+  if (nav == null) return;
+  String? top;
+  nav.popUntil((r) {
+    top = r.settings.name;
+    return true;
+  });
+  if (top != name) nav.push(build(RouteSettings(name: name)));
+}
+
+/// Notificaciones de pases nuevos: al pulsar una se abre la ficha de esa película (o la
+/// cartelera de ese cine, si es un resumen).
 Future<void> _initAlerts(AppModel model) async {
   final launchedWith = await AlertNotifier.init(onOpen: (k) => _openFilm(model, k));
   if (launchedWith != null) _openFilm(model, launchedWith);
@@ -82,7 +96,7 @@ void _openTicket(AppModel model, String id) {
     return;
   }
   if (model.tickets.byId(id) == null) return;
-  _navigator.currentState?.push(SlidePageRoute<void>(builder: (_) => TicketScreen(model: model, ticketId: id)));
+  _openNamed('ticket:$id', (s) => SlidePageRoute<void>(settings: s, builder: (_) => TicketScreen(model: model, ticketId: id)));
 }
 
 void _openFilm(AppModel model, String filmKey) {
@@ -96,7 +110,13 @@ void _openFilm(AppModel model, String filmKey) {
     model.addListener(wait);
     return;
   }
-  _navigator.currentState?.push(FilmScreen.route(model: model, filmKey: filmKey));
+  if (filmKey.startsWith(AlertNote.cinemaPayload)) {
+    // Resumen de un cine: la cartelera, solo con lo suyo.
+    _navigator.currentState?.popUntil((r) => r.isFirst);
+    model.showCinema(filmKey.substring(AlertNote.cinemaPayload.length));
+    return;
+  }
+  _openNamed('film:$filmKey', (_) => FilmScreen.route(model: model, filmKey: filmKey));
 }
 
 /// Vista previa del diseño de iPhone en un Android:

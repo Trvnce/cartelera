@@ -33,9 +33,13 @@ class Source {
 /// la mitad de los días no cargó). La app enseña [message] como aviso, se queda con estos
 /// pases y conserva además los pases futuros de la lectura anterior que no hayan salido.
 class PartialRead implements Exception {
-  PartialRead(this.sessions, this.message);
+  PartialRead(this.sessions, this.message, {this.minor = false});
   final List<Session> sessions;
   final String message;
+
+  /// Falta poco (alguna ficha suelta): no merece un aviso, pero los pases futuros que ya se
+  /// conocían y no han salido se conservan igual.
+  final bool minor;
   @override
   String toString() => message;
 }
