@@ -36,10 +36,16 @@ class RefreshService : Service() {
             }
         } catch (e: Exception) {
             // Si el sistema no lo deja (p. ej., la app ya no está delante): sin servicio, sin cierre.
+            starting = false
             stopSelf()
             return START_NOT_STICKY
         }
+        starting = false
         running = true
+        if (stopWhenReady) {
+            stopWhenReady = false
+            stopSelf()
+        }
         return START_NOT_STICKY
     }
 
@@ -61,6 +67,11 @@ class RefreshService : Service() {
         @Volatile
         var running = false
             private set
+
+        /** Pedido, pero aún sin arrancar. Pararlo en ese momento hace que Android cierre la app
+         *  («no llamó a startForeground»): se apunta y se para solo en cuanto arranque. */
+        private var starting = false
+        private var stopWhenReady = false
 
         private fun ensureChannel(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -96,9 +107,12 @@ class RefreshService : Service() {
 
         fun start(context: Context): Boolean = try {
             val i = Intent(context, RefreshService::class.java)
+            stopWhenReady = false
+            starting = true
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(i) else context.startService(i)
             true
         } catch (e: Exception) {
+            starting = false
             false // p. ej., si el sistema no deja arrancarlo: la lectura sigue igual, sin servicio
         }
 
@@ -108,6 +122,10 @@ class RefreshService : Service() {
         }
 
         fun stop(context: Context) {
+            if (starting) {
+                stopWhenReady = true
+                return
+            }
             context.stopService(Intent(context, RefreshService::class.java))
         }
     }
