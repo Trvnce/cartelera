@@ -46,8 +46,9 @@ List<Session> pillalasSessions(Document doc, DateTime d, String sourceId, String
         final link = item.querySelector('a.cine-session-time');
         final hour = txt(item.querySelector('.cine-session-hour'));
         if (link == null || !RegExp(r'^\d{1,2}[:.]\d{2}').hasMatch(hour)) continue;
-        var start = at(d, hour);
-        if (start.hour < 5) start = start.add(const Duration(days: 1));
+        var start = tryAt(d, hour);
+        if (start == null) continue;
+        if (start.hour < 5) start = plusDays(start, 1);
         final format = txt(item.querySelector('.cine-session-format'));
         final room = txt(item.querySelector('.cine-session-room'));
         out.add(Session(
@@ -83,20 +84,15 @@ Source pillalasSource({required String id, required String cinema, required Stri
           throw Exception('La cartelera de $name en Pillalas ya no tiene la forma esperada');
         }
         final out = pillalasSessions(first, t, id, name);
-        var failed = 0;
+        final reader = PageReader();
         final days = pillalasDays(first, cinema, t).where((d) => d != t).toList();
         for (final d in days) {
           final ds = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-          try {
-            out.addAll(pillalasSessions(parseHtml(await net.getText('${_page(cinema)}?fecha=$ds')), d, id, name));
-          } catch (_) {
-            failed++;
-          }
+          out.addAll(await reader.read(() async =>
+                  pillalasSessions(parseHtml(await net.getText('${_page(cinema)}?fecha=$ds')), d, id, name)) ??
+              const []);
         }
-        if (days.length >= 4 && failed * 2 > days.length) {
-          throw PartialRead(out, 'Pillalas no cargó $failed de ${days.length} días de $name');
-        }
-        return out;
+        return reader.finish(out, 'días de $name');
       },
     );
 

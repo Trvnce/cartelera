@@ -228,7 +228,11 @@ void main() {
       final sheet = find.byType(FilterSheet);
       await tester.tap(find.descendant(of: sheet, matching: find.text('HOY')));
       await tester.pumpAndSettle();
-      await tester.tap(find.descendant(of: sheet, matching: find.text('SOLO PASES ESPECIALES')));
+      // En un móvil bajito esta fila queda bajo la barra: se llega recorriendo la hoja.
+      final special = find.descendant(of: sheet, matching: find.text('SOLO PASES ESPECIALES'));
+      await tester.drag(find.descendant(of: sheet, matching: find.text('MAÑANA')).first, const Offset(0, -120));
+      await tester.pumpAndSettle();
+      await tester.tap(special);
       await tester.pumpAndSettle();
       expect(model.filters.onlySpecial, isTrue);
       final cinemas = find.descendant(of: sheet, matching: find.text('FILMOTECAS Y SALAS DE AUTOR'));

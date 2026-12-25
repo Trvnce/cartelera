@@ -31,6 +31,7 @@ final casamerica = Source(
     if (doc.querySelector('article.card') == null) throw Exception('La página de cine de Casa de América ya no tiene la forma esperada');
     final out = <Session>[];
     final seen = <String>{};
+    final reader = PageReader();
     for (final card in doc.querySelectorAll('article.card')) {
       final a = card.querySelector('.card-title a') ?? card.querySelector('h3 a');
       final href = a?.attributes['href'];
@@ -39,13 +40,16 @@ final casamerica = Source(
       final d0 = _firstDate(summary);
       if (d0 != null && d0.isBefore(t) && !summary.toLowerCase().contains('del ')) continue;
       final url = absUrl(_base, href)!;
-      final page = parseHtml(await net.getText(url));
+      final page = await reader.read(() async => parseHtml(await net.getText(url)));
+      if (page == null) continue;
       final text = txt(page.querySelector('main') ?? page.body);
       final fm = RegExp(r'Fecha y hora:?(.{0,160})').firstMatch(text);
       if (fm == null) continue;
       final d = _firstDate(fm.group(1)!);
       final tm = RegExp(r'(\d{1,2}[:.]\d{2})').firstMatch(fm.group(1)!);
       if (d == null || tm == null || d.isBefore(t)) continue;
+      final start = tryAt(d, tm.group(1)!);
+      if (start == null) continue;
       final title = txt(a);
       final cm = RegExp('${RegExp.escape(title)}\\s+(.{3,90}?)\\s+Proyecci').firstMatch(text);
       final meta = RegExp(r"([\p{L} ,]+),\s*((?:19|20)\d{2})\s*/\s*(\d+)\s*['’]", unicode: true).firstMatch(text);
@@ -55,7 +59,7 @@ final casamerica = Source(
         source: 'casamerica',
         cinema: 'Casa de América (Sala Iberia)',
         title: title,
-        start: at(d, tm.group(1)!),
+        start: start,
         room: 'Sala Iberia',
         year: meta != null ? int.parse(meta.group(2)!) : null,
         durationMin: meta != null ? int.parse(meta.group(3)!) : null,
@@ -69,6 +73,6 @@ final casamerica = Source(
         poster: absUrl(_base, card.querySelector('img')?.attributes['src']),
       ));
     }
-    return out;
+    return reader.finish(out, 'fichas de Casa de América');
   },
 );

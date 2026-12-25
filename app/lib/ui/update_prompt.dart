@@ -137,12 +137,20 @@ Future<void> offerUpdate(BuildContext context, AppUpdate u) async {
       ),
     ),
   ));
+  // El aviso de descarga se cierra una sola vez: si fallaba la instalación (con él ya
+  // cerrado) se cerraba también la pantalla de debajo y la app se quedaba en negro.
+  var open = true;
+  void closeDialog() {
+    if (open) nav.pop();
+    open = false;
+  }
+
   try {
     final apk = await Updater.download(u, onProgress: (p) => progress.value = p);
-    nav.pop();
+    closeDialog();
     await Updater.install(apk); // Android enseña ahora su confirmación
   } catch (e) {
-    nav.pop();
+    closeDialog();
     messenger.showSnackBar(SnackBar(content: Text('No se ha podido descargar la actualización: $e')));
   } finally {
     progress.dispose();

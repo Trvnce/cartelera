@@ -49,6 +49,14 @@ abstract final class TicketReminders {
     }
   }
 
+  /// Abre los ajustes de notificaciones de la app en Android.
+  static Future<void> openNotificationSettings() async {
+    if (!supported) return;
+    try {
+      await _channel.invokeMethod<void>('notificationSettings');
+    } catch (_) {}
+  }
+
   /// [onOpen] recibe el id de la entrada cuyo aviso se ha tocado. Devuelve el id con el que
   /// se abrió la app, si fue por un aviso.
   ///

@@ -50,7 +50,7 @@ List<Session> mk2PalacioSessions(Document doc, DateTime t) {
   final tabs = doc.querySelectorAll('.rotulo_dia');
   if (tabs.isEmpty) throw Exception('La cartelera de mk2 Palacio de Hielo ya no tiene la forma esperada');
   final base = doc.querySelector('base')?.attributes['href'] ?? _site;
-  final last = t.add(const Duration(days: mk2DaysAhead));
+  final last = plusDays(t, mk2DaysAhead);
   final out = <Session>[];
   for (final tab in tabs) {
     final num = tab.attributes['data-num'];
@@ -71,8 +71,9 @@ List<Session> mk2PalacioSessions(Document doc, DateTime t) {
         final mark = txt(a.querySelector('span'));
         final hm = RegExp(r'(\d{1,2})[:.](\d{2})').firstMatch(txt(a).replaceFirst(mark, ''));
         if (hm == null) continue;
-        var start = at(d, hm.group(0)!);
-        if (start.hour < _lateNightHour) start = start.add(const Duration(days: 1));
+        var start = tryAt(d, hm.group(0)!);
+        if (start == null) continue;
+        if (start.hour < _lateNightHour) start = plusDays(start, 1);
         // Solo «VOSE» es una versión; sin marca se deja sin marcar (no se supone doblada).
         final version = RegExp(r'^v\.?o\.?s\.?e\.?$', caseSensitive: false).hasMatch(mark) ? 'VOSE' : null;
         out.add(Session(

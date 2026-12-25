@@ -1,10 +1,12 @@
 import 'package:barcode_widget/barcode_widget.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../app_model.dart';
 import '../format.dart';
 import '../home/film_cell.dart';
+import '../motion.dart';
 import '../../data/tickets.dart';
 import '../slide_route.dart';
 import '../theme.dart';
@@ -13,8 +15,12 @@ import '../tickets/ticket_screen.dart';
 import '../widgets/glyphs.dart';
 import '../widgets/poster.dart';
 
+/// Margen de un aviso que sale por encima de la barra de pestañas ([lift] = su alto), para no
+/// taparla. null = abajo del todo, como siempre.
+EdgeInsets? snackMargin(double lift) => lift <= 0 ? null : EdgeInsets.fromLTRB(12, 0, 12, lift + 8);
+
 /// Marca o desmarca una favorita y lo confirma con un aviso que permite deshacer.
-void toggleFavoriteWithFeedback(BuildContext context, AppModel model, String key, String title) {
+void toggleFavoriteWithFeedback(BuildContext context, AppModel model, String key, String title, {double lift = 0}) {
   final wasFav = model.isFavorite(key);
   model.toggleFavorite(key);
   final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
@@ -26,10 +32,11 @@ void toggleFavoriteWithFeedback(BuildContext context, AppModel model, String key
         overflow: TextOverflow.ellipsis,
       ),
       behavior: SnackBarBehavior.floating,
+      margin: snackMargin(lift),
       duration: const Duration(seconds: 3),
       // Con «Deshacer», Flutter la deja fija salvo persist: false.
       persist: false,
-      action: SnackBarAction(label: 'Deshacer', onPressed: () => model.toggleFavorite(key)),
+      action: SnackBarAction(label: 'Deshacer', onPressed: () => model.setFavorite(key, wasFav)),
     ),
   );
 }
@@ -39,7 +46,7 @@ const bool amberTickets = true;
 
 /// Quita una entrada al deslizarla y deja un aviso con «Deshacer»; el archivo solo se
 /// borra cuando el aviso se va sin deshacer.
-Future<void> removeTicketWithUndo(BuildContext context, AppModel model, Ticket t) async {
+Future<void> removeTicketWithUndo(BuildContext context, AppModel model, Ticket t, {double lift = 0}) async {
   final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
   final taken = model.tickets.byId(t.id);
   if (taken == null) return;
@@ -50,6 +57,7 @@ Future<void> removeTicketWithUndo(BuildContext context, AppModel model, Ticket t
     SnackBar(
       content: Text('Entrada borrada: ${t.title}', maxLines: 2, overflow: TextOverflow.ellipsis),
       behavior: SnackBarBehavior.floating,
+      margin: snackMargin(lift),
       duration: const Duration(seconds: 4),
       persist: false,
       action: SnackBarAction(
@@ -74,9 +82,13 @@ class FavoritesView extends StatelessWidget {
     required this.onOpenFilm,
     required this.bottomPadding,
     this.controller,
+    this.onRefresh,
   });
 
   final AppModel model;
+
+  /// Tirar hacia abajo en lo alto vuelve a leer la cartelera.
+  final Future<void> Function()? onRefresh;
 
   /// Para subir arriba del todo al volver a tocar la pestaña.
   final ScrollController? controller;
@@ -92,75 +104,78 @@ class FavoritesView extends StatelessWidget {
     void openTicket(Ticket t) => Navigator.of(context).push(
           SlidePageRoute<void>(builder: (_) => TicketScreen(model: model, ticketId: t.id)),
         );
-    return CustomScrollView(
-      key: const PageStorageKey('favorites'),
-      controller: controller,
-      physics: const AlwaysScrollableScrollPhysics(),
-      slivers: [
-        // Mis entradas: «+ Añadir» lee un PDF y busca su pase; también se añaden desde la ficha.
-        SliverToBoxAdapter(
-          child: _SectionBar(
-            'Mis entradas',
-            tickets.isEmpty ? '' : '${tickets.length}',
-            action: '+ Añadir',
-            onAction: () => pickAndAddTicket(context, model, gallery: false),
-            amber: amberTickets && tickets.isNotEmpty,
-          ),
-        ),
-        if (tickets.isNotEmpty) ...[
-          SliverList.builder(
-            itemCount: tickets.length,
-            itemBuilder: (context, i) => _SwipeToDelete(
-              ticket: tickets[i],
-              onDelete: () => removeTicketWithUndo(context, model, tickets[i]),
-              child: TicketRow(ticket: tickets[i], now: now, amber: amberTickets, onTap: () => openTicket(tickets[i])),
+    return PullToRefresh(
+      onRefresh: onRefresh,
+      child: CustomScrollView(
+        key: const PageStorageKey('favorites'),
+        controller: controller,
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          // Mis entradas: «+ Añadir» lee un PDF y busca su pase; también se añaden desde la ficha.
+          SliverToBoxAdapter(
+            child: _SectionBar(
+              'Mis entradas',
+              tickets.isEmpty ? '' : '${tickets.length}',
+              action: '+ Añadir',
+              onAction: () => pickAndAddTicket(context, model, gallery: false),
+              amber: amberTickets && tickets.isNotEmpty,
             ),
           ),
-        ],
-        SliverToBoxAdapter(child: _SectionBar('Favoritas · por próximo pase', '${films.length}')),
-        if (films.isEmpty)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 60, 16, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'AÚN NO HAS GUARDADO NINGUNA',
-                    style: AppType.tight(28, weight: 600, tracking: -0.03, height: 0.95),
-                  ),
-                  const SizedBox(height: 14),
-                  const MonoText(
-                    'Guárdala desde su ficha o mantén pulsado su cartel en Películas. '
-                    'Cuando deja de estar en cartel, desaparece de aquí sola.',
-                    maxLines: 5,
-                  ),
-                ],
+          if (tickets.isNotEmpty) ...[
+            SliverList.builder(
+              itemCount: tickets.length,
+              itemBuilder: (context, i) => _SwipeToDelete(
+                ticket: tickets[i],
+                onDelete: () => removeTicketWithUndo(context, model, tickets[i], lift: bottomPadding - 24),
+                child: TicketRow(ticket: tickets[i], now: now, amber: amberTickets, onTap: () => openTicket(tickets[i])),
               ),
             ),
-          ),
-        SliverList.builder(
-          itemCount: films.length,
-          itemBuilder: (context, i) => _FavoriteRow(
-            film: films[i],
-            now: now,
-            onTap: () => onOpenFilm(films[i].key),
-            onLongPress: () => toggleFavoriteWithFeedback(context, model, films[i].key, films[i].title),
-          ),
-        ),
-        if (past.isNotEmpty) ...[
-          SliverToBoxAdapter(child: _SectionBar('Entradas pasadas', '${past.length}')),
+          ],
+          SliverToBoxAdapter(child: _SectionBar('Favoritas · por próximo pase', '${films.length}')),
+          if (films.isEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 60, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'AÚN NO HAS GUARDADO NINGUNA',
+                      style: AppType.tight(28, weight: 600, tracking: -0.03, height: 0.95),
+                    ),
+                    const SizedBox(height: 14),
+                    const MonoText(
+                      'Guárdala desde su ficha o mantén pulsado su cartel en Películas. '
+                      'Cuando deja de estar en cartel, desaparece de aquí sola.',
+                      maxLines: 5,
+                    ),
+                  ],
+                ),
+              ),
+            ),
           SliverList.builder(
-            itemCount: past.length,
-            itemBuilder: (context, i) => _SwipeToDelete(
-              ticket: past[i],
-              onDelete: () => removeTicketWithUndo(context, model, past[i]),
-              child: TicketRow(ticket: past[i], now: now, past: true, onTap: () => openTicket(past[i])),
+            itemCount: films.length,
+            itemBuilder: (context, i) => _FavoriteRow(
+              film: films[i],
+              now: now,
+              onTap: () => onOpenFilm(films[i].key),
+              onLongPress: () => toggleFavoriteWithFeedback(context, model, films[i].key, films[i].title, lift: bottomPadding - 24),
             ),
           ),
+          if (past.isNotEmpty) ...[
+            SliverToBoxAdapter(child: _SectionBar('Entradas pasadas', '${past.length}')),
+            SliverList.builder(
+              itemCount: past.length,
+              itemBuilder: (context, i) => _SwipeToDelete(
+                ticket: past[i],
+                onDelete: () => removeTicketWithUndo(context, model, past[i], lift: bottomPadding - 24),
+                child: TicketRow(ticket: past[i], now: now, past: true, onTap: () => openTicket(past[i])),
+              ),
+            ),
+          ],
+          SliverToBoxAdapter(child: SizedBox(height: bottomPadding)),
         ],
-        SliverToBoxAdapter(child: SizedBox(height: bottomPadding)),
-      ],
+      ),
     );
   }
 }
@@ -181,7 +196,7 @@ class _SectionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 40,
+      height: action == null ? 40 : 48, // con botón, sitio para el dedo
       padding: EdgeInsets.only(left: 16, right: action == null ? 16 : 0),
       decoration: BoxDecoration(
         color: amber ? AppColors.amber : null,
@@ -198,20 +213,15 @@ class _SectionBar extends StatelessWidget {
           if (action == null)
             MonoText(count)
           else
-            Semantics(
-              button: true,
+            Pressable(
+              key: const ValueKey('ticket-add-file'),
               label: 'Añadir una entrada desde un archivo',
-              excludeSemantics: true,
-              child: GestureDetector(
-                key: const ValueKey('ticket-add-file'),
-                behavior: HitTestBehavior.opaque,
-                onTap: onAction,
-                child: SizedBox(
-                  height: 40,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Center(child: MonoText(action!, color: amber ? AppColors.onAmber : AppColors.amber)),
-                  ),
+              onTap: onAction,
+              child: SizedBox(
+                height: 48,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Center(child: MonoText(action!, color: amber ? AppColors.onAmber : AppColors.amber)),
                 ),
               ),
             ),
@@ -225,32 +235,54 @@ class _SectionBar extends StatelessWidget {
 const _amberHairline = BorderSide(color: Color(0x33000000));
 
 /// Deslizar una entrada a cualquier lado la borra (con «Deshacer» en el aviso).
-class _SwipeToDelete extends StatelessWidget {
+class _SwipeToDelete extends StatefulWidget {
   const _SwipeToDelete({required this.ticket, required this.onDelete, required this.child});
   final Ticket ticket;
   final VoidCallback onDelete;
   final Widget child;
 
   @override
+  State<_SwipeToDelete> createState() => _SwipeToDeleteState();
+}
+
+class _SwipeToDeleteState extends State<_SwipeToDelete> {
+  /// Ya se ha pasado el punto en el que, al soltar, se borra: el rótulo se enciende y vibra.
+  final _armed = ValueNotifier<bool>(false);
+
+  @override
+  void dispose() {
+    _armed.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    Widget side(Alignment a) => ColoredBox(
-          color: AppColors.bg,
-          child: Align(
-            alignment: a,
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 20),
-              child: MonoText('Borrar', color: AppColors.error),
+    Widget side(Alignment a) => ValueListenableBuilder<bool>(
+          valueListenable: _armed,
+          builder: (context, armed, _) => ColoredBox(
+            color: armed ? AppColors.error : AppColors.bg,
+            child: Align(
+              alignment: a,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: MonoText(armed ? 'Suelta para borrar' : 'Borrar', color: armed ? AppColors.bg : AppColors.error),
+              ),
             ),
           ),
         );
     return Dismissible(
-      key: ValueKey('ticket-swipe-${ticket.id}'),
+      key: ValueKey('ticket-swipe-${widget.ticket.id}'),
       background: side(Alignment.centerLeft),
       secondaryBackground: side(Alignment.centerRight),
-      onDismissed: (_) => onDelete(),
+      onUpdate: (d) {
+        if (d.reached == _armed.value) return;
+        _armed.value = d.reached;
+        HapticFeedback.selectionClick();
+      },
+      onDismissed: (_) => widget.onDelete(),
       child: Semantics(
-        customSemanticsActions: {const CustomSemanticsAction(label: 'Borrar entrada'): onDelete},
-        child: child,
+        customSemanticsActions: {const CustomSemanticsAction(label: 'Borrar entrada'): widget.onDelete},
+        child: widget.child,
       ),
     );
   }
@@ -291,6 +323,7 @@ class TicketRow extends StatelessWidget {
     final code = past ? null : _previewCode(t);
     return Semantics(
       button: true,
+      onTap: onTap,
       label: 'Entrada. ${t.title}. $day ${fmtTime(t.start)}. $place. $seats',
       excludeSemantics: true,
       child: InkWell(
@@ -409,6 +442,8 @@ class _FavoriteRow extends StatelessWidget {
     final dy = directorYear(f);
     return Semantics(
       button: true,
+      onTap: onTap,
+      onLongPress: onLongPress,
       label: '${f.title}. ${fmtWhen(next.start, now)}. ${next.cinema}',
       onLongPressHint: 'Quitar de favoritas',
       excludeSemantics: true,

@@ -9,6 +9,7 @@ import 'alerts.dart';
 import 'engine.dart';
 import 'keep_alive.dart';
 import 'model.dart';
+import 'safe_file.dart';
 import 'sources/source.dart';
 
 /// Punto único de datos para la interfaz.
@@ -26,7 +27,13 @@ class CarteleraRepository extends ChangeNotifier {
 
   /// Hora a partir de la cual la cartelera se considera vieja y se actualiza sola al abrir.
   static const staleAfter = Duration(hours: 6);
-  bool get isStale =>
+
+  /// Tras un intento sin red no se insiste hasta pasado un rato.
+  static const retryAfter = Duration(minutes: 10);
+  DateTime? _lastAttempt;
+  bool get isStale => _isOld && (_lastAttempt == null || DateTime.now().difference(_lastAttempt!) > retryAfter);
+
+  bool get _isOld =>
       snapshot == null || _fromSample || DateTime.now().difference(snapshot!.generatedAt) > staleAfter;
 
   /// true mientras se enseñan los datos de ejemplo del paquete (nunca se ha actualizado).
@@ -48,9 +55,15 @@ class CarteleraRepository extends ChangeNotifier {
     try {
       final f = await _file();
       if (await f.exists()) {
+        final m = await f.lastModified();
         snapshot = _withoutRetired(await readSnapshotFile(f.path));
-        _fileStamp = await f.lastModified();
-      } else {
+        _fileStamp = m;
+      }
+    } catch (_) {
+      // Guardada pero ilegible: como la primera vez, y se actualiza sola.
+    }
+    try {
+      if (snapshot == null) {
         // Primera vez: datos de ejemplo del paquete hasta la primera actualización.
         final raw = await rootBundle.loadString('assets/sample_snapshot.json');
         snapshot = Snapshot.fromJson(jsonDecode(raw) as Map<String, dynamic>);
@@ -80,21 +93,25 @@ class CarteleraRepository extends ChangeNotifier {
 
   Future<void> save(Snapshot s) async {
     final f = await _file();
-    await f.writeAsString(jsonEncode(s.toJson()));
+    await writeSafely(f, jsonEncode(s.toJson()));
     _fileStamp = await f.lastModified();
   }
 
   /// Vuelve a leer la cartelera guardada si otro proceso (los avisos en segundo plano) la
   /// ha reescrito desde la última vez. Para llamarlo al volver a la app.
   Future<void> reloadIfChanged() async {
-    if (refreshing || _fromSample) return;
+    if (refreshing) return;
     try {
       final f = await _file();
       if (!await f.exists()) return;
       final m = await f.lastModified();
       if (_fileStamp != null && !m.isAfter(_fileStamp!)) return;
-      snapshot = _withoutRetired(await readSnapshotFile(f.path));
+      final s = _withoutRetired(await readSnapshotFile(f.path));
+      if (refreshing) return; // mientras se leía ha empezado una actualización
+      snapshot = s;
       _fileStamp = m;
+      _fromSample = false;
+      lastError = null;
       notifyListeners();
     } catch (_) {}
   }
@@ -109,9 +126,15 @@ class CarteleraRepository extends ChangeNotifier {
   /// Mientras dura, [RefreshKeepAlive] impide que Android congele la app si se sale de ella.
   Future<void> refresh({List<Source>? sources, bool partial = false}) async {
     if (refreshing) return;
+    // Lo que haya guardado la comprobación en segundo plano es la referencia: sin esto se
+    // pisaría y se volvería a avisar de lo mismo.
+    await reloadIfChanged();
+    if (refreshing) return;
+    _lastAttempt = DateTime.now();
     progress = RefreshProgress(total: 1, done: 0, running: const [], finished: const []);
     notifyListeners();
     await RefreshKeepAlive.start();
+    await ReadingMark.set();
     try {
       final prev = snapshot;
       var s = await runRefresh(previous: prev, sources: sources, onProgress: (p) {
@@ -119,16 +142,24 @@ class CarteleraRepository extends ChangeNotifier {
         RefreshKeepAlive.progress(p.done, p.total);
         notifyListeners();
       });
-      if (partial && prev != null && !_fromSample) s = mergePartialSnapshot(prev, s);
+      // Sin red no hay cartelera nueva: se queda la que había, con su fecha de verdad.
+      if (!partial && nothingRead(s)) {
+        lastError = s.sources.every((f) => f.error == 'Sin conexión con la web')
+            ? 'Sin conexión. ${_fromSample ? 'Conéctate y vuelve a actualizar.' : 'Se mantiene la última cartelera leída.'}'
+            : 'Ninguna web ha respondido. Vuelve a intentarlo en un rato.';
+        return;
+      }
+      if (partial && prev != null && !_fromSample) {
+        s = mergePartialSnapshot(prev, s);
+      } else if (partial) {
+        // Una fuente suelta sin cartelera de verdad detrás: cuenta como vieja, para que las
+        // demás se lean en cuanto se pueda y no dentro de seis horas.
+        s = Snapshot(generatedAt: s.generatedAt.subtract(staleAfter), sources: s.sources, sessions: s.sessions);
+      }
       // Avisos: lo mismo que la comprobación en segundo plano, ahora que ya se ha leído.
-      if (!_fromSample) {
+      if (!_fromSample && prev != null) {
         final wl = inWatchlist;
-        final found = newAlertMatches(prev, s, alerts, inWatchlist: wl);
-        unawaited(AlertNotifier.notify(found, watchlist: {
-          if (alerts.watchlist && wl != null)
-            for (final x in found)
-              if (wl(x.filmKey)) x.filmKey,
-        }));
+        unawaited(checkAlerts(prev, s, alerts, inWatchlist: wl).then<void>((_) {}, onError: (_) {}));
       }
       snapshot = s;
       _fromSample = false;
@@ -138,6 +169,7 @@ class CarteleraRepository extends ChangeNotifier {
       lastError = 'Error al actualizar: $e';
     } finally {
       progress = null;
+      await ReadingMark.clear();
       await RefreshKeepAlive.stop();
       notifyListeners();
     }

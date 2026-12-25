@@ -36,8 +36,8 @@ String? ocineVersion(Map<String, dynamic> sub) {
 List<Session> ocineSessions(Map<String, dynamic> data, String host, String sourceId, String cinema, DateTime t,
     {Map<int, String?> subs = const {}}) {
   final out = <Session>[];
-  for (final p in (data['pelicules'] as List? ?? const []).cast<Map<String, dynamic>>()) {
-    if (p['esdeveniment'] == true && p['categoria'] != 'grup') continue;
+  eachItem<Map<String, dynamic>>(data['pelicules'] as List? ?? const [], (p) {
+    if (p['esdeveniment'] == true && p['categoria'] != 'grup') return;
     final rawTitle = clean(p['titol'] as String?);
     final title = tidyTitle(stripVersion(rawTitle));
     final original = clean(p['titolOriginal'] as String?);
@@ -47,8 +47,8 @@ List<Session> ocineSessions(Map<String, dynamic> data, String host, String sourc
       final d = DateTime.tryParse('${s['data']}');
       final h = '${s['hora'] ?? ''}';
       if (d == null || !RegExp(r'^\d{1,2}:\d{2}').hasMatch(h)) continue;
-      final start = at(d, h);
-      if (start.isBefore(t)) continue;
+      final start = tryAt(d, h);
+      if (start == null || start.isBefore(t)) continue;
       final sub = s['idPelicula'];
       final dubbed = foreign ? 'DOBLADA' : null;
       // Subpelícula leída: su versión manda. Si no, la del título; y si la película tiene
@@ -75,7 +75,7 @@ List<Session> ocineSessions(Map<String, dynamic> data, String host, String sourc
         poster: p['posterUrl'] is String ? 'https://$host${p['posterUrl']}' : null,
       ));
     }
-  }
+  });
   return out;
 }
 

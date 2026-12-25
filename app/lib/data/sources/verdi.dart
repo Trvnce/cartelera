@@ -15,7 +15,7 @@ final verdi = Source(
     final data = await net.getJson('$_base/api/get-events') as Map<String, dynamic>;
     final now = DateTime.now();
     final out = <Session>[];
-    for (final e in (data['result'] as List? ?? const []).cast<Map<String, dynamic>>()) {
+    eachItem<Map<String, dynamic>>(data['result'] as List? ?? const [], (e) {
       final raw = clean((e['locale_title'] ?? e['title_name'])?.toString());
       final directors = ((e['directors'] as List?) ?? const [])
           .whereType<List>()
@@ -67,7 +67,7 @@ final verdi = Source(
           poster: poster,
         ));
       }
-    }
+    });
     return out;
   },
 );

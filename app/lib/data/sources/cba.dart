@@ -47,6 +47,8 @@ final cba = Source(
       }
       for (final r in rows) {
         if (r['title'] == null || !RegExp(r'^\d').hasMatch(r['hora'] ?? '')) continue;
+        final start = tryAt(d, r['hora']!);
+        if (start == null) continue;
         final tipo = r['tipo'] ?? '', info = r['info'] ?? '';
         final estreno = tipo.toLowerCase().startsWith('estreno');
         final free = RegExp(r'entrada libre|entrada gratuita', caseSensitive: false).hasMatch(info);
@@ -58,7 +60,7 @@ final cba = Source(
           cinema: 'Cine Estudio (Círculo de Bellas Artes)',
           title: title,
           rawTitle: r['title'],
-          start: at(d, r['hora']!),
+          start: start,
           room: 'Sala única',
           director: (r['director'] ?? '').isEmpty ? null : r['director'],
           cycle: namedCycle ?? (estreno ? null : 'Ciclo'),

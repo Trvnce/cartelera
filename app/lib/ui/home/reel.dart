@@ -92,6 +92,7 @@ class Reel extends StatelessWidget {
                 ];
                 return Semantics(
                   button: true,
+                  onTap: () => onOpenFilm(f, surface: 'reel'),
                   label: '${f.title}. ${fmtWhen(next.start, now)}. ${next.cinema}',
                   excludeSemantics: true,
                   child: GestureDetector(

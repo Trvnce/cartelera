@@ -63,6 +63,10 @@ class Session {
   /// Identidad estable del pase.
   String get key => '$cinema|${room ?? ''}|${start.toIso8601String()}|${normTitle(title)}';
 
+  /// El mismo pase sin contar la sala: hay cines que la asignan o la cambian después de
+  /// publicarlo, y no por eso es otro pase.
+  String get slot => '$cinema|${start.toIso8601String()}|${normTitle(title)}';
+
   /// Clave para agrupar el mismo título entre cines.
   String get filmKey => normTitle(title);
 

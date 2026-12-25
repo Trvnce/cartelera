@@ -43,7 +43,7 @@ DateTime? _dayDate(String label, String href, DateTime t) {
 
 DateTime? _dateFromDay(int day, DateTime t) {
   for (var i = 0; i < 45; i++) {
-    final d = t.add(Duration(days: i));
+    final d = plusDays(t, i);
     if (d.day == day) return d;
   }
   return null;
@@ -179,7 +179,7 @@ Source _cinemaSource(String id, String path, String name, bool vo) {
         final href = a.attributes['href'];
         if (href == null) continue;
         final d = _dayDate(a.attributes['title'] ?? a.text, href, t);
-        if (d != null && !d.isAfter(t.add(const Duration(days: _daysAhead)))) days.add((d, href));
+        if (d != null && !d.isAfter(plusDays(t, _daysAhead))) days.add((d, href));
       }
       if (days.isEmpty) days.add((t, url));
       final out = <Session>[];
@@ -197,8 +197,9 @@ Source _cinemaSource(String id, String path, String name, bool vo) {
         }
         out.addAll(_parse(page, sourceId, name, vo, d, prices));
       }
-      if (days.length >= 4 && failed * 2 > days.length) {
-        throw PartialRead(out, 'eCartelera no cargó $failed de ${days.length} días de este cine');
+      if (failed > 0) {
+        throw PartialRead(out, 'eCartelera no cargó $failed de ${days.length} días de este cine',
+            minor: days.length < 4 || failed * 2 <= days.length);
       }
       return out;
     },

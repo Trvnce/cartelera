@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../safe_file.dart';
 import 'film_meta.dart';
 import 'letterboxd.dart';
 import 'tmdb.dart';
@@ -91,12 +92,15 @@ class MetaStore extends ChangeNotifier {
   Future<void> load() async {
     if (_loaded) return;
     _loaded = true;
+    // Cada fichero por su lado: si uno está dañado, el otro se lee igual.
     try {
       final f = await _file('film_meta.json');
       if (f != null && await f.exists()) {
         _meta = await compute(_readMetaFile, f.path);
         _revision++;
       }
+    } catch (_) {}
+    try {
       final l = await _file('letterboxd.json');
       if (l != null && await l.exists()) {
         letterboxd = LetterboxdState.fromJson(jsonDecode(await l.readAsString()) as Map<String, dynamic>);
@@ -123,9 +127,9 @@ class MetaStore extends ChangeNotifier {
   Future<void> _save() async {
     try {
       final f = await _file('film_meta.json');
-      await f?.writeAsString(jsonEncode({for (final e in _meta.entries) e.key: e.value.toJson()}));
+      if (f != null) await writeSafely(f, jsonEncode({for (final e in _meta.entries) e.key: e.value.toJson()}));
       final l = await _file('letterboxd.json');
-      await l?.writeAsString(jsonEncode(letterboxd.toJson()));
+      if (l != null) await writeSafely(l, jsonEncode(letterboxd.toJson()));
     } catch (_) {}
   }
 

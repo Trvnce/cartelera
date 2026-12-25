@@ -103,7 +103,8 @@ List<CallaoFilm> callaoFilms(Document doc, DateTime t) {
         final d = DateTime(inferYear(mm, dd, t), mm, dd);
         if (d.isBefore(t)) continue;
         for (final h in _time.allMatches(m.group(4)!)) {
-          times.add(at(d, h.group(0)!));
+          final start = tryAt(d, h.group(0)!);
+          if (start != null) times.add(start);
         }
       }
     }
@@ -174,15 +175,13 @@ final callao = Source(
 
     // Horarios de ReservaEntradas (si falla, se queda la página del cine).
     final re = <String, CallaoReFilm>{}; // id → película
-    try {
-      final pages = callaoSessionPages([parseHtml(await net.getText(_reHome)), doc]);
-      for (final url in pages) {
-        try {
-          final f = callaoReFilm(parseHtml(await net.getText(url)), t);
-          if (f != null) re[_reSessions.firstMatch(url)!.group(2)!] = f;
-        } catch (_) {/* una película que no carga no tumba el resto */}
-      }
-    } catch (_) {/* ReservaEntradas caído: solo la página del cine */}
+    // Lo que no cargue no tumba el resto: se conservan los pases que ya se conocían.
+    final reader = PageReader();
+    final home = await reader.read(() async => parseHtml(await net.getText(_reHome)));
+    for (final url in callaoSessionPages([?home, doc])) {
+      final f = await reader.read(() async => callaoReFilm(parseHtml(await net.getText(url)), t));
+      if (f != null) re[_reSessions.firstMatch(url)!.group(2)!] = f;
+    }
 
     // Empareja cada película del cine con la suya en ReservaEntradas (por enlace o título).
     final used = <String>{};
@@ -236,6 +235,6 @@ final callao = Source(
     for (final e in re.entries) {
       if (!used.contains(e.key) && e.value.shows.isNotEmpty) await emit(null, e.value);
     }
-    return out;
+    return reader.finish(out, 'películas de Callao');
   },
 );

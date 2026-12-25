@@ -59,6 +59,8 @@ List<(String, Session)> ramblaSessions(Document doc, [Map<String, String?> versi
       final m = RegExp(r'idPelicula=(\d+)&cine=RAMBLA&fecha=(\d{2})/(\d{2})/(\d{4})&hora=(\d{1,2}:\d{2})&sala=(\d+)')
           .firstMatch(a.attributes['href']!);
       if (m == null) continue;
+      final start = tryAt(DateTime(int.parse(m[4]!), int.parse(m[3]!), int.parse(m[2]!)), m[5]!);
+      if (start == null) continue;
       out.add((
         m[1]!,
         Session(
@@ -66,7 +68,7 @@ List<(String, Session)> ramblaSessions(Document doc, [Map<String, String?> versi
           cinema: _name,
           title: title,
           rawTitle: rawTitle,
-          start: at(DateTime(int.parse(m[4]!), int.parse(m[3]!), int.parse(m[2]!)), m[5]!),
+          start: start,
           room: 'Sala ${m[6]}',
           version: detectVersion([rawTitle]) ?? versions[m[1]],
           durationMin: firstInt(RegExp(r'(\d+)\s*min').firstMatch(info)?.group(1)),

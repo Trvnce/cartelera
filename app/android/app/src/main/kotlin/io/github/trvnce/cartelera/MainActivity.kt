@@ -3,9 +3,11 @@ package io.github.trvnce.cartelera
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.CalendarContract
 import android.provider.OpenableColumns
+import android.provider.Settings
 import java.io.File
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -106,6 +108,19 @@ class MainActivity : FlutterFragmentActivity() {
     private fun ticketOf(intent: Intent?): String? =
         if (intent?.action == TicketReminder.ACTION_OPEN) intent?.getStringExtra(TicketReminder.EXTRA_TICKET) else null
 
+    /** Los ajustes de notificaciones de la app en Android (para volver a permitirlas). */
+    private fun openNotificationSettings() {
+        val i = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        }
+        try {
+            startActivity(i)
+        } catch (_: ActivityNotFoundException) {
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         tickets = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "cartelera/tickets").also {
@@ -113,6 +128,10 @@ class MainActivity : FlutterFragmentActivity() {
                 when (call.method) {
                     "sync" -> {
                         TicketReminder.sync(applicationContext, call.argument<String>("tickets") ?: "[]")
+                        result.success(null)
+                    }
+                    "notificationSettings" -> {
+                        openNotificationSettings()
                         result.success(null)
                     }
                     "initial" -> {

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:html/dom.dart' show Document, Element;
 import 'package:pdfrx/pdfrx.dart';
 
 import '../model.dart';
@@ -120,8 +121,11 @@ final equis = Source(
 
     // Carteles y fichas de la taquilla.
     final taq = <String, (String?, String)>{};
-    final tdoc = parseHtml(await net.getText(_taquilla));
-    for (final row in tdoc.querySelectorAll('div.row')) {
+    Document? tdoc;
+    try {
+      tdoc = parseHtml(await net.getText(_taquilla));
+    } catch (_) {/* sin taquilla: los pases del PDF salen igual, sin cartel */}
+    for (final row in tdoc?.querySelectorAll('div.row') ?? const <Element>[]) {
       final a = row.querySelector('.title a');
       if (a == null) continue;
       final img = row.querySelector('img[data-src]');
@@ -133,7 +137,8 @@ final equis = Source(
     final out = <Session>[];
     for (final it in _parseColumns(cols)) {
       final d = DateTime(year, month, it['day'] as int);
-      if (d.isBefore(t)) continue;
+      final start = tryAt(d, it['time'] as String);
+      if (start == null || d.isBefore(t)) continue;
       var title = (it['title'] as String).replaceFirst(RegExp(r'^F+ESTIVAL'), 'FESTIVAL').replaceAll(RegExp(r'-$'), '');
       String? cycle;
       final m = _cycleRe.firstMatch(title);
@@ -153,7 +158,7 @@ final equis = Source(
         cinema: 'Sala Equis',
         title: tidyTitle(title),
         rawTitle: it['title'] as String,
-        start: at(d, it['time'] as String),
+        start: start,
         room: 'Sala única',
         version: cm != null ? detectVersion([cm.group(3)]) : null,
         director: (director ?? '').isEmpty ? null : director,

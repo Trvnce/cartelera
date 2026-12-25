@@ -19,11 +19,15 @@ DateTime today() {
   return DateTime(n.year, n.month, n.day);
 }
 
-/// Las carteleras no dan el año: el de hoy, salvo que la fecha quede muy atrás.
+/// Las carteleras no dan el año: el de hoy, salvo que la fecha quede muy atrás (en diciembre,
+/// «3 de enero» es del año que viene) o demasiado lejos (en enero, un «30 de diciembre» que
+/// aún no han quitado ya pasó: no es un pase para dentro de un año).
 int inferYear(int month, int day, [DateTime? ref]) {
   final t = ref ?? today();
   var y = t.year;
-  if (DateTime(y, month, day).difference(t).inDays < -60) y += 1;
+  final away = DateTime(y, month, day).difference(t).inDays;
+  if (away < -60) y += 1;
+  if (away > 300) y -= 1;
   return y;
 }
 
@@ -36,6 +40,19 @@ DateTime at(DateTime d, String hhmm) {
   if (h > 24 || min > 59) throw FormatException('Hora no válida: $hhmm');
   return DateTime(d.year, d.month, d.day, h, min);
 }
+
+/// Como [at], pero null si la hora no se entiende («Agotado», «25:70»): un pase mal escrito
+/// se salta y no tumba la lectura de todo el cine.
+DateTime? tryAt(DateTime d, String hhmm) {
+  try {
+    return at(d, hhmm);
+  } on FormatException {
+    return null;
+  }
+}
+
+/// [n] días después de [d], a la misma hora. Sumar 24 horas falla los días de cambio de hora.
+DateTime plusDays(DateTime d, int n) => DateTime(d.year, d.month, d.day + n, d.hour, d.minute);
 
 final _versionPatterns = <(String, RegExp)>[
   ('VOSE', RegExp(r'v\.?\s?o\.?\s?s\.?\s?e|vose|subtitulad|sub\.?\s*castellano|v\.o\.\s*sub', caseSensitive: false)),

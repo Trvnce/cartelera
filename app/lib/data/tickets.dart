@@ -227,10 +227,27 @@ class TicketStore extends ChangeNotifier {
       final f = await _ensureFolder();
       final idx = _index(f);
       if (!idx.existsSync()) return;
-      final list = jsonDecode(await idx.readAsString()) as List;
-      _all = _sorted([
-        for (final e in list) _withPassCode(f, Ticket.fromJson(e as Map<String, dynamic>)),
-      ]);
+      final raw = await idx.readAsString();
+      List list;
+      var damaged = false;
+      try {
+        list = jsonDecode(raw) as List;
+      } catch (_) {
+        list = const [];
+        damaged = true;
+      }
+      final read = <Ticket>[];
+      for (final e in list) {
+        // Una entrada ilegible no se lleva por delante a las demás.
+        try {
+          read.add(_withPassCode(f, Ticket.fromJson(e as Map<String, dynamic>)));
+        } catch (_) {
+          damaged = true;
+        }
+      }
+      // El próximo guardado sustituye el índice: se aparta una copia de lo que no se entendió.
+      if (damaged) await idx.copy('${f.path}/tickets.dañado.json');
+      _all = _sorted(read);
       notifyListeners();
     } catch (_) {
       // Sin carpeta (pruebas) o con el índice dañado: se arranca sin entradas.

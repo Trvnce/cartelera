@@ -121,6 +121,12 @@ abstract final class Updater {
   static Future<File> download(AppUpdate u, {void Function(double? progress)? onProgress}) async {
     final dir = await getTemporaryDirectory();
     final file = File('${dir.path}/cartelera-${u.version}.apk');
+    // Los APK de versiones anteriores (o a medias) se quedaban ocupando sitio para siempre.
+    try {
+      for (final f in dir.listSync()) {
+        if (f is File && RegExp(r'/cartelera-[\d.]+\.apk$').hasMatch(f.path)) f.deleteSync();
+      }
+    } catch (_) {}
     final client = http.Client();
     try {
       final res = await client.send(http.Request('GET', Uri.parse(u.apkUrl))..headers['User-Agent'] = 'Cartelera-app');
@@ -128,12 +134,15 @@ abstract final class Updater {
       final total = res.contentLength ?? (u.size > 0 ? u.size : null);
       final sink = file.openWrite();
       var got = 0;
-      await for (final chunk in res.stream.timeout(const Duration(seconds: 30))) {
-        sink.add(chunk);
-        got += chunk.length;
-        onProgress?.call(total == null ? null : got / total);
+      try {
+        await for (final chunk in res.stream.timeout(const Duration(seconds: 30))) {
+          sink.add(chunk);
+          got += chunk.length;
+          onProgress?.call(total == null ? null : (got / total).clamp(0.0, 1.0));
+        }
+      } finally {
+        await sink.close();
       }
-      await sink.close();
       if (u.size > 0 && got != u.size) throw const HttpException('La descarga se ha cortado');
       return file;
     } finally {

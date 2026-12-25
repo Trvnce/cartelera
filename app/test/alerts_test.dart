@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:cartelera/data/alert_memory.dart';
 import 'package:cartelera/data/alerts.dart';
 import 'package:cartelera/data/model.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,8 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 final _now = DateTime(2026, 11, 27, 12);
 
-Session _s(String title, {String source = 'renoir', String cinema = 'Renoir Princesa', int day = 28, int hour = 20, List<String>? tags, bool stale = false}) =>
-    Session(source: source, cinema: cinema, title: title, start: DateTime(2026, 11, day, hour), tags: tags, stale: stale);
+Session _s(String title, {String source = 'renoir', String cinema = 'Renoir Princesa', int day = 28, int hour = 20, List<String>? tags, bool stale = false, String? room}) =>
+    Session(room: room, source: source, cinema: cinema, title: title, start: DateTime(2026, 11, day, hour), tags: tags, stale: stale);
 
 SourceStatus _st(String id, {bool ok = true}) =>
     SourceStatus(id: id, name: id, url: 'https://$id', ok: ok, count: 1, at: _now);
@@ -128,5 +131,78 @@ void main() {
     expect(a.copyWith(films: {}, sources: {}).isEmpty, isTrue);
     expect(a.copyWith(films: {}, sources: {}, watchlist: true).isEmpty, isFalse);
     expect(a.copyWith(watchlist: true).interval, const Duration(minutes: 30));
+  });
+
+  test('un cine que solo publica los pases de hoy no «vuelve a llegar» cada mañana', () {
+    final memory = AlertMemory();
+    final monday = _snap([_s('Perfect Days', day: 27, hour: 20)]);
+    memory.learn(monday, _now);
+    // Al día siguiente: la lectura guardada ya no tiene pases por delante.
+    final tuesday = DateTime(2026, 11, 28, 10);
+    final fresh = _snap([_s('Perfect Days', day: 28, hour: 20)]);
+    expect(newAlertMatches(monday, fresh, watchFilm, now: tuesday), hasLength(1)); // sin memoria, se repetía
+    expect(newAlertMatches(monday, fresh, watchFilm, memory: memory, now: tuesday), isEmpty);
+    // Si pasan muchos días sin estar en ese cine, sí es una llegada.
+    final later = DateTime(2026, 12, 12, 10);
+    final back = Snapshot(generatedAt: later, sources: [_st('renoir')], sessions: [
+      Session(source: 'renoir', cinema: 'Renoir Princesa', title: 'Perfect Days', start: DateTime(2026, 12, 12, 20)),
+    ]);
+    expect(newAlertMatches(monday, back, watchFilm, memory: memory, now: later), hasLength(1));
+  });
+
+  test('asignar o cambiar la sala no es un pase nuevo', () {
+    final prefs = AlertPrefs(sources: {'renoir'});
+    expect(newAlertMatches(_snap([_s('Alien')]), _snap([_s('Alien', room: 'Sala 3')]), prefs, now: _now), isEmpty);
+  });
+
+  test('una fuente que falló pero conserva sus pases sí avisa de lo que llegó mientras', () {
+    final prev = _snap([_s('Otra', stale: true)], sources: [_st('renoir', ok: false)]);
+    final fresh = _snap([_s('Otra'), _s('Perfect Days')]);
+    expect(newAlertMatches(prev, fresh, watchFilm, now: _now).map((s) => s.title), ['Perfect Days']);
+  });
+
+  test('lo ya contado no se repite aunque la cartelera guardada lo haya perdido', () {
+    final prefs = AlertPrefs(sources: {'renoir'});
+    final memory = AlertMemory()..learn(_snap([_s('Alien')]), _now);
+    expect(newAlertMatches(_snap([]), _snap([_s('Alien')]), prefs, memory: memory, now: _now), isEmpty);
+    // Y sobrevive a guardarse y leerse.
+    final back = AlertMemory.fromJson(jsonDecode(jsonEncode(memory.toJson())) as Map<String, dynamic>);
+    expect(back.sawSlot(_s('Alien')), isTrue);
+    expect(back.wasPlaying(_s('Alien', hour: 23), _now), isTrue);
+    expect(back.knowsSource('renoir'), isTrue);
+    // Lo que ya ha empezado se olvida.
+    back.learn(_snap([]), DateTime(2026, 11, 29));
+    expect(back.sawSlot(_s('Alien')), isFalse);
+  });
+
+  test('un cine que publica la semana entera da un solo aviso; una película vigilada, el suyo', () {
+    final prefs = watchFilm.copyWith(sources: {'renoir'});
+    final found = [
+      for (final t in ['Alien', 'Ordet', 'Vértigo', 'Stalker']) ...[_s(t), _s(t, hour: 22)],
+      _s('Perfect Days', hour: 19),
+    ];
+    final notes = planAlerts(found, prefs);
+    expect(notes, hasLength(2));
+    expect(notes.first.payload, normTitle('Perfect Days'));
+    expect(notes.first.title, 'Pase nuevo: Perfect Days');
+    expect(notes.last.payload, 'cinema:Renoir Princesa');
+    expect(notes.last.title, '4 películas con pases nuevos en Renoir Princesa');
+    expect(notes.last.lines, hasLength(4));
+    expect(notes.last.until, DateTime(2026, 11, 28, 22));
+    // Una o dos películas: un aviso cada una, que abre su ficha.
+    expect(planAlerts([_s('Alien'), _s('Ordet')], prefs).map((n) => n.payload), ['alien', 'ordet']);
+  });
+
+  test('la mezcla parcial no arrastra pases de días pasados', () {
+    final prev = _snap([_s('Vieja', source: 'academia', day: 20), _s('Futura', source: 'academia')]);
+    final fresh = Snapshot(generatedAt: _now, sources: [_st('renoir')], sessions: const []);
+    expect(mergePartialSnapshot(prev, fresh).sessions.map((s) => s.title), ['Futura']);
+  });
+
+  test('sin red no hay cartelera nueva', () {
+    final failed = [_st('renoir', ok: false), _st('academia', ok: false)];
+    expect(nothingRead(_snap([_s('Alien', stale: true)], sources: failed)), isTrue);
+    expect(nothingRead(_snap([_s('Alien')], sources: failed)), isFalse); // lectura a medias
+    expect(nothingRead(_snap([])), isFalse);
   });
 }

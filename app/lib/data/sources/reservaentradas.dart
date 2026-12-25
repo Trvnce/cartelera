@@ -76,14 +76,15 @@ ReFilm? reFilm(Document doc, DateTime t) {
       }
       final link = el.querySelector('a');
       final hm = RegExp(r'\d{1,2}[:.]\d{2}').firstMatch(txt(link));
-      if (link == null || hm == null) continue;
+      final start = hm == null ? null : tryAt(d, hm.group(0)!);
+      if (link == null || start == null) continue;
       final pop = el.attributes['popover-content'] ?? '';
       final info = txt(parseHtml(pop.replaceAll(RegExp(r'<br\s*/?>'), ' ')).body);
       final room = RegExp(r'Sala:\s*(\S+)').firstMatch(info)?.group(1);
       final seats = RegExp(r'Plazas disponibles:\s*(\d+)\s*/\s*(\d+)').firstMatch(info);
       final fmt = RegExp(r'Formato:\s*([^\n]*?)\s*(?:Plazas|Numerada|$)').firstMatch(info)?.group(1);
       shows.add(ReShow(
-        at(d, hm.group(0)!),
+        start,
         room == null ? null : 'Sala $room',
         format,
         link.attributes['href'],
@@ -121,15 +122,9 @@ Source reservaEntradasSource({required String id, required String cinema, requir
       }
       final pages = reSessionPages(cinema, [doc]);
       final out = <Session>[];
-      var failed = 0;
+      final reader = PageReader();
       for (final url in pages) {
-        final ReFilm? f;
-        try {
-          f = reFilm(parseHtml(await net.getText(url)), t);
-        } catch (_) {
-          failed++; // una película que no carga no tumba el resto
-          continue;
-        }
+        final f = await reader.read(() async => reFilm(parseHtml(await net.getText(url)), t));
         if (f == null) continue;
         final special = _special.hasMatch(f.title) || url.contains('/ses-esp-');
         final title = tidyTitle(stripVersion(f.title.replaceFirst(_special, '')));
@@ -151,10 +146,7 @@ Source reservaEntradasSource({required String id, required String cinema, requir
           ));
         }
       }
-      if (pages.length >= 4 && failed * 2 > pages.length) {
-        throw PartialRead(out, 'ReservaEntradas no cargó $failed de ${pages.length} películas de $name');
-      }
-      return out;
+      return reader.finish(out, 'películas de $name');
     },
   );
 }

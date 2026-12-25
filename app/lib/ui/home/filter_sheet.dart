@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
@@ -6,12 +8,18 @@ import '../filters/catalog.dart';
 import '../filters/cinema_groups.dart';
 import '../filters/filter_state.dart';
 import '../format.dart';
+import '../motion.dart';
 import '../theme.dart';
 import '../widgets/glyphs.dart';
 
 /// Alto de las cuatro primeras secciones (Orden y versión · Día · Franja · Pase). Cines y
 /// Más van después, con su alto natural.
-const kSheetSections = [210.0, 136.0, 96.0, 170.0];
+const kSheetSections = [250.0, 146.0, 100.0, 206.0];
+
+/// Alto de la fila del rótulo de cada sección (con sus botones) y de cada opción: lo justo
+/// para acertar con el dedo sin apuntar.
+const _labelH = 40.0;
+const _rowH = 40.0;
 
 /// Lo que cada parada deja ver de la sección siguiente. Cero: la hoja se para justo al
 /// final de la sección abierta, sin asomar el rótulo de la siguiente.
@@ -29,6 +37,7 @@ class FilterSheet extends StatelessWidget {
     super.key,
     required this.model,
     required this.revealed,
+    required this.maxReveal,
     required this.controller,
     required this.full,
   });
@@ -36,6 +45,10 @@ class FilterSheet extends StatelessWidget {
   final AppModel model;
   final ValueListenable<double> revealed;
   final ScrollController controller;
+
+  /// Lo destapado con la hoja abierta del todo. Ahí se ven y se tocan todas las secciones:
+  /// en un móvil bajito las últimas solo asoman recorriendo la hoja y se quedaban apagadas.
+  final double maxReveal;
 
   /// Hoja abierta del todo: se puede recorrer con el dedo.
   final bool full;
@@ -56,6 +69,7 @@ class FilterSheet extends StatelessWidget {
             _Section(
               index: 0,
               revealed: revealed,
+              maxReveal: maxReveal,
               height: kSheetSections[0],
               label: const Row(
                 children: [
@@ -72,6 +86,7 @@ class FilterSheet extends StatelessWidget {
             _Section(
               index: 1,
               revealed: revealed,
+              maxReveal: maxReveal,
               height: kSheetSections[1],
               label: const MonoText('Día'),
               trailing: MonoText(_whenSummary(f), color: AppColors.dim),
@@ -80,6 +95,7 @@ class FilterSheet extends StatelessWidget {
             _Section(
               index: 2,
               revealed: revealed,
+              maxReveal: maxReveal,
               height: kSheetSections[2],
               label: const MonoText('Franja'),
               trailing: MonoText(
@@ -91,6 +107,7 @@ class FilterSheet extends StatelessWidget {
             _Section(
               index: 3,
               revealed: revealed,
+              maxReveal: maxReveal,
               height: kSheetSections[3],
               label: const MonoText('Pase'),
               trailing: MonoText(_passSummary(f), color: AppColors.dim),
@@ -102,6 +119,7 @@ class FilterSheet extends StatelessWidget {
               _Section(
                 index: 4,
                 revealed: revealed,
+                maxReveal: maxReveal,
                 label: const MonoText('Qué mostrar'),
                 trailing: MonoText(_showSummary(f), color: AppColors.dim),
                 child: _Toggles(model: model),
@@ -109,6 +127,7 @@ class FilterSheet extends StatelessWidget {
             _Section(
               index: lb ? 5 : 4,
               revealed: revealed,
+              maxReveal: maxReveal,
               label: const MonoText('Cines'),
               trailing: _CinemaActions(model: model),
               child: _Cinemas(model: model),
@@ -116,6 +135,7 @@ class FilterSheet extends StatelessWidget {
             _Section(
               index: lb ? 6 : 5,
               revealed: revealed,
+              maxReveal: maxReveal,
               bottom: 26,
               label: const MonoText('Más'),
               trailing: MonoText(lb ? 'Precio' : 'Académicos · precio', color: AppColors.dim),
@@ -155,6 +175,7 @@ class _Section extends StatelessWidget {
   const _Section({
     required this.index,
     required this.revealed,
+    required this.maxReveal,
     required this.label,
     required this.child,
     this.trailing,
@@ -164,13 +185,16 @@ class _Section extends StatelessWidget {
 
   final int index;
   final ValueListenable<double> revealed;
+  final double maxReveal;
   final Widget label;
   final Widget? trailing;
   final Widget child;
   final double? height;
   final double bottom;
 
-  double _opacity(double rev) {
+  double _opacity(double rev) => math.max(_byStep(rev), ((rev - maxReveal) / 60 + 1).clamp(0.0, 1.0));
+
+  double _byStep(double rev) {
     var cum = 0.0;
     for (var i = 0; i < index && i < kSheetSections.length; i++) {
       cum += kSheetSections[i];
@@ -189,20 +213,22 @@ class _Section extends StatelessWidget {
       children: [
         // El resumen cede antes que el rótulo: como mucho, el 60 % de la fila, y encoge si no cabe.
         LayoutBuilder(
-          builder: (context, c) => Row(
-            children: [
-              Expanded(child: label),
-              if (trailing != null) ...[
-                const SizedBox(width: 12),
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: c.maxWidth * 0.6),
-                  child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: trailing!),
-                ),
+          builder: (context, c) => SizedBox(
+            height: _labelH,
+            child: Row(
+              children: [
+                Expanded(child: label),
+                if (trailing != null) ...[
+                  const SizedBox(width: 12),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: c.maxWidth * 0.6),
+                    child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: trailing!),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
-        const SizedBox(height: 6),
         ValueListenableBuilder<double>(
           valueListenable: revealed,
           builder: (context, rev, child) {
@@ -224,7 +250,7 @@ class _Section extends StatelessWidget {
     return Container(
       height: height,
       decoration: const BoxDecoration(border: Border(top: hairline)),
-      padding: EdgeInsets.fromLTRB(16, 14, 16, height == null ? bottom : 0),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, height == null ? bottom : 0),
       clipBehavior: height == null ? Clip.none : Clip.hardEdge,
       child: height == null
           ? body
@@ -240,18 +266,20 @@ class _MonoButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Padding(padding: const EdgeInsets.only(left: 14, top: 4, bottom: 4), child: MonoText(text)),
+    return Pressable(
+      onTap: onTap,
+      child: SizedBox(
+        height: _labelH,
+        child: Padding(
+          padding: const EdgeInsets.only(left: 14),
+          child: Center(widthFactor: 1, child: MonoText(text)),
+        ),
       ),
     );
   }
 }
 
-/// Fila de lista de la hoja (32 de alto): un punto amarillo delante si está elegida.
+/// Fila de lista de la hoja: un punto amarillo delante si está elegida.
 class _Li extends StatelessWidget {
   const _Li(this.text, {required this.on, required this.onTap, this.available = true, this.count, this.struck = false});
 
@@ -269,49 +297,44 @@ class _Li extends StatelessWidget {
         : !available || struck
         ? AppColors.dim
         : AppColors.option;
-    return Semantics(
-      button: true,
+    return Pressable(
       selected: on,
-      enabled: available,
-      child: InkWell(
-        onTap: available ? onTap : null,
-        splashFactory: NoSplash.splashFactory,
-        child: SizedBox(
-          height: 32,
-          child: Row(
-            children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                width: on ? 6 : 0,
-                height: 6,
-                margin: EdgeInsets.only(right: on ? 8 : 0),
-                decoration: const BoxDecoration(color: AppColors.amber, shape: BoxShape.circle),
+      onTap: available ? onTap : null,
+      child: SizedBox(
+        height: _rowH,
+        child: Row(
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: on ? 6 : 0,
+              height: 6,
+              margin: EdgeInsets.only(right: on ? 8 : 0),
+              decoration: const BoxDecoration(color: AppColors.amber, shape: BoxShape.circle),
+            ),
+            Expanded(
+              child: Text(
+                text.toUpperCase(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
+                style: AppType.tight(
+                  15,
+                  weight: 600,
+                  tracking: -0.005,
+                  color: color,
+                  height: 1.1,
+                ).copyWith(decoration: struck ? TextDecoration.lineThrough : null, decorationColor: AppColors.dim),
               ),
-              Expanded(
-                child: Text(
-                  text.toUpperCase(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
-                  style: AppType.tight(
-                    15,
-                    weight: 600,
-                    tracking: -0.005,
-                    color: color,
-                    height: 1.1,
-                  ).copyWith(decoration: struck ? TextDecoration.lineThrough : null, decorationColor: AppColors.dim),
-                ),
-              ),
-              if (count != null) MonoText(count!, color: AppColors.dim),
-            ],
-          ),
+            ),
+            if (count != null) MonoText(count!, color: AppColors.dim),
+          ],
         ),
       ),
     );
   }
 }
 
-/// Opción en línea (días rápidos, etiquetas, precio): 32 de alto.
+/// Opción en línea (días rápidos, etiquetas, precio).
 class _Op extends StatelessWidget {
   const _Op(this.text, {required this.on, required this.onTap});
 
@@ -321,27 +344,23 @@ class _Op extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
+    return Pressable(
       selected: on,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: SizedBox(
-          height: 32,
-          child: Center(
-            widthFactor: 1,
-            child: Text(
-              text.toUpperCase(),
-              maxLines: 1,
-              textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
-              style: AppType.tight(
-                14,
-                weight: 600,
-                tracking: -0.005,
-                height: 1.1,
-                color: on ? AppColors.amber : AppColors.option,
-              ),
+      onTap: onTap,
+      child: SizedBox(
+        height: _rowH,
+        child: Center(
+          widthFactor: 1,
+          child: Text(
+            text.toUpperCase(),
+            maxLines: 1,
+            textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
+            style: AppType.tight(
+              14,
+              weight: 600,
+              tracking: -0.005,
+              height: 1.1,
+              color: on ? AppColors.amber : AppColors.option,
             ),
           ),
         ),
@@ -472,49 +491,44 @@ class _Days extends StatelessWidget {
                             : has
                             ? AppColors.option
                             : AppColors.dim;
-                        return Semantics(
-                          button: true,
+                        return Pressable(
                           selected: on,
                           label: capitalize(fmtDate(d)),
-                          excludeSemantics: true,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => model.setFilters(
-                              on
-                                  ? f.copyWith(when: WhenFilter.all, date: null)
-                                  : f.copyWith(when: WhenFilter.date, date: d),
-                            ),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  MonoText(
-                                    _letters[d.weekday - 1],
-                                    color: on
-                                        ? AppColors.amber
-                                        : has
-                                        ? AppColors.muted
-                                        : AppColors.dim,
+                          onTap: () => model.setFilters(
+                            on
+                                ? f.copyWith(when: WhenFilter.all, date: null)
+                                : f.copyWith(when: WhenFilter.date, date: d),
+                          ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                MonoText(
+                                  _letters[d.weekday - 1],
+                                  color: on
+                                      ? AppColors.amber
+                                      : has
+                                      ? AppColors.muted
+                                      : AppColors.dim,
+                                ),
+                                const SizedBox(height: 5),
+                                Text(
+                                  '${d.day}',
+                                  textScaler: TextScaler.noScaling,
+                                  style: AppType.tight(21, weight: 600, tracking: -0.03, color: color),
+                                ),
+                                const SizedBox(height: 5),
+                                AnimatedScale(
+                                  scale: on || inRange ? 1 : 0,
+                                  duration: const Duration(milliseconds: 200),
+                                  child: Container(
+                                    width: 14,
+                                    height: 2,
+                                    color: on ? AppColors.amber : AppColors.cream,
                                   ),
-                                  const SizedBox(height: 5),
-                                  Text(
-                                    '${d.day}',
-                                    textScaler: TextScaler.noScaling,
-                                    style: AppType.tight(21, weight: 600, tracking: -0.03, color: color),
-                                  ),
-                                  const SizedBox(height: 5),
-                                  AnimatedScale(
-                                    scale: on || inRange ? 1 : 0,
-                                    duration: const Duration(milliseconds: 200),
-                                    child: Container(
-                                      width: 14,
-                                      height: 2,
-                                      color: on ? AppColors.amber : AppColors.cream,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
                         );
@@ -543,41 +557,37 @@ class _Bands extends StatelessWidget {
       children: [
         for (final b in TimeBand.values)
           Expanded(
-            child: Semantics(
-              button: true,
+            child: Pressable(
               selected: f.bands.contains(b),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => model.setFilters(f.copyWith(bands: _toggle(f.bands, b))),
-                child: SizedBox(
-                  height: 52,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          bandLabel(b).toUpperCase(),
-                          textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
-                          style: AppType.tight(
-                            17,
-                            weight: 600,
-                            tracking: -0.015,
-                            color: f.bands.contains(b) ? AppColors.amber : AppColors.option,
-                          ),
+              onTap: () => model.setFilters(f.copyWith(bands: _toggle(f.bands, b))),
+              child: SizedBox(
+                height: 52,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        bandLabel(b).toUpperCase(),
+                        textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
+                        style: AppType.tight(
+                          17,
+                          weight: 600,
+                          tracking: -0.015,
+                          color: f.bands.contains(b) ? AppColors.amber : AppColors.option,
                         ),
-                        const SizedBox(height: 5),
-                        Text(
-                          bandHint(b),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textScaler: TextScaler.noScaling,
-                          style: AppType.label(10, color: AppColors.dim, tracking: 0.02),
-                        ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        bandHint(b),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textScaler: TextScaler.noScaling,
+                        style: AppType.label(10, color: AppColors.dim, tracking: 0.02),
+                      ),
+                    ],
                   ),
                 ),
               ),

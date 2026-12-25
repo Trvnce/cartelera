@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/alerts.dart';
 import '../../data/engine.dart' show allSources;
 import '../../data/sources/source.dart' show Source;
+import '../../data/ticket_reminder.dart' show TicketReminders;
 import '../adaptive.dart';
 import '../app_model.dart';
 import '../format.dart';
@@ -45,6 +46,22 @@ class _AlertsScreenState extends State<AlertsScreen> {
     if (!ok && mounted) showPermissionDenied(context);
   }
 
+  /// Deja de vigilar una película; «Deshacer» la devuelve con los cines que tenía elegidos.
+  Future<void> _stopWatching(String key, String title) async {
+    final before = widget.model.alerts;
+    final messenger = ScaffoldMessenger.of(context);
+    await widget.model.toggleFilmAlert(key, title);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Ya no te avisaremos de $title', maxLines: 2, overflow: TextOverflow.ellipsis),
+          persist: false,
+          action: SnackBarAction(label: 'Deshacer', onPressed: () => widget.model.restoreAlerts(before)),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final model = widget.model;
@@ -64,6 +81,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
           body: ListView(
             padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
             children: [
+              if (!model.notificationsAllowed && !a.isEmpty) const _Muted(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                 child: Card(
@@ -78,7 +96,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                a.isEmpty ? 'No vigilas nada todavía' : _summary(a),
+                                a.isEmpty ? 'No vigilas nada todavía' : _summary(a, model),
                                 style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
                               ),
                             ),
@@ -155,7 +173,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                   leading: const Icon(Icons.movie_outlined),
                   title: Text(f.value, style: const TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text(
-                    '${_filmLine(model, f.key)}\n${_cinemasLine(a, f.key)}',
+                    '${_filmLine(model, f.key)}\n${_cinemasLine(a, f.key, model)}',
                     style: const TextStyle(fontSize: 13, color: AppColors.muted),
                   ),
                   isThreeLine: true,
@@ -171,7 +189,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                       IconButton(
                         tooltip: 'Dejar de vigilar',
                         icon: const Icon(Icons.notifications_off_outlined),
-                        onPressed: () => model.toggleFilmAlert(f.key, f.value),
+                        onPressed: () => _stopWatching(f.key, f.value),
                       ),
                     ],
                   ),
@@ -202,13 +220,17 @@ class _AlertsScreenState extends State<AlertsScreen> {
     );
   }
 
-  static String _summary(AlertPrefs a) {
+  static String _summary(AlertPrefs a, AppModel model) {
+    // Un cine desactivado en Ajustes no se lee: no se está vigilando.
+    final cinemas = a.sources.where(model.isSourceEnabled).length;
     final parts = [
       if (a.films.isNotEmpty) plural(a.films.length, 'película', 'películas'),
-      if (a.sources.isNotEmpty) plural(a.sources.length, 'cine', 'cines'),
+      if (cinemas > 0) plural(cinemas, 'cine', 'cines'),
       if (a.watchlist) 'tu watchlist',
     ];
-    return 'Vigilando ${parts.join(' y ')}';
+    if (parts.isEmpty) return 'Los cines que vigilas están desactivados';
+    if (parts.length == 1) return 'Vigilando ${parts.single}';
+    return 'Vigilando ${parts.take(parts.length - 1).join(', ')} y ${parts.last}';
   }
 
   static String _intervalLabel(Duration d) => d.inMinutes < 60 ? '${d.inMinutes} min' : '${d.inHours} h';
@@ -275,10 +297,11 @@ class _AlertsScreenState extends State<AlertsScreen> {
     if (result != null) await widget.model.setFilmAlertSources(filmKey, result);
   }
 
-  static String _cinemasLine(AlertPrefs a, String key) {
+  static String _cinemasLine(AlertPrefs a, String key, AppModel model) {
     final ids = a.cinemasOf(key);
     if (ids.isEmpty) return 'Avisa en cualquier cine';
-    final names = [for (final s in allSources) if (ids.contains(s.id)) s.name];
+    final names = [for (final s in allSources) if (ids.contains(s.id) && model.isSourceEnabled(s.id)) s.name];
+    if (names.isEmpty) return 'No avisará: sus cines están desactivados en Ajustes';
     if (names.length <= 2) return 'Avisa en ${names.join(' y ')}';
     return 'Avisa en ${names.take(2).join(', ')} y ${names.length - 2} más';
   }
@@ -301,12 +324,49 @@ class _Section extends StatelessWidget {
       );
 }
 
+/// Los avisos están puestos, pero Android los tiene callados: se dice arriba del todo.
+class _Muted extends StatelessWidget {
+  const _Muted();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        child: Card(
+          color: AppColors.amberContainer,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Las notificaciones están apagadas',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Android no deja que Cartelera te avise de nada. Actívalas en los ajustes del móvil.',
+                  style: TextStyle(fontSize: 14, height: 1.35),
+                ),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: TicketReminders.openNotificationSettings,
+                  child: const Text('Abrir los ajustes'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
 /// Aviso de que, sin permiso de notificaciones, los avisos se guardan pero no suenan.
 void showPermissionDenied(BuildContext context) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(const SnackBar(
-      content: Text('Sin permiso de notificaciones no podrás recibir los avisos. Actívalo en los ajustes de Android.'),
-      duration: Duration(seconds: 5),
+      content: Text('Sin permiso de notificaciones no podrás recibir los avisos.'),
+      duration: Duration(seconds: 6),
+      persist: false,
+      action: SnackBarAction(label: 'Ajustes', onPressed: TicketReminders.openNotificationSettings),
     ));
 }

@@ -59,7 +59,7 @@ List<Session> yelmoSessions(
   final schedules = billboard['data']?['billboardByCinema']?['schedules'];
   if (schedules is! List) throw Exception('La API de Yelmo ya no tiene la forma esperada');
   final out = <Session>[];
-  for (final s in schedules.cast<Map<String, dynamic>>()) {
+  eachItem<Map<String, dynamic>>(schedules, (s) {
     final movieId = '${s['movieId']}';
     final f = films[movieId];
     final name = clean(f?['name'] as String?);
@@ -97,7 +97,7 @@ List<Session> yelmoSessions(
         }
       }
     }
-  }
+  });
   return out;
 }
 
